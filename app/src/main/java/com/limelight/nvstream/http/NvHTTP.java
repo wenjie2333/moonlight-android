@@ -53,6 +53,7 @@ import com.limelight.nvstream.http.PairingManager.PairState;
 import com.limelight.nvstream.jni.MoonBridge;
 
 import okhttp3.ConnectionPool;
+import okhttp3.Dispatcher;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -399,24 +400,67 @@ public class NvHTTP {
     // This hack is Android-specific but we do it on all platforms
     // because it doesn't really matter
     private OkHttpClient performAndroidTlsHack(OkHttpClient client) {
+        return withTlsTrustManager(client, trustManager);
+    }
+
+    private OkHttpClient withTlsTrustManager(OkHttpClient client, X509TrustManager tlsTrustManager) {
         // Doing this each time we create a socket is required
         // to avoid the SSLv3 fallback that causes connection failures
         try {
             SSLContext sc = SSLContext.getInstance("TLS");
-            sc.init(new KeyManager[] { keyManager }, new TrustManager[] { trustManager }, new SecureRandom());
-            return client.newBuilder().sslSocketFactory(sc.getSocketFactory(), trustManager).build();
+            sc.init(new KeyManager[] { keyManager }, new TrustManager[] { tlsTrustManager }, new SecureRandom());
+            return client.newBuilder().sslSocketFactory(sc.getSocketFactory(), tlsTrustManager).build();
         } catch (NoSuchAlgorithmException | KeyManagementException e) {
             throw new RuntimeException(e);
         }
     }
 
-    private HttpUrl getCompleteUrl(HttpUrl baseUrl, String path, String query) {
+    public StreamBitrateSession createStreamBitrateSession(String clientName, int bitrate, boolean automatic) throws IOException {
+        if (serverCert == null || httpsPort == 0) {
+            return null;
+        }
+
+        HttpUrl url = getHttpsUrl(true);
+        X509Certificate pairedCert = serverCert;
+        X509TrustManager pairedHostTrust = new X509TrustManager() {
+            @Override
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[] { pairedCert };
+            }
+
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                throw new CertificateException("Client certificates are not accepted here");
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                if (chain.length == 0 || !pairedCert.equals(chain[0])) {
+                    throw new CertificateException("Paired host certificate mismatch");
+                }
+            }
+        };
+        OkHttpClient client = withTlsTrustManager(httpClientShortConnectTimeout, pairedHostTrust).newBuilder()
+                .dispatcher(new Dispatcher())
+                .connectionPool(new ConnectionPool(1, 10, TimeUnit.SECONDS))
+                .hostnameVerifier((hostname, session) -> url.host().equals(hostname))
+                .callTimeout(2500, TimeUnit.MILLISECONDS)
+                .followRedirects(false)
+                .build();
+        StreamBitrateSession session = new StreamBitrateSession(client, url, clientName, bitrate, automatic);
+        if (session.isSupported()) {
+            return session;
+        }
+        session.stop();
+        return null;
+    }
+
+    private HttpUrl.Builder requestUrlBuilder(HttpUrl baseUrl, String path, String query) {
         return baseUrl.newBuilder()
                 .addPathSegment(path)
                 .query(query)
                 .addQueryParameter("uniqueid", uniqueId)
-                .addQueryParameter("uuid", UUID.randomUUID().toString())
-                .build();
+                .addQueryParameter("uuid", UUID.randomUUID().toString());
     }
 
     private ResponseBody openHttpConnection(OkHttpClient client, HttpUrl baseUrl, String path) throws IOException {
@@ -428,7 +472,10 @@ public class NvHTTP {
     // The initial pair query does require outside action (user entering a PIN) but subsequent pairing
     // queries do not.
     private ResponseBody openHttpConnection(OkHttpClient client, HttpUrl baseUrl, String path, String query) throws IOException {
-        HttpUrl completeUrl = getCompleteUrl(baseUrl, path, query);
+        return openHttpConnection(client, requestUrlBuilder(baseUrl, path, query).build());
+    }
+
+    private ResponseBody openHttpConnection(OkHttpClient client, HttpUrl completeUrl) throws IOException {
         Request request = new Request.Builder().url(completeUrl).get().build();
         Response response = performAndroidTlsHack(client).newCall(request).execute();
 
@@ -456,19 +503,21 @@ public class NvHTTP {
     }
 
     private String openHttpConnectionToString(OkHttpClient client, HttpUrl baseUrl, String path, String query) throws IOException {
-        try {
-            ResponseBody resp = openHttpConnection(client, baseUrl, path, query);
-            String respString = resp.string();
-            resp.close();
+        return openHttpConnectionToString(client, requestUrlBuilder(baseUrl, path, query).build(), !path.equals("serverinfo"));
+    }
 
-            if (verbose && !path.equals("serverinfo")) {
-                LimeLog.info(getCompleteUrl(baseUrl, path, query)+" -> "+respString);
+    private String openHttpConnectionToString(OkHttpClient client, HttpUrl url, boolean logRequest) throws IOException {
+        try (ResponseBody resp = openHttpConnection(client, url)) {
+            String respString = resp.string();
+
+            if (verbose && logRequest) {
+                LimeLog.info(url+" -> "+respString);
             }
 
             return respString;
         } catch (IOException e) {
-            if (verbose && !path.equals("serverinfo")) {
-                LimeLog.warning(getCompleteUrl(baseUrl, path, query)+" -> "+e.getMessage());
+            if (verbose && logRequest) {
+                LimeLog.warning(url+" -> "+e.getMessage());
                 e.printStackTrace();
             }
             
@@ -704,14 +753,22 @@ public class NvHTTP {
         }
     }
 
-    String executePairingCommand(String additionalArguments, boolean enableReadTimeout) throws HostHttpResponseException, IOException {
-        return openHttpConnectionToString(enableReadTimeout ? httpClientLongConnectTimeout : httpClientLongConnectNoReadTimeout,
-                baseUrlHttp, "pair", "devicename=roth&updateState=1&" + additionalArguments);
+    private String executePairingRequest(OkHttpClient client, HttpUrl baseUrl, String deviceName, String query) throws IOException {
+        // Official Sunshine uses devicename, while older Foundation builds read clientname.
+        HttpUrl url = requestUrlBuilder(baseUrl, "pair", "updateState=1&" + query)
+                .addQueryParameter("devicename", deviceName)
+                .addQueryParameter("clientname", deviceName)
+                .build();
+        return openHttpConnectionToString(client, url, true);
     }
 
-    String executePairingChallenge() throws HostHttpResponseException, IOException {
-        return openHttpConnectionToString(httpClientLongConnectTimeout, getHttpsUrl(true),
-                "pair", "devicename=roth&updateState=1&phrase=pairchallenge");
+    String executePairingCommand(String deviceName, String query, boolean enableReadTimeout) throws IOException {
+        return executePairingRequest(enableReadTimeout ? httpClientLongConnectTimeout : httpClientLongConnectNoReadTimeout,
+                baseUrlHttp, deviceName, query);
+    }
+
+    String executePairingChallenge(String deviceName) throws IOException {
+        return executePairingRequest(httpClientLongConnectTimeout, getHttpsUrl(true), deviceName, "phrase=pairchallenge");
     }
 
     public void unpair() throws IOException {
@@ -777,7 +834,7 @@ public class NvHTTP {
             }
         }
 
-        String xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), verb,
+        HttpUrl.Builder url = requestUrlBuilder(getHttpsUrl(true), verb,
             "appid=" + appId +
             "&mode=" + context.negotiatedWidth + "x" + context.negotiatedHeight + "x" + fps +
             "&additionalStates=1&sops=" + (enableSops ? 1 : 0) +
@@ -790,6 +847,11 @@ public class NvHTTP {
             "&gcmap=" + context.streamConfig.getAttachedGamepadMask() +
             "&gcpersist="+(context.streamConfig.getPersistGamepadsAfterDisconnect() ? 1 : 0) +
             MoonBridge.getLaunchUrlQueryParameters());
+        if (context.clientName != null) {
+            url.addQueryParameter("clientname", context.clientName);
+        }
+        OkHttpClient client = verb.equals("resume") ? httpClientLongConnectTimeout : httpClientLongConnectNoReadTimeout;
+        String xmlStr = openHttpConnectionToString(client, url.build(), true);
         if ((verb.equals("launch") && !getXmlString(xmlStr, "gamesession", true).equals("0") ||
                 (verb.equals("resume") && !getXmlString(xmlStr, "resume", true).equals("0")))) {
             // sessionUrl0 will be missing for older GFE versions

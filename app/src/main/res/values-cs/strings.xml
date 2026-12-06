@@ -183,7 +183,6 @@
     <string name="toast_reset_osc_success">Ovladač na obrazovce resetován</string>
     <string name="dialog_title_reset_osc">Reset rozložení</string>
     <string name="dialog_text_reset_osc">Jste si jisti, že chcete smazat vaše uložené rozložení ovladače\?</string>
-    <string name="title_checkbox_enable_pip">Povolit sledovací rezim obraz-v-obraze</string>
     <string name="summary_checkbox_enable_sops">Povolit GFE měnit herní nastavení pro optimální streamování</string>
     <string name="title_checkbox_host_audio">Přehrávat zvuk na PC</string>
     <string name="summary_checkbox_host_audio">Přehraje zvuk z počítače a tohoto zařízení</string>
@@ -231,7 +230,6 @@
     <string name="title_checkbox_vibrate_osc">Povolit vibrace</string>
     <string name="summary_checkbox_vibrate_osc">Vibruje vašim zařízením pro emulaci vibrací ovladače při použití ovladače na obrazovce</string>
     <string name="title_only_l3r3">Zobrazit pouze L3 a R3</string>
-    <string name="summary_checkbox_enable_pip">Umožní, aby byl stream sledován (ale ne ovládá) během multitaskingu</string>
     <string name="title_language_list">Jazyk</string>
     <string name="summary_language_list">Jazyk, který bude Moonlight používat</string>
     <string name="title_checkbox_small_icon_mode">Použít malý box art</string>

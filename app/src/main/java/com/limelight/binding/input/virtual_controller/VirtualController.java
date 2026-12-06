@@ -7,14 +7,10 @@ package com.limelight.binding.input.virtual_controller;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.DisplayMetrics;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import com.limelight.LimeLog;
-import com.limelight.R;
 import com.limelight.binding.input.ControllerHandler;
 
 import java.util.ArrayList;
@@ -55,8 +51,6 @@ public class VirtualController {
     ControllerMode currentMode = ControllerMode.Active;
     ControllerInputContext inputContext = new ControllerInputContext();
 
-    private Button buttonConfigure = null;
-
     private List<VirtualControllerElement> elements = new ArrayList<>();
 
     public VirtualController(final ControllerHandler controllerHandler, FrameLayout layout, final Context context) {
@@ -64,37 +58,6 @@ public class VirtualController {
         this.frame_layout = layout;
         this.context = context;
         this.handler = new Handler(Looper.getMainLooper());
-
-        buttonConfigure = new Button(context);
-        buttonConfigure.setAlpha(0.25f);
-        buttonConfigure.setFocusable(false);
-        buttonConfigure.setBackgroundResource(R.drawable.ic_settings);
-        buttonConfigure.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String message;
-
-                if (currentMode == ControllerMode.Active){
-                    currentMode = ControllerMode.MoveButtons;
-                    message = "Entering configuration mode (Move buttons)";
-                } else if (currentMode == ControllerMode.MoveButtons) {
-                    currentMode = ControllerMode.ResizeButtons;
-                    message = "Entering configuration mode (Resize buttons)";
-                } else {
-                    currentMode = ControllerMode.Active;
-                    VirtualControllerConfigurationLoader.saveProfile(VirtualController.this, context);
-                    message = "Exiting configuration mode";
-                }
-
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
-
-                buttonConfigure.invalidate();
-
-                for (VirtualControllerElement element : elements) {
-                    element.invalidate();
-                }
-            }
-        });
 
     }
 
@@ -107,7 +70,6 @@ public class VirtualController {
             element.setVisibility(View.INVISIBLE);
         }
 
-        buttonConfigure.setVisibility(View.INVISIBLE);
     }
 
     public void show() {
@@ -115,7 +77,6 @@ public class VirtualController {
             element.setVisibility(View.VISIBLE);
         }
 
-        buttonConfigure.setVisibility(View.VISIBLE);
     }
 
     public void removeElements() {
@@ -124,7 +85,6 @@ public class VirtualController {
         }
         elements.clear();
 
-        frame_layout.removeView(buttonConfigure);
     }
 
     public void setOpacity(int opacity) {
@@ -155,14 +115,6 @@ public class VirtualController {
     public void refreshLayout() {
         removeElements();
 
-        DisplayMetrics screen = context.getResources().getDisplayMetrics();
-
-        int buttonSize = (int)(screen.heightPixels*0.06f);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(buttonSize, buttonSize);
-        params.leftMargin = 15;
-        params.topMargin = 15;
-        frame_layout.addView(buttonConfigure, params);
-
         // Start with the default layout
         VirtualControllerConfigurationLoader.createDefaultLayout(this, context);
 
@@ -172,6 +124,13 @@ public class VirtualController {
 
     public ControllerMode getControllerMode() {
         return currentMode;
+    }
+
+    public void setControllerMode(ControllerMode mode) {
+        currentMode = mode;
+        for (VirtualControllerElement element : elements) {
+            element.invalidate();
+        }
     }
 
     public ControllerInputContext getControllerInputContext() {

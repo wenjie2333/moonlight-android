@@ -29,9 +29,9 @@ public class AbsoluteTouchContext implements TouchContext {
             // Switch from a left click to a right click after a long press
             confirmedLongPress = true;
             if (confirmedTap) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                conn.sendMouseButtonUp(primaryButton);
             }
-            conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
+            conn.sendMouseButtonDown(secondaryButton);
         }
     };
 
@@ -47,11 +47,16 @@ public class AbsoluteTouchContext implements TouchContext {
     private final int actionIndex;
     private final View targetView;
     private final Handler handler;
+    private final byte primaryButton;
+    private final byte secondaryButton;
 
     private final Runnable leftButtonUpRunnable = new Runnable() {
         @Override
         public void run() {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+            if (confirmedTap) {
+                conn.sendMouseButtonUp(primaryButton);
+                confirmedTap = false;
+            }
         }
     };
 
@@ -66,12 +71,14 @@ public class AbsoluteTouchContext implements TouchContext {
     private static final int TOUCH_DOWN_DEAD_ZONE_TIME_THRESHOLD = 100;
     private static final int TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD = 20;
 
-    public AbsoluteTouchContext(NvConnection conn, int actionIndex, View view)
+    public AbsoluteTouchContext(NvConnection conn, int actionIndex, View view, boolean swapButtons)
     {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.targetView = view;
         this.handler = new Handler(Looper.getMainLooper());
+        this.primaryButton = swapButtons ? MouseButtonPacket.BUTTON_RIGHT : MouseButtonPacket.BUTTON_LEFT;
+        this.secondaryButton = swapButtons ? MouseButtonPacket.BUTTON_LEFT : MouseButtonPacket.BUTTON_RIGHT;
     }
 
     @Override
@@ -88,6 +95,11 @@ public class AbsoluteTouchContext implements TouchContext {
             return true;
         }
 
+        // Complete a previous quick click before starting another gesture.
+        if (handler.hasCallbacks(leftButtonUpRunnable)) {
+            handler.removeCallbacks(leftButtonUpRunnable);
+            leftButtonUpRunnable.run();
+        }
         lastTouchLocationX = lastTouchDownX = eventX;
         lastTouchLocationY = lastTouchDownY = eventY;
         lastTouchDownTime = eventTime;
@@ -131,10 +143,12 @@ public class AbsoluteTouchContext implements TouchContext {
 
             // Raise the mouse buttons that we currently have down
             if (confirmedLongPress) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+                conn.sendMouseButtonUp(secondaryButton);
+                confirmedLongPress = false;
             }
             else if (confirmedTap) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                conn.sendMouseButtonUp(primaryButton);
+                confirmedTap = false;
             }
             else {
                 // If we get here, this means that the tap completed within the touch down
@@ -186,7 +200,7 @@ public class AbsoluteTouchContext implements TouchContext {
             // Don't reposition for finger down events within the deadzone. This makes double-clicking easier.
             updatePosition(lastTouchDownX, lastTouchDownY);
         }
-        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
+        conn.sendMouseButtonDown(primaryButton);
     }
 
     @Override
@@ -225,14 +239,16 @@ public class AbsoluteTouchContext implements TouchContext {
         // Cancel the timers
         cancelLongPressTimer();
         cancelTapDownTimer();
+        handler.removeCallbacks(leftButtonUpRunnable);
 
         // Raise the mouse buttons
         if (confirmedLongPress) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+            conn.sendMouseButtonUp(secondaryButton);
         }
         else if (confirmedTap) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+            conn.sendMouseButtonUp(primaryButton);
         }
+        confirmedLongPress = confirmedTap = false;
     }
 
     @Override

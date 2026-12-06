@@ -1,0 +1,87 @@
+package com.limelight.ui.miuix
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun SearchableList(
+    insets: PaddingValues,
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    itemSpacing: Dp,
+    content: LazyListScope.() -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val setExpanded: (Boolean) -> Unit = { active ->
+        expanded = active
+        if (!active) {
+            onQueryChange("")
+            focusManager.clearFocus()
+        }
+    }
+    val listState = rememberLazyListState()
+    BackHandler(enabled = expanded && listState.firstVisibleItemIndex > 0) {
+        setExpanded(false)
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().consumeWindowInsets(insets).imePadding(),
+        state = listState,
+        contentPadding = pagePadding(insets),
+        verticalArrangement = Arrangement.spacedBy(itemSpacing),
+    ) {
+        item(key = "search") {
+            SearchBar(
+                inputField = {
+                    InputField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onSearch = { focusManager.clearFocus() },
+                        expanded = expanded,
+                        onExpandedChange = setExpanded,
+                        label = label,
+                    )
+                },
+                expanded = expanded,
+                onExpandedChange = setExpanded,
+                insideMargin = DpSize.Zero,
+                outsideEndAction = {
+                    Text(
+                        text = stringResource(android.R.string.cancel),
+                        modifier = Modifier.padding(start = 12.dp).clickable { setExpanded(false) }.padding(vertical = 10.dp),
+                        style = MiuixTheme.textStyles.main,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                },
+            ) {}
+        }
+        content()
+    }
+}

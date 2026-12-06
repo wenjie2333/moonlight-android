@@ -4,15 +4,13 @@ import java.util.ArrayList;
 import java.util.Iterator;
 
 import android.app.Activity;
-import android.app.ProgressDialog;
-import android.content.DialogInterface;
-import android.content.DialogInterface.OnCancelListener;
+import com.limelight.ui.miuix.MiuixProgress;
 
-public class SpinnerDialog implements Runnable,OnCancelListener {
+public class SpinnerDialog implements Runnable {
     private final String title;
     private final String message;
     private final Activity activity;
-    private ProgressDialog progress;
+    private MiuixProgress progress;
     private final boolean finish;
 
     private static final ArrayList<SpinnerDialog> rundownDialogs = new ArrayList<>();
@@ -41,8 +39,8 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
                 SpinnerDialog dialog = i.next();
                 if (dialog.activity == activity) {
                     i.remove();
-                    if (dialog.progress.isShowing()) {
-                        dialog.progress.dismiss();
+                    if (dialog.progress.getDialog().isShowing()) {
+                        dialog.progress.getDialog().dismiss();
                     }
                 }
             }
@@ -60,7 +58,7 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                progress.setMessage(message);
+                if (progress != null) progress.update(message);
             }
         });
     }
@@ -75,41 +73,23 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
 
         if (progress == null)
         {
-            progress = new ProgressDialog(activity);
-
-            progress.setTitle(title);
-            progress.setMessage(message);
-            progress.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-            progress.setOnCancelListener(this);
-
-            // If we want to finish the activity when this is killed, make it cancellable
-            if (finish)
-            {
-                progress.setCancelable(true);
-                progress.setCanceledOnTouchOutside(false);
-            }
-            else
-            {
-                progress.setCancelable(false);
-            }
+            progress = new MiuixProgress(activity, title, message, finish ? this::onCancel : null);
 
             synchronized (rundownDialogs) {
                 rundownDialogs.add(this);
-                progress.show();
             }
         }
         else
         {
             synchronized (rundownDialogs) {
-                if (rundownDialogs.remove(this) && progress.isShowing()) {
-                    progress.dismiss();
+                if (rundownDialogs.remove(this) && progress.getDialog().isShowing()) {
+                    progress.getDialog().dismiss();
                 }
             }
         }
     }
 
-    @Override
-    public void onCancel(DialogInterface dialog) {
+    private void onCancel() {
         synchronized (rundownDialogs) {
             rundownDialogs.remove(this);
         }

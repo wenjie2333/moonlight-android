@@ -8,4 +8,5 @@ public class KeyboardPacket {
     public static final byte MODIFIER_CTRL = 0x02;
     public static final byte MODIFIER_ALT = 0x04;
     public static final byte MODIFIER_META = 0x08;
+    public static final byte MODIFIER_EXTENDED = 0x10;
 }

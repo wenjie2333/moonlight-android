@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miuix_stream_background">When Moonlight goes to the background</string>
+    <string name="miuix_background_disconnect">Disconnect immediately</string>
+    <string name="miuix_background_resume">Disconnect and resume on return</string>
+    <string name="miuix_background_keep_connected">Keep the stream connected</string>
+    <string name="miuix_background_keep_audio">Keep connected and play audio</string>
+    <string name="miuix_auto_reconnect">Auto-reconnect</string>
+    <string name="miuix_auto_reconnect_summary">Retry after an unexpected network interruption</string>
+    <string name="miuix_background_notification">Background stream</string>
+    <string name="miuix_background_notification_summary">Tap to return to the stream</string>
+    <string name="miuix_reconnecting_title">Reconnecting</string>
+    <string name="miuix_reconnect_attempt">Attempt %1$d of %2$d</string>
+    <string name="miuix_reconnect_session_ended">The original session has ended or the host is running a different application.</string>
+    <string name="miuix_capability_report">Capability check</string>
+    <string name="miuix_cap_brand">Brand</string>
+    <string name="miuix_cap_model">Model</string>
+    <string name="miuix_cap_platform">Hardware platform</string>
+    <string name="miuix_cap_display_hdr">Display HDR</string>
+    <string name="miuix_cap_hdr_peak">Reported HDR peak luminance</string>
+    <string name="miuix_cap_hdr_max_average">Reported HDR max average luminance</string>
+    <string name="miuix_cap_hdr_min">Reported HDR minimum luminance</string>
+    <string name="miuix_cap_hdr_ratio">Current HDR/SDR ratio</string>
+    <string name="miuix_cap_hdr_peak_ratio">Highest HDR/SDR ratio</string>
+    <string name="miuix_cap_ratio">%1$.2f×</string>
+    <string name="miuix_cap_nits">%1$.2f nits</string>
+    <string name="miuix_cap_profiles">Profiles %1$s</string>
+    <string name="miuix_cap_hdr10_profile">HDR10 profile %1$s</string>
+    <string name="miuix_cap_hdr10_plus_profile">HDR10+ profile %1$s</string>
+    <string name="miuix_cap_p010">P010 output %1$s</string>
+    <string name="miuix_cap_secure_only">Requires secure playback</string>
+    <string name="miuix_cap_tunneled_only">Requires tunneled playback</string>
+    <string name="miuix_cap_adaptive_playback">Adaptive playback %1$s</string>
+    <string name="miuix_cap_width_range">Width %1$d–%2$d px</string>
+    <string name="miuix_cap_height_range">Height %1$d–%2$d px</string>
+    <string name="miuix_cap_4k">4K UHD %1$s</string>
+    <string name="miuix_cap_declared_modes">Reported resolution and frame rates</string>
+    <string name="miuix_cap_hlg_transfer">HLG configuration request %1$s</string>
+    <string name="miuix_cap_pq_transfer">PQ configuration request %1$s</string>
+    <string name="miuix_cap_transfer_accepted">Accepted</string>
+    <string name="miuix_cap_transfer_unaccepted">Unconfirmed</string>
+    <string name="miuix_cap_transfer_unavailable">Could not configure</string>
+    <string name="miuix_cap_subgroup_flags">Subgroup operation flags</string>
+    <string name="miuix_cap_storage_path">Required buffer support</string>
+    <string name="miuix_cap_max_workgroup">Maximum compute workgroup invocations</string>
+    <string name="miuix_cap_shared_memory">Compute shared memory</string>
+    <string name="miuix_cap_kib">%1$.1f KiB</string>
+    <string name="miuix_capability_summary">Display, HDR, decoders and Pyrowave</string>
+    <string name="miuix_cap_copy">Copy</string>
+    <string name="miuix_cap_loading">Checking device capabilities…</string>
+    <string name="miuix_cap_unknown">Unknown</string>
+    <string name="miuix_cap_device">Device</string>
+    <string name="miuix_cap_soc">SoC</string>
+    <string name="miuix_cap_android">Android</string>
+    <string name="miuix_cap_android_value">%1$s (API %2$d)</string>
+    <string name="miuix_cap_abi">CPU architectures</string>
+    <string name="miuix_cap_display">Display</string>
+    <string name="miuix_cap_display_mode_label">Current display mode</string>
+    <string name="miuix_cap_display_mode">%1$d × %2$d  %3$.1f Hz</string>
+    <string name="miuix_cap_density">Display density</string>
+    <string name="miuix_cap_dpi">%1$d dpi</string>
+    <string name="miuix_cap_modes">Available display modes</string>
+    <string name="miuix_cap_wide_gamut">Wide color gamut</string>
+    <string name="miuix_cap_supported">Supported</string>
+    <string name="miuix_cap_unsupported">Unsupported</string>
+    <string name="miuix_cap_decoders">Video decoders</string>
+    <string name="miuix_cap_decoder_title">%1$s decoders</string>
+    <string name="miuix_cap_hardware">Hardware decoding</string>
+    <string name="miuix_cap_software">Software decoding</string>
+    <string name="miuix_cap_10bit">10-bit decoding %1$s</string>
+    <string name="miuix_cap_low_latency">Low latency %1$s</string>
+    <string name="miuix_cap_size_rates">%1$d × %2$d  %3$s FPS</string>
+    <string name="miuix_cap_pyrowave_runtime">Pyrowave decoder in this build</string>
+    <string name="miuix_cap_pyrowave_unbundled">Not included</string>
+    <string name="miuix_cap_pyrowave_staging">Staging decoder prerequisites</string>
+    <string name="miuix_cap_pyrowave_surface">Surface decoder prerequisites</string>
+    <string name="miuix_cap_vulkan_loader">Vulkan detection</string>
+    <string name="miuix_cap_vulkan_no_gpu">No Vulkan GPU found</string>
+    <string name="miuix_cap_vulkan_unavailable">Vulkan loader unavailable</string>
+    <string name="miuix_cap_vulkan_version">Vulkan loader version</string>
+    <string name="miuix_cap_query_failed">Could not read capabilities</string>
+    <string name="miuix_cap_compute_queue">Graphics and compute queue</string>
+    <string name="miuix_cap_subgroup_operations">Required compute subgroup operations</string>
+    <string name="miuix_cap_subgroup_size">Default subgroup size</string>
+    <string name="miuix_cap_subgroup_range">Subgroup size range</string>
+    <string name="miuix_cap_8bit_storage">8-bit storage buffer</string>
+    <string name="miuix_cap_texel_buffer">Max texel buffer elements</string>
+    <string name="miuix_cap_range">%1$d–%2$d  %3$s</string>
+    <string name="miuix_perf_top_bar">Performance top bar</string>
+    <string name="miuix_perf_detailed_overlay">Detailed performance overlay</string>
+    <string name="miuix_perf_top_bar_metrics">Top bar metrics</string>
+    <string name="miuix_perf_unavailable">Unavailable</string>
+    <string name="miuix_default_bitrate">Default bitrate</string>
+    <string name="miuix_separate_mobile_bitrate">Separate mobile data bitrate</string>
+    <string name="miuix_separate_mobile_bitrate_summary">Applies when starting a stream on mobile data</string>
+    <string name="miuix_mobile_bitrate">Mobile data bitrate</string>
+    <string name="miuix_stream_bitrate_limit_label">Bitrate limit</string>
+    <string name="miuix_perf_waiting">Waiting for video statistics…</string>
+    <string name="miuix_perf_simulation">Simulated performance</string>
+    <string name="miuix_perf_resolution">Resolution</string>
+    <string name="miuix_perf_codec">Codec</string>
+    <string name="miuix_perf_decoder">Decoder</string>
+    <string name="miuix_perf_target_fps">Target</string>
+    <string name="miuix_perf_received_fps">Received</string>
+    <string name="miuix_perf_decoded_fps">Decoded</string>
+    <string name="miuix_perf_rendered_fps">Rendered</string>
+    <string name="miuix_perf_low_fps" formatted="false">1% Low</string>
+    <string name="miuix_perf_client_drops">Client drops</string>
+    <string name="miuix_perf_decode_time">Decode and queue</string>
+    <string name="miuix_perf_render_queue">Render queue</string>
+    <string name="miuix_perf_screen_refresh">Display refresh</string>
+    <string name="miuix_perf_battery">Battery</string>
+    <string name="miuix_perf_profile">Bitrate profile</string>
+    <string name="miuix_perf_default_profile">Default</string>
+    <string name="miuix_perf_mobile_profile">Mobile data</string>
+    <string name="miuix_perf_requested_bitrate">Requested bitrate</string>
+    <string name="miuix_perf_automatic_bitrate">Automatic bitrate</string>
+    <string name="miuix_perf_received_bitrate">Video bitrate</string>
+    <string name="miuix_perf_audio_bitrate">Audio bitrate</string>
+    <string name="miuix_perf_video_bytes">Video total</string>
+    <string name="miuix_perf_audio_bytes">Audio total</string>
+    <string name="miuix_perf_loss_rate">Network drops</string>
+    <string name="miuix_perf_rtt">Network RTT</string>
+    <string name="miuix_perf_jitter">RTT variation</string>
+    <string name="miuix_perf_assembly">Frame assembly</string>
+    <string name="miuix_perf_host_latency">Host processing</string>
+    <string name="miuix_perf_audio_queue">Audio queue</string>
+    <string name="miuix_perf_duration">Stream duration</string>
+    <string name="miuix_perf_dimensions">%1$d × %2$d</string>
+    <string name="miuix_perf_codec_value">%1$s %2$d-bit %3$s</string>
+    <string name="miuix_perf_integer_fps">%1$d FPS</string>
+    <string name="miuix_perf_fps">%1$.1f FPS</string>
+    <string name="miuix_perf_count">%1$d</string>
+    <string name="miuix_perf_ms">%1$.2f ms</string>
+    <string name="miuix_perf_integer_ms">%1$d ms</string>
+    <string name="miuix_perf_hz">%1$.1f Hz</string>
+    <string name="miuix_perf_percent">%1$d%%</string>
+    <string name="miuix_perf_mbps">%1$.2f Mbps</string>
+    <string name="miuix_perf_kbps">%1$.0f Kbps</string>
+    <string name="miuix_perf_loss_value">%1$d frames\u0020\u0020%2$.2f%%</string>
+    <string name="miuix_perf_host_values">%1$.1f ms avg\u0020\u0020%2$.1f–%3$.1f</string>
+    <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
+    <string name="miuix_stream_bitrate">Adjust bitrate</string>
+    <string name="miuix_stream_bitrate_current">Requested bitrate %1$.1f Mbps</string>
+    <string name="miuix_stream_bitrate_auto_limit">Automatic bitrate limit %1$.1f Mbps</string>
+    <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
+    <string name="miuix_stream_bitrate_unavailable">This host does not support changing the bitrate during streaming.</string>
+    <string name="miuix_stream_bitrate_applying">Applying…</string>
+    <string name="miuix_stream_bitrate_accepted">Host accepted the setting</string>
+    <string name="miuix_stream_bitrate_failed">Could not apply the setting</string>
+    <string name="miuix_stream_apply">Apply</string>
+    <string name="miuix_stream_edit_order">Edit stream menu</string>
+    <string name="miuix_stream_reorder_hint">Tap the eye to hide or show. Hold a card to move it.</string>
+    <string name="miuix_stream_hide_item">Hide %1$s</string>
+    <string name="miuix_stream_show_item">Show %1$s</string>
+    <string name="miuix_stream_move_earlier">Move earlier</string>
+    <string name="miuix_stream_move_later">Move later</string>
+    <string name="miuix_stream_save_order">Save</string>
+    <string name="miuix_touchscreen_disabled">Disable mouse and touch</string>
+    <string name="miuix_touchscreen_swapped_mouse">Direct mouse (swap buttons)</string>
+    <string name="miuix_touchscreen_trackpad_move">Trackpad (move only)</string>
+    <string name="miuix_touchscreen_trackpad_left_click">Trackpad (move and left-click)</string>
+    <string name="miuix_touchscreen_trackpad_gestures">Trackpad (multi-gesture)</string>
+    <string name="miuix_adaptive_bitrate">Automatic bitrate</string>
+    <string name="miuix_adaptive_bitrate_summary">Adjusts up to the selected bitrate on compatible hosts</string>
+    <string name="miuix_adaptive_bitrate_unavailable">Automatic bitrate is unavailable. Using the fixed bitrate.</string>
+    <string name="miuix_adaptive_bitrate_interrupted">Automatic bitrate feedback is unavailable</string>
+    <string name="miuix_stream_mouse_mode">Mouse mode</string>
+    <string name="miuix_stream_external_mouse">External mouse</string>
+    <string name="miuix_stream_relative_mouse">Relative mouse</string>
+    <string name="miuix_stream_absolute_mouse">Absolute mouse</string>
+    <string name="miuix_custom_resolution">Custom resolution</string>
+    <string name="miuix_remove_custom_resolution">Delete custom resolution</string>
+    <string name="miuix_hosts">Computers</string>
+    <string name="miuix_discovery">Looking for computers on your network…</string>
+    <string name="miuix_no_matches">No matches</string>
+    <string name="miuix_settings">Settings</string>
+    <string name="miuix_search_settings">Search settings</string>
+    <string name="miuix_dynamic_colors">Dynamic colors</string>
+    <string name="miuix_light_mode">Light mode</string>
+    <string name="miuix_dark_mode">Dark mode</string>
+    <string name="miuix_follow_system">Follow system</string>
+    <string name="miuix_colors">Colors</string>
+    <string name="miuix_system_colors">System colors</string>
+    <string name="miuix_theme_color">Theme color</string>
+    <string name="miuix_color_blue">Blue</string>
+    <string name="miuix_color_green">Green</string>
+    <string name="miuix_color_purple">Purple</string>
+    <string name="miuix_color_yellow">Yellow</string>
+    <string name="miuix_color_orange">Orange</string>
+    <string name="miuix_color_pink">Pink</string>
+    <string name="miuix_color_teal">Teal</string>
+    <string name="miuix_appearance_interaction">Appearance and interaction</string>
+    <string name="miuix_predictive_back">Predictive back</string>
+    <string name="miuix_back_style">Predictive back style</string>
+    <string name="miuix_enable_blur">Blur effect</string>
+    <string name="miuix_enable_blur_summary">Blur the background behind the top bar</string>
+    <string name="miuix_progressive_top_bar_blur">Progressive top bar blur</string>
+    <string name="miuix_back">Back</string>
+    <string name="miuix_more">More options</string>
+    <string name="miuix_games">Games and apps</string>
+    <string name="miuix_no_games">No games or apps available</string>
+    <string name="miuix_loading_apps">Loading games and apps…</string>
+    <string name="miuix_add">Add</string>
+    <string name="miuix_address">IP address or hostname</string>
+    <string name="miuix_running">Running</string>
+    <string name="miuix_launch_app">Start streaming</string>
+    <string name="miuix_show_app">Show app</string>
+    <string name="miuix_hidden">Hidden</string>
+    <string name="miuix_osc_layout">Controller layout</string>
+    <string name="miuix_osc_move">Move controls</string>
+    <string name="miuix_osc_resize">Resize controls</string>
+    <string name="miuix_osc_done">Save layout</string>
+    <string name="miuix_stream_menu_close">Close stream menu</string>
+    <string name="miuix_stream_zoom">Video zoom</string>
+    <string name="miuix_stream_zoom_hint">Pinch to zoom, drag to move, double-tap to reset</string>
+    <string name="miuix_stream_menu_appearance">Menu appearance</string>
+    <string name="miuix_stream_menu_transparency">Menu transparency</string>
+    <string name="miuix_stream_menu_blur_strength">Blur strength</string>
+    <string name="miuix_stream_menu_blur_unavailable">Background blur is currently unavailable on this device</string>
+    <string name="miuix_stream_menu_blur_transparency">Increase menu transparency to see the blur</string>
+    <string name="miuix_stream_percent">%1$d%%</string>
+    <string name="miuix_touchscreen_mode">Touchscreen mode</string>
+    <string name="miuix_virtual_mouse_sensitivity">Virtual mouse sensitivity</string>
+    <string name="miuix_trackpad_sensitivity_x">Trackpad X-axis sensitivity</string>
+    <string name="miuix_trackpad_sensitivity_y">Trackpad Y-axis sensitivity</string>
+    <string name="miuix_virtual_wheel_distance">Virtual wheel distance</string>
+    <string name="miuix_touchscreen_trackpad">Trackpad</string>
+    <string name="miuix_touchscreen_direct_mouse">Direct mouse</string>
+    <string name="miuix_touchscreen_native">Native multi-touch</string>
+    <string name="miuix_touchscreen_native_unavailable">This host does not support native touch. Using direct mouse.</string>
+    <string name="miuix_stream_mobile_signal">Mobile signal, %1$d of 4 bars</string>
+    <string name="miuix_stream_mobile_signal_with_type">%1$s mobile signal, %2$d of 4 bars</string>
+    <string name="miuix_stream_wifi_signal">Wi-Fi signal, %1$d of 3 bars</string>
+    <string name="miuix_stream_wifi_signal_with_generation">Wi-Fi %1$d signal, %2$d of 3 bars</string>
+    <string name="miuix_stream_network_speed">Network speed %1$s %2$s</string>
+    <string-array name="miuix_stream_clock_periods">
+        <item>Midnight</item>
+        <item>Early morning</item>
+        <item>Morning</item>
+        <item>Noon</item>
+        <item>Afternoon</item>
+        <item>Early evening</item>
+        <item>Evening</item>
+    </string-array>
+    <string name="miuix_stream_speed_kilobytes">KB/s</string>
+    <string name="miuix_stream_speed_megabytes">MB/s</string>
+    <string name="miuix_stream_traffic_receiving">Downloading</string>
+    <string name="miuix_stream_traffic_sending">Uploading</string>
+    <string name="miuix_stream_traffic_both">Uploading and downloading</string>
+    <string name="miuix_stream_airplane_mode">Airplane mode</string>
+    <string name="miuix_stream_battery">Battery %1$d%%</string>
+    <string name="miuix_stream_battery_charging">Battery %1$d%%, charging</string>
+    <string name="miuix_stream_keyboard">Keyboard</string>
+    <string name="miuix_stream_full_keyboard">Full keyboard</string>
+    <string name="miuix_stream_keyboard_settings">Keyboard appearance</string>
+    <string name="miuix_stream_keyboard_height">Height %1$d dp</string>
+    <string name="miuix_stream_keyboard_transparency">Transparency %1$d%%</string>
+    <string name="miuix_stream_statistics">Statistics</string>
+    <string name="miuix_stream_controls">Virtual controller</string>
+    <string name="miuix_stream_disconnect">Disconnect</string>
+
+    <string name="miuix_keys_title">Virtual buttons</string>
+    <string name="miuix_keys_summary">Edit touch controls or import Zalith JSON</string>
+    <string name="miuix_keys_default">WASD template</string>
+    <string name="miuix_keys_main_layer">Main controls</string>
+    <string name="miuix_keys_extra_layer">Number keys</string>
+    <string name="miuix_keys_layout">Layout</string>
+    <string name="miuix_keys_create_layout">Create layout</string>
+    <string name="miuix_keys_create">Create</string>
+    <string name="miuix_keys_name">Name</string>
+    <string name="miuix_keys_import">Import JSON</string>
+    <string name="miuix_keys_export">Export JSON</string>
+    <string name="miuix_keys_save">Save and apply</string>
+    <string name="miuix_keys_saved">Button layout applied</string>
+    <string name="miuix_keys_remove_layout">Delete layout</string>
+    <string name="miuix_keys_imported">Layout imported and applied</string>
+    <string name="miuix_keys_import_failed">Unable to import this JSON button layout</string>
+    <string name="miuix_keys_exported">Button layout exported</string>
+    <string name="miuix_keys_export_failed">Unable to save the layout file</string>
+    <string name="miuix_keys_layers">Layers</string>
+    <string name="miuix_keys_layer">Layer</string>
+    <string name="miuix_keys_layer_visible">Visible at startup</string>
+    <string name="miuix_keys_hide_mouse">Hide when using a mouse</string>
+    <string name="miuix_keys_hide_gamepad">Hide when using a controller</string>
+    <string name="miuix_keys_visibility">Show controls</string>
+    <string name="miuix_keys_layer_backward">Move backward</string>
+    <string name="miuix_keys_layer_forward">Move forward</string>
+    <string name="miuix_keys_add_layer">Add layer</string>
+    <string name="miuix_keys_delete_layer">Delete layer</string>
+    <string name="miuix_keys_keep_one_layer">Keep at least one layer</string>
+    <plurals name="miuix_keys_delete_selected_layers">
+        <item quantity="one">Delete %d layer</item>
+        <item quantity="other">Delete %d layers</item>
+    </plurals>
+    <string name="miuix_keys_numbered_layer">Layer %1$d</string>
+    <string name="miuix_keys_controls">Controls</string>
+    <string name="miuix_keys_selected_control">Selected control</string>
+    <string name="miuix_keys_no_selection">None selected</string>
+    <string name="miuix_keys_add_button">Add key</string>
+    <string name="miuix_keys_add_stick">Add joystick</string>
+    <string name="miuix_keys_button">Key</string>
+    <string name="miuix_keys_stick">Keyboard joystick</string>
+    <string name="miuix_keys_delete_control">Delete control</string>
+    <string name="miuix_keys_snap">Snap to grid</string>
+    <string name="miuix_keys_guides">Alignment guides</string>
+    <string name="miuix_keys_preview">Button layout editor canvas</string>
+    <string name="miuix_keys_edit_layout">Edit layout</string>
+    <string name="miuix_keys_editor_tools">Layout tools</string>
+    <string name="miuix_keys_edit_control">Edit the selected control</string>
+    <string name="miuix_keys_discard_title">Discard unsaved changes?</string>
+    <string name="miuix_keys_discard">Discard</string>
+    <string name="miuix_keys_delete">Delete</string>
+    <string name="miuix_keys_label">Button label</string>
+    <string name="miuix_keys_binding">Keyboard binding</string>
+    <string name="miuix_keys_keyboard_main">Main keyboard</string>
+    <string name="miuix_keys_keyboard_extra">Navigation and numpad</string>
+    <string name="miuix_keys_mouse">Mouse</string>
+    <string name="miuix_keys_mouse_left">Left mouse button</string>
+    <string name="miuix_keys_mouse_right">Right mouse button</string>
+    <string name="miuix_keys_mouse_middle">Middle mouse button</string>
+    <string name="miuix_keys_mouse_wheel_up">Scroll up</string>
+    <string name="miuix_keys_mouse_wheel_down">Scroll down</string>
+    <string name="miuix_keys_clear_binding">Clear selection</string>
+    <string name="miuix_keys_binding_limit">Select up to %1$d keys.</string>
+    <string name="miuix_keys_trigger">Trigger</string>
+    <string name="miuix_keys_edit_in_stream">Edit virtual buttons</string>
+    <string name="miuix_keys_swipe_hint">The first key stays down until you lift your finger. Other keys press when you slide in and release when you slide out.</string>
+    <string name="miuix_keys_up">Up</string>
+    <string name="miuix_keys_down">Down</string>
+    <string name="miuix_keys_left">Left</string>
+    <string name="miuix_keys_right">Right</string>
+    <string name="miuix_keys_dead_zone">Dead zone</string>
+    <string name="miuix_keys_knob_size">Joystick knob size</string>
+    <string name="miuix_keys_knob_color">Joystick knob color</string>
+    <string name="miuix_keys_position_and_size">Position and size</string>
+    <string name="miuix_keys_width">Width</string>
+    <string name="miuix_keys_height">Height</string>
+    <string name="miuix_keys_width_unit">Width unit</string>
+    <string name="miuix_keys_height_unit">Height unit</string>
+    <string name="miuix_keys_x">Horizontal position</string>
+    <string name="miuix_keys_y">Vertical position</string>
+    <string name="miuix_keys_appearance">Appearance</string>
+    <string name="miuix_keys_background">Fill color</string>
+    <string name="miuix_keys_pressed">Pressed fill color</string>
+    <string name="miuix_keys_border">Border color</string>
+    <string name="miuix_keys_border_width">Border width</string>
+    <string name="miuix_keys_alignment">Text alignment</string>
+    <string name="miuix_keys_text_size">Text size</string>
+    <string name="miuix_keys_text_color">Text color</string>
+    <string name="miuix_keys_bold">Bold text</string>
+    <string name="miuix_keys_color_hint">Enter #RRGGBB or #AARRGGBB. The first two digits in #AARRGGBB set opacity.</string>
+    <string name="miuix_keys_layer_actions">Layer actions</string>
+    <string-array name="miuix_keys_visibility">
+        <item>Always</item>
+        <item>Touch input</item>
+        <item>Mouse input</item>
+        <item>Controller input</item>
+        <item>Pointer captured</item>
+        <item>Pointer free</item>
+    </string-array>
+    <string-array name="miuix_keys_trigger">
+        <item>Hold</item>
+        <item>Tap</item>
+        <item>Toggle</item>
+        <item>Swipe across keys</item>
+    </string-array>
+    <string-array name="miuix_keys_stick_trigger">
+        <item>Drag</item>
+        <item>Touch</item>
+    </string-array>
+    <string-array name="miuix_keys_size_units">
+        <item>dp</item>
+        <item>% of screen width</item>
+        <item>% of screen height</item>
+    </string-array>
+    <string-array name="miuix_keys_corners">
+        <item>Top left</item>
+        <item>Top right</item>
+        <item>Bottom right</item>
+        <item>Bottom left</item>
+    </string-array>
+    <string-array name="miuix_keys_alignment">
+        <item>Left</item>
+        <item>Center</item>
+        <item>Right</item>
+    </string-array>
+    <string-array name="miuix_keys_layer_actions">
+        <item>None</item>
+        <item>Toggle visibility</item>
+        <item>Show layer</item>
+        <item>Hide layer</item>
+    </string-array>
+
+    <string name="miuix_keys_relative_corners">Use percentage for corners</string>
+    <string name="miuix_keys_knob_radius">Joystick knob corner radius</string>
+    <string name="miuix_keys_diagonals">Diagonal bindings</string>
+    <string name="miuix_keys_diagonal_hint">Leave empty to combine the two direction bindings.</string>
+    <string-array name="miuix_keys_diagonal_names">
+        <item>Up left</item>
+        <item>Up right</item>
+        <item>Down left</item>
+        <item>Down right</item>
+    </string-array>
+</resources>

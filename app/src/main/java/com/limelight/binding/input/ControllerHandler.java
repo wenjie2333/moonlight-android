@@ -126,6 +126,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Handler backgroundThreadHandler;
     private boolean hasGameController;
     private boolean stopped = false;
+    private volatile boolean streamInputSuspended;
+    private volatile boolean onScreenControllerEnabled;
 
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
@@ -135,6 +137,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         this.conn = conn;
         this.gestures = gestures;
         this.prefConfig = prefConfig;
+        this.onScreenControllerEnabled = prefConfig.onscreenController;
 		
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             this.deviceVibratorManager = (VibratorManager) activityContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
@@ -1076,7 +1079,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     private short getActiveControllerMask() {
         if (prefConfig.multiController) {
-            return (short)(currentControllers | initialControllers | (prefConfig.onscreenController ? 1 : 0));
+            return (short)(currentControllers | initialControllers | (onScreenControllerEnabled ? 1 : 0));
         }
         else {
             // Only Player 1 is active with multi-controller disabled
@@ -1205,7 +1208,45 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
-    private void sendControllerInputPacket(GenericControllerContext originalContext) {
+    public synchronized void enableOnScreenController() {
+        if (onScreenControllerEnabled) {
+            return;
+        }
+        onScreenControllerEnabled = true;
+
+        // Register player 1 with the host if no controller already occupies that slot.
+        if (((currentControllers | initialControllers) & 1) == 0) {
+            conn.sendControllerInput((short) 0, getActiveControllerMask(), 0, (byte) 0, (byte) 0,
+                    (short) 0, (short) 0, (short) 0, (short) 0);
+        }
+    }
+
+    public synchronized void setStreamInputSuspended(boolean suspended) {
+        if (streamInputSuspended == suspended) {
+            return;
+        }
+        streamInputSuspended = suspended;
+        if (!suspended) {
+            return;
+        }
+
+        defaultContext.clearStreamInput();
+        for (int i = 0; i < inputDeviceContexts.size(); i++) {
+            inputDeviceContexts.valueAt(i).clearStreamInput();
+        }
+        short controllerMask = getActiveControllerMask();
+        for (short number = 0; number < Short.SIZE; number++) {
+            if ((controllerMask & (1 << number)) != 0) {
+                conn.sendControllerInput(number, controllerMask, 0, (byte) 0, (byte) 0,
+                        (short) 0, (short) 0, (short) 0, (short) 0);
+            }
+        }
+    }
+
+    private synchronized void sendControllerInputPacket(GenericControllerContext originalContext) {
+        if (streamInputSuspended) {
+            return;
+        }
         assignControllerNumberIfNeeded(originalContext);
 
         // Take the context's controller number and fuse all inputs with the same number
@@ -2101,7 +2142,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // If we didn't find a matching device, it must be the on-screen
             // controls that triggered the rumble. Vibrate the device if
             // the user has requested that behavior.
-            if (!foundMatchingDevice && prefConfig.onscreenController && !prefConfig.onlyL3R3 && prefConfig.vibrateOsc) {
+            if (!foundMatchingDevice && onScreenControllerEnabled && !prefConfig.onlyL3R3 && prefConfig.vibrateOsc) {
                 rumbleSingleVibrator(deviceVibrator, lowFreqMotor, highFreqMotor);
             }
             else if (foundMatchingDevice && !vibrated && prefConfig.vibrateFallbackToDevice) {
@@ -2896,6 +2937,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     return;
                 }
 
+                if (streamInputSuspended) {
+                    mainThreadHandler.postDelayed(this, mouseEmulationReportPeriod);
+                    return;
+                }
+
                 // Send mouse events from analog sticks
                 if (prefConfig.analogStickForScrolling == PreferenceConfiguration.AnalogStickForScrolling.RIGHT) {
                     sendEmulatedMouseMove(leftStickX, leftStickY);
@@ -2923,6 +2969,19 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             if (mouseEmulationActive) {
                 mainThreadHandler.postDelayed(mouseEmulationRunnable, mouseEmulationReportPeriod);
             }
+        }
+
+        void clearStreamInput() {
+            inputMap = 0;
+            leftTrigger = rightTrigger = 0;
+            leftStickX = leftStickY = rightStickX = rightStickY = 0;
+            if ((mouseEmulationLastInputMap & ControllerPacket.A_FLAG) != 0) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+            }
+            if ((mouseEmulationLastInputMap & ControllerPacket.B_FLAG) != 0) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+            }
+            mouseEmulationLastInputMap = 0;
         }
 
         public void destroy() {
@@ -3004,6 +3063,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         public long lastRbUpTime = 0;
 
         public long startDownTime = 0;
+
+        @Override
+        void clearStreamInput() {
+            super.clearStreamInput();
+            pendingExit = false;
+            emulatingButtonFlags = 0;
+            lastLbUpTime = lastRbUpTime = 0;
+        }
 
         public final Runnable batteryStateUpdateRunnable = new Runnable() {
             @Override

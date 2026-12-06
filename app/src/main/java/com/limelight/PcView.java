@@ -3,6 +3,8 @@ package com.limelight;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
@@ -20,15 +22,16 @@ import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
-import com.limelight.ui.AdapterFragment;
-import com.limelight.ui.AdapterFragmentCallbacks;
+import com.limelight.ui.miuix.LibraryUi;
+import com.limelight.ui.miuix.MenuAction;
+import com.limelight.ui.miuix.MiuixPopups;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.ActivityManager;
 import android.app.Service;
 import android.content.ComponentName;
@@ -40,27 +43,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.preference.PreferenceManager;
-import android.view.ContextMenu;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.view.ContextMenu.ContextMenuInfo;
-import android.view.View.OnClickListener;
-import android.widget.AbsListView;
-import android.widget.AdapterView;
-import android.widget.AdapterView.OnItemClickListener;
-import android.widget.ImageButton;
-import android.widget.RelativeLayout;
+import android.provider.Settings;
 import android.widget.Toast;
-import android.widget.AdapterView.AdapterContextMenuInfo;
 
 import org.xmlpull.v1.XmlPullParserException;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends Activity implements AdapterFragmentCallbacks {
-    private RelativeLayout noPcFoundLayout;
+public class PcView extends ComponentActivity {
+    private android.app.Dialog hostActions;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -98,14 +90,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
-        // Only reinitialize views if completeOnCreate() was called
-        // before this callback. If it was not, completeOnCreate() will
-        // handle initializing views with the config change accounted for.
-        // This is not prone to races because both callbacks are invoked
-        // in the main thread.
         if (completeOnCreateCalled) {
-            // Reinitialize views just in case orientation changed
-            initializeViews();
+            pcGridAdapter.notifyDataSetChanged();
         }
     }
 
@@ -121,65 +107,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int GAMESTREAM_EOL_ID = 11;
 
     private void initializeViews() {
-        setContentView(R.layout.activity_pc_view);
-
-        UiHelper.notifyNewRootView(this);
-
-        // Allow floating expanded PiP overlays while browsing PCs
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setShouldDockBigOverlays(false);
-        }
-
-        // Set default preferences if we've never been run
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
-
-        // Set the correct layout for the PC grid
-        pcGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));
-
-        // Setup the list view
-        ImageButton settingsButton = findViewById(R.id.settingsButton);
-        ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
-        ImageButton helpButton = findViewById(R.id.helpButton);
-
-        settingsButton.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(PcView.this, StreamSettings.class));
-            }
-        });
-        addComputerButton.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(PcView.this, AddComputerManually.class);
-                startActivity(i);
-            }
-        });
-        helpButton.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                HelpLauncher.launchSetupGuide(PcView.this);
-            }
-        });
-
-        // Amazon review didn't like the help button because the wiki was not entirely
-        // navigable via the Fire TV remote (though the relevant parts were). Let's hide
-        // it on Fire TV.
-        if (getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-            helpButton.setVisibility(View.GONE);
-        }
-
-        getFragmentManager().beginTransaction()
-            .replace(R.id.pcFragmentContainer, new AdapterFragment())
-            .commitAllowingStateLoss();
-
-        noPcFoundLayout = findViewById(R.id.no_pc_found_layout);
-        if (pcGridAdapter.getCount() == 0) {
-            noPcFoundLayout.setVisibility(View.VISIBLE);
-        }
-        else {
-            noPcFoundLayout.setVisibility(View.INVISIBLE);
-        }
-        pcGridAdapter.notifyDataSetChanged();
+        LibraryUi.hosts(this, pcGridAdapter,
+                () -> startActivity(new Intent(this, AddComputerManually.class)),
+                () -> startActivity(new Intent(this, StreamSettings.class)),
+                this::openHost, this::showHostActions);
     }
 
     @Override
@@ -325,71 +257,45 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         Dialog.closeDialogs();
     }
 
-    @Override
-    public void onCreateContextMenu(ContextMenu menu, View v, ContextMenuInfo menuInfo) {
-        stopComputerUpdates(false);
-
-        // Call superclass
-        super.onCreateContextMenu(menu, v, menuInfo);
-                
-        AdapterContextMenuInfo info = (AdapterContextMenuInfo) menuInfo;
-        ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(info.position);
-
-        // Add a header with PC status details
-        menu.clearHeader();
-        String headerTitle = computer.details.name + " - ";
-        switch (computer.details.state)
-        {
-            case ONLINE:
-                headerTitle += getResources().getString(R.string.pcview_menu_header_online);
-                break;
-            case OFFLINE:
-                menu.setHeaderIcon(R.drawable.ic_pc_offline);
-                headerTitle += getResources().getString(R.string.pcview_menu_header_offline);
-                break;
-            case UNKNOWN:
-                headerTitle += getResources().getString(R.string.pcview_menu_header_unknown);
-                break;
+    private void openHost(ComputerDetails computer) {
+        if (computer.state != ComputerDetails.State.ONLINE) {
+            showHostActions(computer);
+        } else if (computer.pairState != PairState.PAIRED) {
+            doPair(computer);
+        } else {
+            doAppList(computer, false, false);
         }
-
-        menu.setHeaderTitle(headerTitle);
-
-        // Inflate the context menu
-        if (computer.details.state == ComputerDetails.State.OFFLINE ||
-            computer.details.state == ComputerDetails.State.UNKNOWN) {
-            menu.add(Menu.NONE, WOL_ID, 1, getResources().getString(R.string.pcview_menu_send_wol));
-            menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 2, getResources().getString(R.string.pcview_menu_eol));
-        }
-        else if (computer.details.pairState != PairState.PAIRED) {
-            menu.add(Menu.NONE, PAIR_ID, 1, getResources().getString(R.string.pcview_menu_pair_pc));
-            if (computer.details.nvidiaServer) {
-                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 2, getResources().getString(R.string.pcview_menu_eol));
-            }
-        }
-        else {
-            if (computer.details.runningGameId != 0) {
-                menu.add(Menu.NONE, RESUME_ID, 1, getResources().getString(R.string.applist_menu_resume));
-                menu.add(Menu.NONE, QUIT_ID, 2, getResources().getString(R.string.applist_menu_quit));
-            }
-
-            if (computer.details.nvidiaServer) {
-                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 3, getResources().getString(R.string.pcview_menu_eol));
-            }
-
-            menu.add(Menu.NONE, FULL_APP_LIST_ID, 4, getResources().getString(R.string.pcview_menu_app_list));
-        }
-
-        menu.add(Menu.NONE, TEST_NETWORK_ID, 5, getResources().getString(R.string.pcview_menu_test_network));
-        menu.add(Menu.NONE, DELETE_ID, 6, getResources().getString(R.string.pcview_menu_delete_pc));
-        menu.add(Menu.NONE, VIEW_DETAILS_ID, 7,  getResources().getString(R.string.pcview_menu_details));
     }
 
-    @Override
-    public void onContextMenuClosed(Menu menu) {
-        // For some reason, this gets called again _after_ onPause() is called on this activity.
-        // startComputerUpdates() manages this and won't actual start polling until the activity
-        // returns to the foreground.
-        startComputerUpdates();
+    private void showHostActions(ComputerDetails computer) {
+        if (hostActions != null && hostActions.isShowing()) return;
+        stopComputerUpdates(false);
+
+        int status = switch (computer.state) {
+            case ONLINE -> R.string.pcview_menu_header_online;
+            case OFFLINE -> R.string.pcview_menu_header_offline;
+            case UNKNOWN -> R.string.pcview_menu_header_unknown;
+        };
+        List<MenuAction> actions = new ArrayList<>();
+        if (computer.state != ComputerDetails.State.ONLINE) {
+            actions.add(new MenuAction(WOL_ID, getString(R.string.pcview_menu_send_wol)));
+        } else if (computer.pairState != PairState.PAIRED) {
+            actions.add(new MenuAction(PAIR_ID, getString(R.string.pcview_menu_pair_pc)));
+        } else {
+            if (computer.runningGameId != 0) {
+                actions.add(new MenuAction(RESUME_ID, getString(R.string.applist_menu_resume)));
+                actions.add(new MenuAction(QUIT_ID, getString(R.string.applist_menu_quit)));
+            }
+            actions.add(new MenuAction(FULL_APP_LIST_ID, getString(R.string.pcview_menu_app_list)));
+        }
+        actions.add(new MenuAction(TEST_NETWORK_ID, getString(R.string.pcview_menu_test_network)));
+        actions.add(new MenuAction(VIEW_DETAILS_ID, getString(R.string.pcview_menu_details)));
+        actions.add(new MenuAction(DELETE_ID, getString(R.string.pcview_menu_delete_pc)));
+        if (computer.state != ComputerDetails.State.ONLINE || computer.nvidiaServer) {
+            actions.add(new MenuAction(GAMESTREAM_EOL_ID, getString(R.string.pcview_menu_eol)));
+        }
+        hostActions = MiuixPopups.menu(this, computer.name + " · " + getString(status),
+                actions, action -> runHostAction(computer, action.getId()), this::startComputerUpdates);
     }
 
     private void doPair(final ComputerDetails computer) {
@@ -430,8 +336,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                                 getResources().getString(R.string.pair_pairing_help), false);
 
                         PairingManager pm = httpConn.getPairingManager();
-
-                        PairState pairState = pm.pair(httpConn.getServerInfo(true), pinStr);
+                        String deviceName = Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME);
+                        if (deviceName == null || deviceName.isBlank()) {
+                            deviceName = Build.MODEL;
+                        }
+                        PairState pairState = pm.pair(httpConn.getServerInfo(true), pinStr, deviceName);
                         if (pairState == PairState.PIN_WRONG) {
                             message = getResources().getString(R.string.pair_incorrect_pin);
                         }
@@ -600,21 +509,18 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         startActivity(i);
     }
 
-    @Override
-    public boolean onContextItemSelected(MenuItem item) {
-        AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
-        final ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(info.position);
-        switch (item.getItemId()) {
+    private boolean runHostAction(ComputerDetails computer, int action) {
+        switch (action) {
             case PAIR_ID:
-                doPair(computer.details);
+                doPair(computer);
                 return true;
 
             case UNPAIR_ID:
-                doUnpair(computer.details);
+                doUnpair(computer);
                 return true;
 
             case WOL_ID:
-                doWakeOnLan(computer.details);
+                doWakeOnLan(computer);
                 return true;
 
             case DELETE_ID:
@@ -622,20 +528,20 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     LimeLog.info("Ignoring delete PC request from monkey");
                     return true;
                 }
-                UiHelper.displayDeletePcConfirmationDialog(this, computer.details, new Runnable() {
+                UiHelper.displayDeletePcConfirmationDialog(this, computer, new Runnable() {
                     @Override
                     public void run() {
                         if (managerBinder == null) {
                             Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
                             return;
                         }
-                        removeComputer(computer.details);
+                        removeComputer(computer);
                     }
                 }, null);
                 return true;
 
             case FULL_APP_LIST_ID:
-                doAppList(computer.details, false, true);
+                doAppList(computer, false, true);
                 return true;
 
             case RESUME_ID:
@@ -644,7 +550,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     return true;
                 }
 
-                ServerHelper.doStart(this, new NvApp("app", computer.details.runningGameId, false), computer.details, managerBinder);
+                ServerHelper.doStart(this, new NvApp("app", computer.runningGameId, false), computer, managerBinder);
                 return true;
 
             case QUIT_ID:
@@ -657,14 +563,14 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
                     @Override
                     public void run() {
-                        ServerHelper.doQuit(PcView.this, computer.details,
+                        ServerHelper.doQuit(PcView.this, computer,
                                 new NvApp("app", 0, false), managerBinder, null);
                     }
                 }, null);
                 return true;
 
             case VIEW_DETAILS_ID:
-                Dialog.displayDialog(PcView.this, getResources().getString(R.string.title_details), computer.details.toString(), false);
+                Dialog.displayDialog(PcView.this, getResources().getString(R.string.title_details), computer.toString(), false);
                 return true;
 
             case TEST_NETWORK_ID:
@@ -676,7 +582,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             default:
-                return super.onContextItemSelected(item);
+                return false;
         }
     }
     
@@ -702,10 +608,6 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 pcGridAdapter.removeComputer(computer);
                 pcGridAdapter.notifyDataSetChanged();
 
-                if (pcGridAdapter.getCount() == 0) {
-                    // Show the "Discovery in progress" view
-                    noPcFoundLayout.setVisibility(View.VISIBLE);
-                }
 
                 break;
             }
@@ -733,41 +635,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             // Add a new entry
             pcGridAdapter.addComputer(new ComputerObject(details));
 
-            // Remove the "Discovery in progress" view
-            noPcFoundLayout.setVisibility(View.INVISIBLE);
         }
 
         // Notify the view that the data has changed
         pcGridAdapter.notifyDataSetChanged();
-    }
-
-    @Override
-    public int getAdapterFragmentLayoutId() {
-        return R.layout.pc_grid_view;
-    }
-
-    @Override
-    public void receiveAbsListView(AbsListView listView) {
-        listView.setAdapter(pcGridAdapter);
-        listView.setOnItemClickListener(new OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
-                                    long id) {
-                ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(pos);
-                if (computer.details.state == ComputerDetails.State.UNKNOWN ||
-                    computer.details.state == ComputerDetails.State.OFFLINE) {
-                    // Open the context menu if a PC is offline or refreshing
-                    openContextMenu(arg1);
-                } else if (computer.details.pairState != PairState.PAIRED) {
-                    // Pair an unpaired machine by default
-                    doPair(computer.details);
-                } else {
-                    doAppList(computer.details, false, false);
-                }
-            }
-        });
-        UiHelper.applyStatusBarPadding(listView);
-        registerForContextMenu(listView);
     }
 
     public static class ComputerObject {

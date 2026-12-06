@@ -1,6 +1,7 @@
 #include <jni.h>
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <string.h>
 
 #include <Limelight.h>
@@ -12,6 +13,7 @@
 
 static OpusMSDecoder* Decoder;
 static OPUS_MULTISTREAM_CONFIGURATION OpusConfig;
+static _Atomic uint64_t receivedAudioBytes;
 
 static JavaVM *JVM;
 static pthread_key_t JniEnvKey;
@@ -201,6 +203,7 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
 }
 
 int BridgeArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, void* context, int flags) {
+    atomic_store_explicit(&receivedAudioBytes, 0, memory_order_relaxed);
     JNIEnv* env = GetThreadEnv();
     int err;
 
@@ -251,7 +254,15 @@ void BridgeArCleanup() {
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArCleanupMethod);
 }
 
+JNIEXPORT jlong JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_getReceivedAudioBytes(JNIEnv *env, jclass clazz) {
+    return (jlong) atomic_load_explicit(&receivedAudioBytes, memory_order_relaxed);
+}
+
 void BridgeArDecodeAndPlaySample(char* sampleData, int sampleLength) {
+    if (sampleLength > 0) {
+        atomic_fetch_add_explicit(&receivedAudioBytes, (uint64_t) sampleLength, memory_order_relaxed);
+    }
     JNIEnv* env = GetThreadEnv();
 
     jshort* decodedData = (*env)->GetPrimitiveArrayCritical(env, DecodedAudioBuffer, NULL);

@@ -190,8 +190,6 @@
     <string name="dialog_title_osc_opacity">ஒளிபுகாநிலையை மாற்றவும்</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="category_ui_settings">இடைமுகம் அமைப்புகள்</string>
-    <string name="title_checkbox_enable_pip">படம்-இன்-பட பார்வையாளர் பயன்முறையை இயக்கவும்</string>
-    <string name="summary_checkbox_enable_pip">பல்பணி செய்யும் போது ச்ட்ரீமை பார்க்க அனுமதிக்கிறது (ஆனால் கட்டுப்படுத்தப்படவில்லை)</string>
     <string name="title_language_list">மொழி</string>
     <string name="summary_language_list">நிலவொளிக்கு பயன்படுத்த மொழி</string>
     <string name="title_checkbox_small_icon_mode">சிறிய பெட்டி கலையைப் பயன்படுத்தவும்</string>

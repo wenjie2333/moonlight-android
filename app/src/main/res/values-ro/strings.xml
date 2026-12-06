@@ -118,8 +118,6 @@
     <string name="title_checkbox_stretch_video">Întindeți video pe ecranul complet</string>
     <string name="title_checkbox_disable_warnings">Dezactivează mesajele de avertizare</string>
     <string name="summary_checkbox_disable_warnings">Dezactivează mesajele de avertizare privind rețeaua în timpul conexiunii</string>
-    <string name="title_checkbox_enable_pip">Activează modul Picture-In-Picture</string>
-    <string name="summary_checkbox_enable_pip">Permite vizualizarea (dar nu și controlul) când efectuezi multitasking</string>
     <string name="category_audio_settings">Setări Audio</string>
     <string name="title_audio_config_list">Configurarea sunetului surround</string>
     <string name="summary_audio_config_list">Activeaza sunetul 5.1 sau 7.1 pentru sisteme home-theater</string>

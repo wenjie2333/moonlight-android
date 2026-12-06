@@ -1,11 +1,19 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
+    // Allow an older IDE to sync locally without changing the normal build toolchain.
+    def localProperties = new Properties()
+    def localPropertiesFile = rootProject.file('local.properties')
+    if (localPropertiesFile.isFile()) {
+        localPropertiesFile.withInputStream { localProperties.load(it) }
+    }
+    def agpVersion = localProperties.getProperty('preview.agp.version', '9.4.0')
     repositories {
         mavenCentral()
         google()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.4.0'
+        classpath "com.android.tools.build:gradle:${agpVersion}"
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.5.0'
     }
 }
 

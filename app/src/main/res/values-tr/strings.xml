@@ -203,8 +203,6 @@
     <string name="title_osc_opacity">Ekrandaki kontrollerin saydamlığını değiştir</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="category_ui_settings">Arayüz Ayarları</string>
-    <string name="title_checkbox_enable_pip">Resim İçinde Resim gözlemci modunu etkinleştir</string>
-    <string name="summary_checkbox_enable_pip">Çoklu görev sırasında akışın görüntülenmesine (ancak kontrol edilmemesine) olanak tanır</string>
     <string name="summary_osc_opacity">Ekrandaki kontrolleri daha fazla/daha az saydam hale getirin</string>
     <string name="summary_checkbox_enable_sops">En iyi akış için GFE oyun ayarlarını değiştirmesine izin ver</string>
     <string name="category_advanced_settings">Gelişmiş Ayarlar</string>

@@ -22,17 +22,19 @@
         <requestFocus />
     </com.limelight.ui.StreamView>
 
-    <TextView
+    <com.limelight.ui.StreamZoomGestureView
+        android:id="@+id/streamZoomGestures"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <com.limelight.ui.StreamPerformanceOverlay
         android:id="@+id/performanceOverlay"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="10dp"
-        android:layout_marginStart="10dp"
+        android:layout_marginHorizontal="10dp"
         android:layout_marginTop="10dp"
-        android:layout_gravity="left"
-        android:textAppearance="?android:attr/textAppearanceSmall"
-        android:gravity="left"
-        android:background="#80000000"
+        android:layout_gravity="top"
         android:preferKeepClear="true"
         android:visibility="gone" />
 

@@ -1,18 +1,27 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 android {
-    ndkVersion "29.0.14206865"
+    ndkVersion "28.2.13676358"
 
-    compileSdk 37
+    compileSdk {
+        version = release(37) {
+            it.minorApiLevel = 2
+        }
+    }
 
     namespace 'com.limelight'
 
     defaultConfig {
-        minSdk 21
+        minSdk 33
         targetSdk 36
 
         versionName "12.2"
         versionCode = 315
+
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -23,6 +32,7 @@ android {
     buildFeatures {
         buildConfig = true
         resValues = true
+        compose = true
     }
 
     productFlavors {
@@ -37,7 +47,7 @@ android {
                 }
             }
 
-            applicationId "com.limelight.root"
+            applicationId "com.limelight.miuix.root"
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "true"
         }
@@ -49,7 +59,7 @@ android {
                 }
             }
 
-            applicationId "com.limelight"
+            applicationId "com.limelight.miuix"
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "false"
         }
@@ -84,8 +94,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
-            resValue "string", "app_label", "Moonlight (Debug)"
-            resValue "string", "app_label_root", "Moonlight (Root Debug)"
+            resValue "string", "app_label", "Moonlight Miuix (Debug)"
+            resValue "string", "app_label_root", "Moonlight Miuix (Root Debug)"
         }
         release {
             // To whomever is releasing/using an APK in release mode with
@@ -119,8 +129,8 @@ android {
             //
             // TL;DR: Leave the following line alone!
             applicationIdSuffix ".unofficial"
-            resValue "string", "app_label", "Moonlight"
-            resValue "string", "app_label_root", "Moonlight (Root)"
+            resValue "string", "app_label", "Moonlight Miuix"
+            resValue "string", "app_label_root", "Moonlight Miuix (Root)"
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -142,6 +152,18 @@ android {
 }
 
 dependencies {
+    def miuixVersion = '0.9.5-rc04'
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.compose.foundation:foundation'
+    debugImplementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation "top.yukonga.miuix.kmp:miuix-ui-android:${miuixVersion}"
+    implementation "top.yukonga.miuix.kmp:miuix-blur-android:${miuixVersion}"
+    implementation "top.yukonga.miuix.kmp:miuix-glass-android:${miuixVersion}"
+    implementation "top.yukonga.miuix.kmp:miuix-icons-symbol-android:${miuixVersion}"
+    implementation "top.yukonga.miuix.kmp:miuix-preference-android:${miuixVersion}"
+
     implementation 'org.bouncycastle:bcprov-jdk18on:1.85.2'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.85'
     implementation 'org.jcodec:jcodec:0.2.5'

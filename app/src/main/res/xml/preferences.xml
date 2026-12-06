@@ -10,7 +10,7 @@
             android:summary="@string/summary_resolution_list"
             android:entries="@array/resolution_names"
             android:entryValues="@array/resolution_values"
-            android:defaultValue="1280x720" />
+            android:defaultValue="1920x1080" />
         <ListPreference
             android:key="list_fps"
             android:title="@string/title_fps_list"
@@ -22,13 +22,34 @@
             android:key="seekbar_bitrate_kbps"
             android:dialogMessage="@string/summary_seekbar_bitrate"
             seekbar:min="500"
-            android:max="150000"
+            android:max="1000000"
             seekbar:step="500"
             seekbar:keyStep="1000"
             seekbar:divisor="1000"
             android:summary="@string/summary_seekbar_bitrate"
             android:text="@string/suffix_seekbar_bitrate_mbps"
-            android:title="@string/title_seekbar_bitrate" />
+            android:title="@string/miuix_default_bitrate" />
+        <CheckBoxPreference
+            android:key="checkbox_separate_mobile_bitrate"
+            android:title="@string/miuix_separate_mobile_bitrate"
+            android:summary="@string/miuix_separate_mobile_bitrate_summary"
+            android:defaultValue="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_mobile_bitrate_kbps"
+            android:dependency="checkbox_separate_mobile_bitrate"
+            android:defaultValue="10000"
+            seekbar:min="500"
+            android:max="1000000"
+            seekbar:step="500"
+            seekbar:keyStep="1000"
+            seekbar:divisor="1000"
+            android:text="@string/suffix_seekbar_bitrate_mbps"
+            android:title="@string/miuix_mobile_bitrate" />
+        <CheckBoxPreference
+            android:key="checkbox_adaptive_bitrate"
+            android:title="@string/miuix_adaptive_bitrate"
+            android:summary="@string/miuix_adaptive_bitrate_summary"
+            android:defaultValue="false" />
         <ListPreference
             android:key="frame_pacing"
             android:title="@string/title_frame_pacing"
@@ -40,8 +61,13 @@
             android:key="checkbox_stretch_video"
             android:title="@string/title_checkbox_stretch_video"
             android:defaultValue="false" />
+        <Preference
+            android:key="miuix_interface_settings"
+            android:title="@string/category_ui_settings"
+            android:persistent="false" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="@string/category_audio_settings">
+    <PreferenceCategory android:title="@string/category_audio_settings"
+        android:key="category_audio_settings">
         <ListPreference
             android:key="list_audio_config"
             android:title="@string/title_audio_config_list"
@@ -129,11 +155,37 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_input_settings"
         android:key="category_input_settings">
-        <CheckBoxPreference
-            android:key="checkbox_touchscreen_trackpad"
-            android:title="@string/title_checkbox_touchscreen_trackpad"
-            android:summary="@string/summary_checkbox_touchscreen_trackpad"
-            android:defaultValue="true" />
+        <Preference
+            android:key="miuix_virtual_keyboard"
+            android:title="@string/miuix_keys_title"
+            android:summary="@string/miuix_keys_summary" />
+        <ListPreference
+            android:key="list_touchscreen_mode"
+            android:title="@string/miuix_touchscreen_mode"
+            android:entries="@array/touchscreen_mode_names"
+            android:entryValues="@array/touchscreen_mode_values" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_trackpad_sensitivity_x"
+            android:title="@string/miuix_trackpad_sensitivity_x"
+            android:defaultValue="100"
+            android:max="300"
+            seekbar:min="10"
+            seekbar:step="5"
+            android:text="@string/suffix_seekbar_deadzone" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_trackpad_sensitivity_y"
+            android:title="@string/miuix_trackpad_sensitivity_y"
+            android:defaultValue="100"
+            android:max="300"
+            seekbar:min="10"
+            seekbar:step="5"
+            android:text="@string/suffix_seekbar_deadzone" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_virtual_wheel_distance"
+            android:title="@string/miuix_virtual_wheel_distance"
+            android:defaultValue="5"
+            android:max="30"
+            seekbar:min="1" />
         <CheckBoxPreference
             android:key="checkbox_mouse_nav_buttons"
             android:title="@string/title_checkbox_mouse_nav_buttons"
@@ -204,25 +256,17 @@
             android:title="@string/title_checkbox_host_audio"
             android:summary="@string/summary_checkbox_host_audio"
             android:defaultValue="false" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="@string/category_ui_settings"
-        android:key="category_ui_settings">
+        <ListPreference
+            android:key="list_background_stream_behavior"
+            android:title="@string/miuix_stream_background"
+            android:entries="@array/miuix_stream_background_names"
+            android:entryValues="@array/miuix_stream_background_values"
+            android:defaultValue="resume" />
         <CheckBoxPreference
-            android:key="checkbox_enable_pip"
-            android:title="@string/title_checkbox_enable_pip"
-            android:summary="@string/summary_checkbox_enable_pip"
-            android:defaultValue="false" />
-        <com.limelight.preferences.LanguagePreference
-            android:key="list_languages"
-            android:title="@string/title_language_list"
-            android:entries="@array/language_names"
-            android:entryValues="@array/language_values"
-            android:summary="@string/summary_language_list"
-            android:defaultValue="default" />
-        <com.limelight.preferences.SmallIconCheckboxPreference
-            android:key="checkbox_small_icon_mode"
-            android:title="@string/title_checkbox_small_icon_mode"
-            android:summary="@string/summary_checkbox_small_icon_mode" />
+            android:key="checkbox_auto_reconnect"
+            android:title="@string/miuix_auto_reconnect"
+            android:summary="@string/miuix_auto_reconnect_summary"
+            android:defaultValue="true" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_advanced_settings"
         android:key="category_advanced_settings">
@@ -241,6 +285,11 @@
             android:title="@string/title_checkbox_disable_warnings"
             android:summary="@string/summary_checkbox_disable_warnings"
             android:defaultValue="false" />
+        <Preference
+            android:key="miuix_capability_report"
+            android:title="@string/miuix_capability_report"
+            android:summary="@string/miuix_capability_summary"
+            android:persistent="false" />
         <ListPreference
             android:key="video_format"
             android:title="@string/title_video_format"

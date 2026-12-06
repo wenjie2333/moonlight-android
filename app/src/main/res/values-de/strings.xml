@@ -173,8 +173,6 @@
     <string name="suffix_osc_opacity">%</string>
     <string name="dialog_title_osc_opacity">Transparenz ändern</string>
     <string name="category_ui_settings">UI Einstellungen</string>
-    <string name="title_checkbox_enable_pip">Aktivieren des Bild-in-Bild Modus</string>
-    <string name="summary_checkbox_enable_pip">Ermöglicht die Anzeige (aber nicht die Steuerung) des Streams während des Multitasking</string>
     <string name="title_language_list">Sprache</string>
     <string name="summary_language_list">Sprache die Moonlight verwenden soll</string>
     <string name="title_checkbox_small_icon_mode">Verwende kleine Cover</string>

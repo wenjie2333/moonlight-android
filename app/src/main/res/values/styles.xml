@@ -27,6 +27,19 @@
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
+    <style name="StreamMenuBlurWindow" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+    <style name="MiuixOverlayActivity" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <!-- Stream activity theme -->
     <style name="StreamTheme" parent="StreamBaseTheme">
         <!-- All customizations that are NOT specific to a particular API-level can go here. -->

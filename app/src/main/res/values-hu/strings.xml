@@ -24,8 +24,6 @@
     <string name="title_checkbox_small_icon_mode">Kis dobozos rajzok használata</string>
     <string name="summary_language_list">A Moonlight-hoz használt nyelv</string>
     <string name="title_language_list">Nyelv</string>
-    <string name="summary_checkbox_enable_pip">Lehetővé teszi a stream megtekintését (de nem vezérlését) miközben mást csinálsz</string>
-    <string name="title_checkbox_enable_pip">Kép a képben megfigyelő mód engedélyezése</string>
     <string name="category_ui_settings">UI beállítások</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="dialog_title_osc_opacity">Átlátszóság módosítása</string>

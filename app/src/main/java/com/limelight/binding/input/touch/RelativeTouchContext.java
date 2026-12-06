@@ -7,6 +7,7 @@ import android.view.View;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 
 public class RelativeTouchContext implements TouchContext {
     private int lastTouchX = 0;
@@ -20,6 +21,7 @@ public class RelativeTouchContext implements TouchContext {
     private boolean confirmedScroll;
     private double distanceMoved;
     private double xFactor, yFactor;
+    private double xRemainder, yRemainder;
     private int pointerCount;
     private int maxPointerCountInGesture;
 
@@ -29,7 +31,9 @@ public class RelativeTouchContext implements TouchContext {
     private final int referenceHeight;
     private final View targetView;
     private final PreferenceConfiguration prefConfig;
+    private final TouchscreenMode mode;
     private final Handler handler;
+    private byte pendingClickButton;
 
     private final Runnable dragTimerRunnable = new Runnable() {
         @Override
@@ -50,39 +54,7 @@ public class RelativeTouchContext implements TouchContext {
         }
     };
 
-    // Indexed by MouseButtonPacket.BUTTON_XXX - 1
-    private final Runnable[] buttonUpRunnables = new Runnable[] {
-            new Runnable() {
-                @Override
-                public void run() {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                }
-            },
-            new Runnable() {
-                @Override
-                public void run() {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE);
-                }
-            },
-            new Runnable() {
-                @Override
-                public void run() {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
-                }
-            },
-            new Runnable() {
-                @Override
-                public void run() {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_X1);
-                }
-            },
-            new Runnable() {
-                @Override
-                public void run() {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_X2);
-                }
-            }
-    };
+    private final Runnable releaseClick = this::releasePendingClick;
 
     private static final int TAP_MOVEMENT_THRESHOLD = 20;
     private static final int TAP_DISTANCE_THRESHOLD = 25;
@@ -93,7 +65,7 @@ public class RelativeTouchContext implements TouchContext {
 
     public RelativeTouchContext(NvConnection conn, int actionIndex,
                                 int referenceWidth, int referenceHeight,
-                                View view, PreferenceConfiguration prefConfig)
+                                View view, PreferenceConfiguration prefConfig, TouchscreenMode mode)
     {
         this.conn = conn;
         this.actionIndex = actionIndex;
@@ -101,6 +73,7 @@ public class RelativeTouchContext implements TouchContext {
         this.referenceHeight = referenceHeight;
         this.targetView = view;
         this.prefConfig = prefConfig;
+        this.mode = mode;
         this.handler = new Handler(Looper.getMainLooper());
     }
 
@@ -120,6 +93,10 @@ public class RelativeTouchContext implements TouchContext {
 
     private boolean isTap(long eventTime)
     {
+        if (mode == TouchscreenMode.TRACKPAD_MOVE ||
+                (mode == TouchscreenMode.TRACKPAD_LEFT_CLICK && maxPointerCountInGesture != 1)) {
+            return false;
+        }
         if (confirmedDrag || confirmedMove || confirmedScroll) {
             return false;
         }
@@ -149,11 +126,12 @@ public class RelativeTouchContext implements TouchContext {
     public boolean touchDownEvent(int eventX, int eventY, long eventTime, boolean isNewFinger)
     {
         // Get the view dimensions to scale inputs on this touch
-        xFactor = referenceWidth / (double)targetView.getWidth();
-        yFactor = referenceHeight / (double)targetView.getHeight();
+        xFactor = referenceWidth / (double)Math.max(1, targetView.getWidth());
+        yFactor = referenceHeight / (double)Math.max(1, targetView.getHeight());
 
         originalTouchX = lastTouchX = eventX;
         originalTouchY = lastTouchY = eventY;
+        xRemainder = yRemainder = 0;
 
         if (isNewFinger) {
             maxPointerCountInGesture = pointerCount;
@@ -161,7 +139,7 @@ public class RelativeTouchContext implements TouchContext {
             cancelled = confirmedDrag = confirmedMove = confirmedScroll = false;
             distanceMoved = 0;
 
-            if (actionIndex == 0) {
+            if (actionIndex == 0 && mode == TouchscreenMode.TRACKPAD) {
                 // Start the timer for engaging a drag
                 startDragTimer();
             }
@@ -185,23 +163,30 @@ public class RelativeTouchContext implements TouchContext {
         if (confirmedDrag) {
             // Raise the button after a drag
             conn.sendMouseButtonUp(buttonIndex);
+            confirmedDrag = false;
         }
         else if (isTap(eventTime))
         {
-            // Lower the mouse button
-            conn.sendMouseButtonDown(buttonIndex);
-
             // Release the mouse button in 100ms to allow for apps that use polling
             // to detect mouse button presses.
-            Runnable buttonUpRunnable = buttonUpRunnables[buttonIndex - 1];
-            handler.removeCallbacks(buttonUpRunnable);
-            handler.postDelayed(buttonUpRunnable, 100);
+            releasePendingClick();
+            conn.sendMouseButtonDown(buttonIndex);
+            pendingClickButton = buttonIndex;
+            handler.postDelayed(releaseClick, 100);
         }
     }
 
     private void startDragTimer() {
         cancelDragTimer();
         handler.postDelayed(dragTimerRunnable, DRAG_TIME_THRESHOLD);
+    }
+
+    private void releasePendingClick() {
+        handler.removeCallbacks(releaseClick);
+        if (pendingClickButton != 0) {
+            conn.sendMouseButtonUp(pendingClickButton);
+            pendingClickButton = 0;
+        }
     }
 
     private void cancelDragTimer() {
@@ -251,22 +236,17 @@ public class RelativeTouchContext implements TouchContext {
 
             // We only send moves and drags for the primary touch point
             if (actionIndex == 0) {
-                int deltaX = eventX - lastTouchX;
-                int deltaY = eventY - lastTouchY;
+                boolean scrolling = pointerCount == 2 && mode == TouchscreenMode.TRACKPAD;
+                boolean adjustedX = !scrolling && prefConfig.trackpadSensitivityX != PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY;
+                boolean adjustedY = !scrolling && prefConfig.trackpadSensitivityY != PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY;
+                double moveX = (eventX - lastTouchX) * xFactor;
+                double moveY = (eventY - lastTouchY) * yFactor;
+                if (adjustedX) moveX = moveX * (prefConfig.trackpadSensitivityX / 100.0) + xRemainder;
+                if (adjustedY) moveY = moveY * (prefConfig.trackpadSensitivityY / 100.0) + yRemainder;
+                int deltaX = adjustedX ? (int) moveX : (int) Math.copySign(Math.round(Math.abs(moveX)), moveX);
+                int deltaY = adjustedY ? (int) moveY : (int) Math.copySign(Math.round(Math.abs(moveY)), moveY);
 
-                // Scale the deltas based on the factors passed to our constructor
-                deltaX = (int) Math.round((double) Math.abs(deltaX) * xFactor);
-                deltaY = (int) Math.round((double) Math.abs(deltaY) * yFactor);
-
-                // Fix up the signs
-                if (eventX < lastTouchX) {
-                    deltaX = -deltaX;
-                }
-                if (eventY < lastTouchY) {
-                    deltaY = -deltaY;
-                }
-
-                if (pointerCount == 2) {
+                if (scrolling) {
                     if (confirmedScroll) {
                         conn.sendMouseHighResScroll((short)(deltaY * SCROLL_SPEED_FACTOR));
                     }
@@ -283,13 +263,13 @@ public class RelativeTouchContext implements TouchContext {
                     }
                 }
 
-                // If the scaling factor ended up rounding deltas to zero, wait until they are
-                // non-zero to update lastTouch that way devices that report small touch events often
-                // will work correctly
-                if (deltaX != 0) {
+                // Preserve fractional movement at custom speeds so small swipes still add up.
+                xRemainder = adjustedX ? moveX - deltaX : 0;
+                yRemainder = adjustedY ? moveY - deltaY : 0;
+                if (adjustedX || deltaX != 0) {
                     lastTouchX = eventX;
                 }
-                if (deltaY != 0) {
+                if (adjustedY || deltaY != 0) {
                     lastTouchY = eventY;
                 }
             }
@@ -308,10 +288,12 @@ public class RelativeTouchContext implements TouchContext {
 
         // Cancel the drag timer
         cancelDragTimer();
+        releasePendingClick();
 
         // If it was a confirmed drag, we'll need to raise the button now
         if (confirmedDrag) {
             conn.sendMouseButtonUp(getMouseButtonIndex());
+            confirmedDrag = false;
         }
     }
 

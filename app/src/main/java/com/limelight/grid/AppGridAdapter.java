@@ -163,7 +163,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     @Override
     public void populateView(View parentView, ImageView imgView, ProgressBar prgView, TextView txtView, ImageView overlayView, AppView.AppObject obj) {
         // Let the cached asset loader handle it
-        loader.populateImageView(obj.app, imgView, txtView);
+        bindBoxArt(obj, imgView, txtView);
 
         if (obj.isRunning) {
             // Show the play button overlay
@@ -180,5 +180,9 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         else {
             parentView.setAlpha(1.0f);
         }
+    }
+
+    public void bindBoxArt(AppView.AppObject app, ImageView art, TextView placeholder) {
+        loader.populateImageView(app.app, art, placeholder);
     }
 }

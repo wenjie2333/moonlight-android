@@ -146,8 +146,6 @@
     <string name="summary_enable_perf_overlay">Viser ytelsesinfo i sanntid under strømming</string>
     <string name="title_enable_perf_overlay">Vis ytelsesstatistikk under strømming</string>
     <string name="summary_enable_hdr">Strøm HDR når spillet og PC-ens skjermkort støtter det. HDR krever GTX 1000-eller nyere.</string>
-    <string name="summary_checkbox_enable_pip">Tillater strømmen å vises (men ikke kontrolleres) under fleroppgaveløsning</string>
-    <string name="title_checkbox_enable_pip">Skru på bilde-i-bilde-observatørmodus</string>
     <string name="title_reset_osc">Tøm lagret oppsett for innstillingskontroller som vises på skjermen</string>
     <string name="summary_checkbox_vibrate_osc">Vibrerer din enhet for innstillingskontroller som vises på skjermen</string>
     <string name="summary_checkbox_show_onscreen_controls">Vis virtuelle innstillingskontroller for innstillinger i overleggslag på pekeskjermen</string>

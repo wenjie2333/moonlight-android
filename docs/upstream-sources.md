@@ -1,0 +1,49 @@
+# Moonlight Miuix 上游来源
+
+## 已使用的代码和依赖
+
+| 项目 | 在本项目中的用途 |
+| --- | --- |
+| [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) | 项目基线，提供主机发现、配对、应用列表、串流、手柄输入和设置逻辑。 |
+| [Moonlight Common C](https://github.com/moonlight-stream/moonlight-common-c) | `app/src/main/jni/moonlight-core/moonlight-common-c` 子模块，提供串流协议和输入。其子模块包括 [ENet](https://github.com/cgutman/enet) 和 [nanors](https://github.com/sleepybishop/nanors)。 |
+| [Moonlight Mobile Dependencies](https://github.com/cgutman/moonlight-mobile-deps) | `app/src/main/jni/moonlight-core/Build.txt` 记录了 Opus 和 OpenSSL 静态库的构建来源。 |
+| [AndroidX](https://github.com/androidx/androidx) | Jetpack Compose、Activity Compose 和 Debug 预览工具。 |
+| [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc04) | 使用 `0.9.5-rc04` 的 UI、偏好、模糊、玻璃和 `miuix-icons-symbol`，覆盖主题、顶栏、搜索、弹窗和串流菜单。[Apache-2.0](https://github.com/compose-miuix-ui/miuix/blob/v0.9.5-rc04/LICENSE) |
+| [Bouncy Castle](https://github.com/bcgit/bc-java) | 配对所需的加密和证书处理。 |
+| [JCodec](https://github.com/jcodec/jcodec) | H.264 视频参数集的解析和修改。 |
+| [OkHttp](https://github.com/square/okhttp) | 主机 HTTP 和 HTTPS 请求。 |
+| [JmDNS](https://github.com/jmdns/jmdns) | 局域网主机发现。 |
+| [ShieldControllerExtensions](https://github.com/cgutman/ShieldControllerExtensions) | SHIELD 手柄扩展支持。 |
+| [desugar_jdk_libs](https://github.com/google/desugar_jdk_libs) | Android 构建时的 Java 标准库兼容支持。 |
+
+Gradle 依赖和版本见 `app/build.gradle`。原生子模块地址见根目录及 Moonlight Common C 的 `.gitmodules`。
+
+## 已使用的外部资源
+
+- 串流菜单的 `app/src/main/res/drawable/stream_status_*.xml` 共 17 个矢量资源来自用户提供的 `系统界面_17.03.260226.r.apk`（澎湃 OS SystemUI）。文件头记录了各自的原始资源名。目前未确认这些图标的再分发授权。[小米澎湃 OS](https://www.mi.com/global/hyperos/)
+- 串流菜单通过 `StreamMenuStatusBar.kt` 尝试读取设备上的 `/system/fonts/MiSansVF.ttf`，读取不到时使用系统默认字体。
+
+## 实现参考
+
+- 触控和鼠标模式参考月光·阿西西。多手势触控板的手势识别器改编自该项目，串流输入和画面缩放接入本项目的视图及连接对象，遵循 GPL-3.0。[月光·阿西西手势识别器](https://github.com/Axixi2233/moonlight-android/blob/feb975a38d1ad617a7ebb19b286b06e8259f85a9/app/src/main/java/com/limelight/extensions/input/touch/MultiGestureTouchContext.java)
+- 串流画面的缩放模式参考 Moonlight V+ 和月光·阿西西，使用 Android 手势检测器处理双指缩放、单指平移和双击复位，画面变换由本项目的 `StreamView` 应用。[V+ PanZoomHandler](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/utils/PanZoomHandler.kt) · [月光·阿西西缩放手势](https://github.com/Axixi2233/moonlight-android/blob/feb975a38d1ad617a7ebb19b286b06e8259f85a9/app/src/main/java/com/limelight/ui/video/VideoZoomGestureOverlay.java)
+- 自动码率通过配对后的 HTTPS 接入 Foundation Sunshine 的 ABR 接口。主机处理网络反馈并应用新码率。[Foundation Sunshine 2026.1202 ABR API](https://github.com/AlkaidLab/foundation-sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/nvhttp/abr_api.cpp)
+- 串流中的固定码率调节使用同版 Foundation Sunshine 的配对 HTTPS 接口。[固定码率接口](https://github.com/AlkaidLab/foundation-sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/nvhttp/dynamic_params.cpp#L54)
+- 小键盘 Enter 和 PrtSc 的协议扩展位参考 Moonlight Qt 的 `app/streaming/input/keyboard.cpp`。客户端分别记录两个 Enter 的按下状态，并在松开时发回相应的扩展位。[Moonlight Qt 扩展键支持](https://github.com/moonlight-stream/moonlight-qt/commit/c0f62ad64e974b392903aa8d0c262fa9075c0205)
+- 设置页组件、外观选项和预测性返回动效参考 Miuix 的示例应用。[Miuix Demo](https://github.com/compose-miuix-ui/miuix/tree/main/example)
+- 编辑串流菜单的取消和保存按钮使用 Miuix Demo 弹窗的 `Symbol.Close1` 和 `Symbol.Ok`。[Miuix 0.9.5-rc04 弹窗示例](https://github.com/compose-miuix-ui/miuix/blob/v0.9.5-rc04/example/shared/src/commonMain/kotlin/component/BottomSheetSection.kt)
+- 虚拟按键参考 Zalith 的编辑交互及 JSON 格式。Moonlight 用 `KeyboardLayoutJson.kt` 解析其布局，用自己的编辑器和按键视图处理显示及输入。[Zalith Launcher 2 LayerController](https://github.com/ZalithLauncher/ZalithLauncher2/tree/main/LayerController)
+- `GameCover.kt` 参考 Melox 推荐卡片的效果，用透明度渐变把原封面和底部模糊衔接起来。`LibraryUi.kt` 参考其整图加权取色思路，用缩小后的整张封面计算颜色。[Melox](https://github.com/Inefy-03/Melox) · [推荐卡片参考](https://github.com/Inefy-03/Melox/blob/fd1f0b760f908ab68f2a28371fc04856d66f62ae/app/src/main/java/com/melox/player/ui/screen/home/HomeScreen.kt#L786-L858) · [取色参考](https://github.com/Inefy-03/Melox/blob/fd1f0b760f908ab68f2a28371fc04856d66f62ae/app/src/main/java/com/melox/player/ui/component/library/ArtworkColor.kt)
+- `docs/ui-guidelines.md` 和 `docs/miuix-glass.md` 参考 Mishka 的界面规范和 Miuix Glass 迁移指南。[Mishka 文档](https://github.com/YuKongA/Mishka/tree/main/docs)
+- `StreamMenu.kt` 的侧栏开合沿用 Android 页面切换的位移和淡入淡出节奏，通过公开系统插值器在 Compose 中驱动侧栏。[AOSP 进入动画](https://android.googlesource.com/platform/frameworks/base/+/android-16.0.0_r1/core/res/res/anim/activity_open_enter.xml) · [AOSP 退出动画](https://android.googlesource.com/platform/frameworks/base/+/android-16.0.0_r1/core/res/res/anim/activity_close_exit.xml)
+- 串流菜单的 12 小时制时段参考小米主题的 `aa` 格式和澎湃 OS 4.0.2 的时段划分，使用应用自己的格式化逻辑。[小米时间日期格式](https://zhuti.designer.xiaomi.com/docs/grammar/#%E6%97%B6%E9%97%B4%E6%97%A5%E6%9C%9F)
+
+- 性能浮层的 1% Low 参考 Moonlight V+ 的 GPL-3.0 帧间隔统计，使用最近帧间隔 P99 的倒数。音视频码率、流量和串流时长参考月光·阿西西的详情面板，音频流量由本项目的 Opus 解码入口累计。[V+ FrameIntervalTracker](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/binding/video/FrameIntervalTracker.kt) · [月光·阿西西性能详情](https://github.com/Axixi2233/moonlight-android/blob/feb975a38d1ad617a7ebb19b286b06e8259f85a9/app/src/main/java/com/limelight/Game.java#L4860)
+
+- 能力检测参考 Moonlight V+ 的报告内容。Pyrowave 的 Vulkan 探测和硬件前置条件改编自 GPL-3.0-only 的 pyrowave_capabilities.cpp 和 PyrowaveCapabilities.kt，通过本项目的 Miuix 页面与屏幕和 MediaCodec 信息一起展示。[Vulkan 探测](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/jni/moonlight-core/pyrowave_capabilities.cpp) · [硬件前置条件](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/preferences/PyrowaveCapabilities.kt)
+
+- 能力检测的解码器 Profile、P010、4K 和 HEVC 色彩请求探测参考 Moonlight V+ 的 GPL-3.0 能力报告。HDR 显示指标来自 Android Display API。[V+ 能力检测](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/preferences/CapabilityDiagnosticActivity.kt#L595)
+
+- 后台串流的四种模式参考 Moonlight V+ 的 GPL-3.0 设置。本项目沿用自己的前台恢复流程，并在保持连接时暂停视频呈现、按模式控制音频。[V+ 后台模式](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/preferences/SettingsModePolicy.kt)
+
+引入或替换外部代码、资源时，在这里记录项目链接和用途。复制或改编的资源同时记录原文件路径、版本或提交及授权信息。

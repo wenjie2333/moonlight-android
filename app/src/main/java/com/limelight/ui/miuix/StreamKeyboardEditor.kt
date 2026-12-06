@@ -1,0 +1,92 @@
+package com.limelight.ui.miuix
+
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import com.limelight.R
+import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutStore
+import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+
+class StreamKeyboardEditor(
+    private val frame: FrameLayout,
+    private val keys: VirtualKeyboardOverlay,
+    private val onClosed: java.util.function.Consumer<Boolean>,
+) {
+    private val context = frame.context
+    private val store = KeyboardLayoutStore(context)
+    private val original = keys.currentLayout()
+    private val originalVisibility = keys.currentLayerVisibility()
+    private var layout by mutableStateOf(original)
+    private var confirmExit by mutableStateOf(false)
+    private val session = KeyboardEditorSession(readLayout = { layout }, writeLayout = {
+        keys.editLayout(it)
+        layout = it
+    }).apply { selectLayer(keys.editableKeys().firstOrNull()?.first ?: original.layers.first().id) }
+    private val view = ComposeView(context)
+
+    init {
+        keys.setEditingMode(true)
+        view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+        view.setContent {
+            MoonlightTheme {
+                BackHandler(onBack = ::back)
+                session.Content(liveKeys = keys, modal = { ConfirmExitDialog() }, onSave = ::save)
+            }
+        }
+        frame.addView(view, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
+    }
+
+    @Composable
+    private fun ConfirmExitDialog() {
+        OverlayDialog(
+            show = confirmExit,
+            title = stringResource(R.string.miuix_keys_discard_title),
+            onDismissRequest = { confirmExit = false },
+        ) {
+            DialogButtons(
+                positive = stringResource(R.string.miuix_keys_discard),
+                onPositive = ::discard,
+                negative = stringResource(android.R.string.cancel),
+                onNegative = { confirmExit = false },
+            )
+        }
+    }
+
+    private fun back() {
+        when {
+            confirmExit -> confirmExit = false
+            session.panel != null -> session.panel = null
+            layout == original -> discard()
+            else -> confirmExit = true
+        }
+    }
+
+    fun discard() = close(saved = false)
+
+    private fun save() {
+        store.save(layout)
+        Toast.makeText(context, R.string.miuix_keys_saved, Toast.LENGTH_SHORT).show()
+        close(saved = true)
+    }
+
+    private fun close(saved: Boolean) {
+        if (view.parent != frame) return
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0)
+        frame.removeView(view)
+        val visibility = if (saved) keys.currentLayerVisibility() else originalVisibility
+        keys.finishEditing(if (saved) layout else original, visibility)
+        onClosed.accept(saved)
+    }
+}

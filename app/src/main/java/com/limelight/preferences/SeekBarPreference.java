@@ -172,6 +172,27 @@ public class SeekBarPreference extends DialogPreference
         return currentValue;
     }
 
+    public int getMinimum() { return minValue; }
+    public int getMaximum() { return maxValue; }
+    public int getStep() { return stepSize; }
+    public int getValueDivisor() { return divisor; }
+    public String getValueSuffix() { return suffix; }
+    public int getCurrentSetting() { return getPersistedInt(defaultValue); }
+
+    public String formatValue(int value) {
+        String number = divisor == 1 ? String.valueOf(value) :
+                String.format((Locale) null, "%.1f", value / (float) divisor);
+        return suffix == null ? number : number.concat(suffix.length() > 1 ? " " + suffix : suffix);
+    }
+
+    public void commitSetting(int value) {
+        if (shouldPersist()) {
+            currentValue = value;
+            persistInt(value);
+            callChangeListener(value);
+        }
+    }
+
     @Override
     public void showDialog(Bundle state) {
         super.showDialog(state);

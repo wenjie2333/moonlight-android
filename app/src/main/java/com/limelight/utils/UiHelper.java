@@ -1,13 +1,11 @@
 package com.limelight.utils;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.GameManager;
 import android.app.GameState;
 import android.app.LocaleManager;
 import android.app.UiModeManager;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Insets;
@@ -19,6 +17,7 @@ import android.view.WindowManager;
 
 import com.limelight.Game;
 import com.limelight.R;
+import com.limelight.ui.miuix.MiuixPopups;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.preferences.PreferenceConfiguration;
 
@@ -53,14 +52,6 @@ public class UiHelper {
     }
 
     public static void notifyStreamConnected(Context context) {
-        setGameModeStatus(context, true, false);
-    }
-
-    public static void notifyStreamEnteringPiP(Context context) {
-        setGameModeStatus(context, true, true);
-    }
-
-    public static void notifyStreamExitingPiP(Context context) {
         setGameModeStatus(context, true, false);
     }
 
@@ -210,58 +201,15 @@ public class UiHelper {
         }
     }
 
-    public static void displayQuitConfirmationDialog(Activity parent, final Runnable onYes, final Runnable onNo) {
-        DialogInterface.OnClickListener dialogClickListener = new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                switch (which){
-                    case DialogInterface.BUTTON_POSITIVE:
-                        if (onYes != null) {
-                            onYes.run();
-                        }
-                        break;
-
-                    case DialogInterface.BUTTON_NEGATIVE:
-                        if (onNo != null) {
-                            onNo.run();
-                        }
-                        break;
-                }
-            }
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(parent);
-        builder.setMessage(parent.getResources().getString(R.string.applist_quit_confirmation))
-                .setPositiveButton(parent.getResources().getString(R.string.yes), dialogClickListener)
-                .setNegativeButton(parent.getResources().getString(R.string.no), dialogClickListener)
-                .show();
+    public static void displayQuitConfirmationDialog(Activity parent, Runnable onYes, Runnable onNo) {
+        MiuixPopups.message(parent, parent.getString(R.string.applist_menu_quit),
+                parent.getString(R.string.applist_quit_confirmation), parent.getString(R.string.yes),
+                parent.getString(R.string.no), onYes == null ? () -> {} : onYes, onNo, true);
     }
 
-    public static void displayDeletePcConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
-        DialogInterface.OnClickListener dialogClickListener = new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                switch (which){
-                    case DialogInterface.BUTTON_POSITIVE:
-                        if (onYes != null) {
-                            onYes.run();
-                        }
-                        break;
-
-                    case DialogInterface.BUTTON_NEGATIVE:
-                        if (onNo != null) {
-                            onNo.run();
-                        }
-                        break;
-                }
-            }
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(parent);
-        builder.setMessage(parent.getResources().getString(R.string.delete_pc_msg))
-                .setTitle(computer.name)
-                .setPositiveButton(parent.getResources().getString(R.string.yes), dialogClickListener)
-                .setNegativeButton(parent.getResources().getString(R.string.no), dialogClickListener)
-                .show();
+    public static void displayDeletePcConfirmationDialog(Activity parent, ComputerDetails computer, Runnable onYes, Runnable onNo) {
+        MiuixPopups.message(parent, computer.name, parent.getString(R.string.delete_pc_msg),
+                parent.getString(R.string.yes), parent.getString(R.string.no),
+                onYes == null ? () -> {} : onYes, onNo, true);
     }
 }

@@ -47,7 +47,7 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
     public static final int VK_SEMICOLON = 59;
     public static final int VK_SLASH = 47;
     public static final int VK_SPACE = 32;
-    public static final int VK_PRINTSCREEN = 154;
+    public static final int VK_SNAPSHOT = 0x2C;
     public static final int VK_TAB = 9;
     public static final int VK_LEFT = 37;
     public static final int VK_RIGHT = 39;
@@ -207,6 +207,7 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 break;
                 
             case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 translated = 0x0d;
                 break;
 
@@ -300,8 +301,9 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 break;
                 
             case KeyEvent.KEYCODE_SYSRQ:
+            case KeyEvent.KEYCODE_SCREENSHOT:
                 // Android defines this as SysRq/PrntScrn
-                translated = VK_PRINTSCREEN;
+                translated = VK_SNAPSHOT;
                 break;
                 
             case KeyEvent.KEYCODE_TAB:
@@ -358,10 +360,6 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
 
             case KeyEvent.KEYCODE_PRINT:
                 translated = 0x2A;
-                break;
-
-            case KeyEvent.KEYCODE_SCREENSHOT:
-                translated = 0x2C;
                 break;
 
             default:

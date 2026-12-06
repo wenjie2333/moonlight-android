@@ -165,7 +165,6 @@
     <string name="dialog_title_reset_osc">Lay-out resetten</string>
     <string name="toast_reset_osc_success">On-screen controle-elementen naar fabrieksinstellingen zetten</string>
     <string name="title_osc_opacity">Transparantie van on-screen besturingselementen aanpassen</string>
-    <string name="title_checkbox_enable_pip">Scherm-in-Scherm toeschouwermodus inschakelen</string>
     <string name="title_disable_frame_drop">Frames nooit overslaan</string>
     <string name="summary_disable_frame_drop">Kan micro-stotteren op sommige toestellen verminderen, maar kan vertraging verhogen</string>
     <string name="title_enable_hdr">HDR Inschakelen (Experimenteel)</string>
@@ -197,7 +196,6 @@
     <string name="dialog_title_osc_opacity">Transparantie wijzigen</string>
     <string name="title_unlock_fps">Alle mogelijke frame rates ontgrendelen</string>
     <string name="summary_unlock_fps">Streamen op 90 of 120 FPS kan vertraging op high-end apparaten verminderen, maar het kan lag of instabiliteit veroorzaken op toestellen die het niet ondersteunen</string>
-    <string name="summary_checkbox_enable_pip">Laat toe de stream te bekijken (maar niet bedienen) bij het multitasken</string>
     <string name="title_checkbox_flip_face_buttons">Face-knoppen omdraaien</string>
     <string name="title_enable_post_stream_toast">Vertragingsbericht tonen na het streamen</string>
     <string name="summary_enable_post_stream_toast">Toon een informatiebericht van de vertraging na de stream beëindigd is</string>

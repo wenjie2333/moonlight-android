@@ -181,8 +181,6 @@
     <string name="dialog_title_osc_opacity">Промяна на плътността</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="category_ui_settings">Настройки на интерфейса</string>
-    <string name="title_checkbox_enable_pip">Включване на режима за наблюдаване „картина в картината“</string>
-    <string name="summary_checkbox_enable_pip">Позволява поточното предаване да бъде наблюдавано (но не и управлявано) докато извършвате други задачи на устройството</string>
     <string name="title_language_list">Език</string>
     <string name="summary_language_list">Езикът, който да ползва Moonlight</string>
     <string name="title_checkbox_small_icon_mode">Използване на малки обложки</string>

@@ -354,6 +354,8 @@ public class MoonBridge {
 
     public static native void interruptConnection();
 
+    public static native boolean isNativeTouchSupported();
+
     public static native void sendMouseMove(short deltaX, short deltaY);
 
     public static native void sendMousePosition(short x, short y, short referenceWidth, short referenceHeight);
@@ -397,6 +399,9 @@ public class MoonBridge {
 
     public static native int getPendingAudioDuration();
 
+    // Encoded audio payload delivered to the decoder in the current session.
+    public static native long getReceivedAudioBytes();
+
     public static native int getPendingVideoFrames();
 
     public static native int testClientConnectivity(String testServerHostName, int referencePort, int testFlags);
@@ -406,6 +411,9 @@ public class MoonBridge {
     public static native int getPortFlagsFromTerminationErrorCode(int errorCode);
 
     public static native String stringifyPortFlags(int portFlags, String separator);
+
+    // Same time base as the video receive and enqueue timestamps.
+    public static native long getStreamTimeUs();
 
     // The RTT is in the top 32 bits, and the RTT variance is in the bottom 32 bits
     public static native long getEstimatedRttInfo();
@@ -417,6 +425,8 @@ public class MoonBridge {
     public static native boolean guessControllerHasPaddles(int vendorId, int productId);
 
     public static native boolean guessControllerHasShareButton(int vendorId, int productId);
+
+    public static native android.os.Bundle queryPyrowaveCapabilities();
 
     public static native void init();
 }

@@ -143,7 +143,6 @@
     <string name="toast_reset_osc_success">Kontroller på skärmen återställs till ursprungsinställningen</string>
     <string name="title_osc_opacity">Jämka genomskinligheten av skärmkontrollerna</string>
     <string name="suffix_osc_opacity">%</string>
-    <string name="title_checkbox_enable_pip">Sätt på bild-i-bild-observatörsläge</string>
     <string name="title_language_list">Språk</string>
     <string name="summary_language_list">Språk att använda för Moonlight</string>
     <string name="title_checkbox_small_icon_mode">Använd liten omslagskonst</string>
@@ -236,7 +235,6 @@
     <string name="summary_reset_osc">Återställ alla kontroller på skärmen till deras standard storlek och position</string>
     <string name="dialog_title_osc_opacity">Jämka genomskinligheten</string>
     <string name="summary_osc_opacity">Gör kontrollerna på skärmen mer/mindre genomskinliga</string>
-    <string name="summary_checkbox_enable_pip">Gör det möjligt att se strömmen (men inte att styra den) medan du gör andra saker samtidigt</string>
     <string name="category_ui_settings">Inställningar för användargränssnittet</string>
     <string name="summary_unlock_fps">Streaming med 90 eller 120 FPS kan minska latenstiden på avancerade enheter, men kan orsaka fördröjning eller instabilitet på enheter som inte har stöd för det</string>
     <string name="summary_checkbox_reduce_refresh_rate">Lägre uppdateringsfrekvenser på skärmen kan spara ström på bekostnad av ytterligare videolatens</string>

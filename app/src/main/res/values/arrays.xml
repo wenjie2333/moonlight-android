@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="resolution_names">
-        <item>@string/resolution_360p</item>
-        <item>@string/resolution_480p</item>
-        <item>@string/resolution_720p</item>
-        <item>@string/resolution_1080p</item>
-        <item>@string/resolution_1440p</item>
-        <item>@string/resolution_4k</item>
+    <string-array name="miuix_stream_background_names">
+        <item>@string/miuix_background_disconnect</item>
+        <item>@string/miuix_background_resume</item>
+        <item>@string/miuix_background_keep_connected</item>
+        <item>@string/miuix_background_keep_audio</item>
+    </string-array>
+    <string-array name="miuix_stream_background_values" translatable="false">
+        <item>disconnect</item>
+        <item>resume</item>
+        <item>keep_connected</item>
+        <item>keep_audio</item>
+    </string-array>
+    <string-array name="resolution_names" translatable="false">
+        <item>640 × 360</item>
+        <item>854 × 480</item>
+        <item>1280 × 720</item>
+        <item>1920 × 1080</item>
+        <item>2560 × 1440</item>
+        <item>3840 × 2160</item>
     </string-array>
 
     <!-- Keep this in sync with PreferenceConfiguration.isNativeResolution()! -->
@@ -125,6 +137,27 @@
         <item>balanced</item>
         <item>cap-fps</item>
         <item>smoothness</item>
+    </string-array>
+
+    <string-array name="touchscreen_mode_names">
+        <item>@string/miuix_touchscreen_native</item>
+        <item>@string/miuix_touchscreen_direct_mouse</item>
+        <item>@string/miuix_touchscreen_trackpad</item>
+        <item>@string/miuix_touchscreen_disabled</item>
+        <item>@string/miuix_touchscreen_swapped_mouse</item>
+        <item>@string/miuix_touchscreen_trackpad_move</item>
+        <item>@string/miuix_touchscreen_trackpad_left_click</item>
+        <item>@string/miuix_touchscreen_trackpad_gestures</item>
+    </string-array>
+    <string-array name="touchscreen_mode_values" translatable="false">
+        <item>native</item>
+        <item>mouse</item>
+        <item>trackpad</item>
+        <item>disabled</item>
+        <item>mouse_swapped</item>
+        <item>trackpad_move</item>
+        <item>trackpad_left_click</item>
+        <item>trackpad_gestures</item>
     </string-array>
 
     <string-array name="analog_scrolling_names">

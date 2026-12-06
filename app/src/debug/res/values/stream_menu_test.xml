@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miuix_stream_menu_test">Stream Menu Test</string>
+    <string name="miuix_stream_menu_open">Open stream menu</string>
+    <string name="miuix_stream_menu_simulated">Simulated action: %1$s</string>
+    <string name="miuix_stream_simulated_statistics">Simulated performance stats</string>
+</resources>

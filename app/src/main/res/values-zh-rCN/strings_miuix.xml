@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miuix_stream_background">Moonlight 进入后台时</string>
+    <string name="miuix_background_disconnect">立即断开连接</string>
+    <string name="miuix_background_resume">断开，返回时自动恢复</string>
+    <string name="miuix_background_keep_connected">保持串流连接</string>
+    <string name="miuix_background_keep_audio">保持连接并播放声音</string>
+    <string name="miuix_auto_reconnect">自动重连</string>
+    <string name="miuix_auto_reconnect_summary">意外断线时自动尝试恢复串流</string>
+    <string name="miuix_background_notification">后台串流</string>
+    <string name="miuix_background_notification_summary">点按返回串流</string>
+    <string name="miuix_reconnecting_title">正在重新连接</string>
+    <string name="miuix_reconnect_attempt">第 %1$d 次尝试，共 %2$d 次</string>
+    <string name="miuix_reconnect_session_ended">原串流会话已结束，或主机已切换到其他应用。</string>
+    <string name="miuix_capability_report">能力检测</string>
+    <string name="miuix_cap_brand">品牌</string>
+    <string name="miuix_cap_model">型号</string>
+    <string name="miuix_cap_platform">硬件平台</string>
+    <string name="miuix_cap_display_hdr">屏幕 HDR</string>
+    <string name="miuix_cap_hdr_peak">HDR 标称峰值亮度</string>
+    <string name="miuix_cap_hdr_max_average">HDR 标称最大平均亮度</string>
+    <string name="miuix_cap_hdr_min">HDR 标称最低亮度</string>
+    <string name="miuix_cap_hdr_ratio">当前 HDR／SDR 亮度比</string>
+    <string name="miuix_cap_hdr_peak_ratio">最高 HDR／SDR 亮度比</string>
+    <string name="miuix_cap_ratio">%1$.2f 倍</string>
+    <string name="miuix_cap_nits">%1$.2f 尼特</string>
+    <string name="miuix_cap_profiles">Profile %1$s</string>
+    <string name="miuix_cap_hdr10_profile">HDR10 Profile %1$s</string>
+    <string name="miuix_cap_hdr10_plus_profile">HDR10+ Profile %1$s</string>
+    <string name="miuix_cap_p010">P010 输出 %1$s</string>
+    <string name="miuix_cap_secure_only">要求安全播放</string>
+    <string name="miuix_cap_tunneled_only">要求隧道播放</string>
+    <string name="miuix_cap_adaptive_playback">自适应播放 %1$s</string>
+    <string name="miuix_cap_width_range">宽度 %1$d–%2$d px</string>
+    <string name="miuix_cap_height_range">高度 %1$d–%2$d px</string>
+    <string name="miuix_cap_4k">4K UHD %1$s</string>
+    <string name="miuix_cap_declared_modes">解码器声明的分辨率与帧率</string>
+    <string name="miuix_cap_hlg_transfer">HLG 配置请求 %1$s</string>
+    <string name="miuix_cap_pq_transfer">PQ 配置请求 %1$s</string>
+    <string name="miuix_cap_transfer_accepted">接受</string>
+    <string name="miuix_cap_transfer_unaccepted">未确认</string>
+    <string name="miuix_cap_transfer_unavailable">无法配置</string>
+    <string name="miuix_cap_subgroup_flags">子组操作位掩码</string>
+    <string name="miuix_cap_storage_path">缓冲区前置条件</string>
+    <string name="miuix_cap_max_workgroup">计算工作组最大调用数</string>
+    <string name="miuix_cap_shared_memory">计算共享内存</string>
+    <string name="miuix_cap_kib">%1$.1f KiB</string>
+    <string name="miuix_capability_summary">屏幕、HDR、解码器和 Pyrowave</string>
+    <string name="miuix_cap_copy">复制</string>
+    <string name="miuix_cap_loading">正在检测设备能力…</string>
+    <string name="miuix_cap_unknown">未知</string>
+    <string name="miuix_cap_device">设备</string>
+    <string name="miuix_cap_soc">处理器</string>
+    <string name="miuix_cap_android">Android</string>
+    <string name="miuix_cap_android_value">%1$s（API %2$d）</string>
+    <string name="miuix_cap_abi">CPU 架构</string>
+    <string name="miuix_cap_display">屏幕</string>
+    <string name="miuix_cap_display_mode_label">当前显示模式</string>
+    <string name="miuix_cap_display_mode">%1$d × %2$d  %3$.1f Hz</string>
+    <string name="miuix_cap_density">屏幕密度</string>
+    <string name="miuix_cap_dpi">%1$d dpi</string>
+    <string name="miuix_cap_modes">可用显示模式</string>
+    <string name="miuix_cap_wide_gamut">广色域</string>
+    <string name="miuix_cap_supported">支持</string>
+    <string name="miuix_cap_unsupported">不支持</string>
+    <string name="miuix_cap_decoders">视频解码器</string>
+    <string name="miuix_cap_decoder_title">%1$s 解码器</string>
+    <string name="miuix_cap_hardware">硬件解码</string>
+    <string name="miuix_cap_software">软件解码</string>
+    <string name="miuix_cap_10bit">10 位解码 %1$s</string>
+    <string name="miuix_cap_low_latency">低延迟 %1$s</string>
+    <string name="miuix_cap_size_rates">%1$d × %2$d  %3$s FPS</string>
+    <string name="miuix_cap_pyrowave_runtime">本版本的 Pyrowave 解码器</string>
+    <string name="miuix_cap_pyrowave_unbundled">未集成</string>
+    <string name="miuix_cap_pyrowave_staging">暂存解码所需条件</string>
+    <string name="miuix_cap_pyrowave_surface">Surface 解码所需条件</string>
+    <string name="miuix_cap_vulkan_loader">Vulkan 检测</string>
+    <string name="miuix_cap_vulkan_no_gpu">未找到 Vulkan GPU</string>
+    <string name="miuix_cap_vulkan_unavailable">Vulkan 加载器不可用</string>
+    <string name="miuix_cap_vulkan_version">Vulkan 加载器版本</string>
+    <string name="miuix_cap_query_failed">读取能力信息失败</string>
+    <string name="miuix_cap_compute_queue">图形与计算队列</string>
+    <string name="miuix_cap_subgroup_operations">所需计算子组操作</string>
+    <string name="miuix_cap_subgroup_size">默认子组大小</string>
+    <string name="miuix_cap_subgroup_range">子组大小范围</string>
+    <string name="miuix_cap_8bit_storage">8 位存储缓冲区</string>
+    <string name="miuix_cap_texel_buffer">纹素缓冲区最大元素数</string>
+    <string name="miuix_cap_range">%1$d–%2$d  %3$s</string>
+    <string name="miuix_perf_top_bar">性能顶部栏</string>
+    <string name="miuix_perf_detailed_overlay">详细性能浮层</string>
+    <string name="miuix_perf_top_bar_metrics">顶部栏显示内容</string>
+    <string name="miuix_perf_unavailable">暂无数据</string>
+    <string name="miuix_default_bitrate">默认码率</string>
+    <string name="miuix_separate_mobile_bitrate">移动数据独立码率</string>
+    <string name="miuix_separate_mobile_bitrate_summary">使用移动数据建立串流时生效</string>
+    <string name="miuix_mobile_bitrate">移动数据码率</string>
+    <string name="miuix_stream_bitrate_limit_label">码率上限</string>
+    <string name="miuix_perf_waiting">正在等待视频统计…</string>
+    <string name="miuix_perf_simulation">模拟性能数据</string>
+    <string name="miuix_perf_resolution">分辨率</string>
+    <string name="miuix_perf_codec">视频编码</string>
+    <string name="miuix_perf_decoder">解码器</string>
+    <string name="miuix_perf_target_fps">目标帧率</string>
+    <string name="miuix_perf_received_fps">接收帧率</string>
+    <string name="miuix_perf_decoded_fps">解码帧率</string>
+    <string name="miuix_perf_rendered_fps">渲染帧率</string>
+    <string name="miuix_perf_low_fps" formatted="false">1% Low</string>
+    <string name="miuix_perf_client_drops">客户端丢帧</string>
+    <string name="miuix_perf_decode_time">解码与排队</string>
+    <string name="miuix_perf_render_queue">渲染排队</string>
+    <string name="miuix_perf_screen_refresh">屏幕刷新率</string>
+    <string name="miuix_perf_battery">电量</string>
+    <string name="miuix_perf_profile">码率方案</string>
+    <string name="miuix_perf_default_profile">默认</string>
+    <string name="miuix_perf_mobile_profile">移动数据</string>
+    <string name="miuix_perf_requested_bitrate">设定码率</string>
+    <string name="miuix_perf_automatic_bitrate">自动码率</string>
+    <string name="miuix_perf_received_bitrate">实收视频码率</string>
+    <string name="miuix_perf_audio_bitrate">实收音频码率</string>
+    <string name="miuix_perf_video_bytes">累计视频流量</string>
+    <string name="miuix_perf_audio_bytes">累计音频流量</string>
+    <string name="miuix_perf_loss_rate">网络丢帧</string>
+    <string name="miuix_perf_rtt">往返延迟</string>
+    <string name="miuix_perf_jitter">延迟波动</string>
+    <string name="miuix_perf_assembly">视频组帧</string>
+    <string name="miuix_perf_host_latency">主机处理</string>
+    <string name="miuix_perf_audio_queue">音频队列</string>
+    <string name="miuix_perf_duration">串流时长</string>
+    <string name="miuix_perf_dimensions">%1$d × %2$d</string>
+    <string name="miuix_perf_codec_value">%1$s %2$d 位 %3$s</string>
+    <string name="miuix_perf_integer_fps">%1$d FPS</string>
+    <string name="miuix_perf_fps">%1$.1f FPS</string>
+    <string name="miuix_perf_count">%1$d</string>
+    <string name="miuix_perf_ms">%1$.2f ms</string>
+    <string name="miuix_perf_integer_ms">%1$d ms</string>
+    <string name="miuix_perf_hz">%1$.1f Hz</string>
+    <string name="miuix_perf_percent">%1$d%%</string>
+    <string name="miuix_perf_mbps">%1$.2f Mbps</string>
+    <string name="miuix_perf_kbps">%1$.0f Kbps</string>
+    <string name="miuix_perf_loss_value">%1$d 帧\u0020\u0020%2$.2f%%</string>
+    <string name="miuix_perf_host_values">%1$.1f ms\u0020\u0020最低 %2$.1f\u0020\u0020最高 %3$.1f</string>
+    <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
+    <string name="miuix_stream_bitrate">调节码率</string>
+    <string name="miuix_stream_bitrate_current">码率设定 %1$.1f Mbps</string>
+    <string name="miuix_stream_bitrate_auto_limit">自动码率上限 %1$.1f Mbps</string>
+    <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
+    <string name="miuix_stream_bitrate_unavailable">当前主机不支持串流中调节码率。</string>
+    <string name="miuix_stream_bitrate_applying">正在应用…</string>
+    <string name="miuix_stream_bitrate_accepted">主机已接受设定</string>
+    <string name="miuix_stream_bitrate_failed">未能应用设定</string>
+    <string name="miuix_stream_apply">应用</string>
+    <string name="miuix_stream_edit_order">编辑串流菜单</string>
+    <string name="miuix_stream_reorder_hint">点眼睛隐藏或显示，长按卡片拖动排序</string>
+    <string name="miuix_stream_hide_item">隐藏%1$s</string>
+    <string name="miuix_stream_show_item">显示%1$s</string>
+    <string name="miuix_stream_move_earlier">向前移动</string>
+    <string name="miuix_stream_move_later">向后移动</string>
+    <string name="miuix_stream_save_order">保存</string>
+    <string name="miuix_touchscreen_disabled">禁用鼠标／触控</string>
+    <string name="miuix_touchscreen_swapped_mouse">鼠标直控（左右键互换）</string>
+    <string name="miuix_touchscreen_trackpad_move">触控板（仅移动）</string>
+    <string name="miuix_touchscreen_trackpad_left_click">触控板（移动＋左键点击）</string>
+    <string name="miuix_touchscreen_trackpad_gestures">触控板（多手势）</string>
+    <string name="miuix_adaptive_bitrate">自动码率</string>
+    <string name="miuix_adaptive_bitrate_summary">按网络状况调节，所设码率为上限</string>
+    <string name="miuix_adaptive_bitrate_unavailable">主机暂不支持自动码率，已使用固定码率</string>
+    <string name="miuix_adaptive_bitrate_interrupted">自动码率反馈暂不可用</string>
+    <string name="miuix_stream_mouse_mode">鼠标模式</string>
+    <string name="miuix_stream_external_mouse">外接鼠标</string>
+    <string name="miuix_stream_relative_mouse">相对鼠标</string>
+    <string name="miuix_stream_absolute_mouse">绝对鼠标</string>
+    <string name="miuix_custom_resolution">自定义分辨率</string>
+    <string name="miuix_remove_custom_resolution">删除自定义分辨率</string>
+    <string name="miuix_hosts">主机</string>
+    <string name="miuix_discovery">正在搜索局域网中的主机…</string>
+    <string name="miuix_no_matches">没有匹配的结果</string>
+    <string name="miuix_settings">设置</string>
+    <string name="miuix_search_settings">搜索设置</string>
+    <string name="miuix_dynamic_colors">动态取色</string>
+    <string name="miuix_light_mode">浅色模式</string>
+    <string name="miuix_dark_mode">深色模式</string>
+    <string name="miuix_follow_system">跟随系统</string>
+    <string name="miuix_colors">配色</string>
+    <string name="miuix_system_colors">系统配色</string>
+    <string name="miuix_theme_color">主题色</string>
+    <string name="miuix_color_blue">蓝色</string>
+    <string name="miuix_color_green">绿色</string>
+    <string name="miuix_color_purple">紫色</string>
+    <string name="miuix_color_yellow">黄色</string>
+    <string name="miuix_color_orange">橙色</string>
+    <string name="miuix_color_pink">粉色</string>
+    <string name="miuix_color_teal">青色</string>
+    <string name="miuix_appearance_interaction">外观与交互</string>
+    <string name="miuix_predictive_back">预测性返回</string>
+    <string name="miuix_back_style">返回动画样式</string>
+    <string name="miuix_enable_blur">模糊效果</string>
+    <string name="miuix_enable_blur_summary">滚动时模糊顶栏背景</string>
+    <string name="miuix_progressive_top_bar_blur">顶栏渐进模糊</string>
+    <string name="miuix_back">返回</string>
+    <string name="miuix_more">更多操作</string>
+    <string name="miuix_games">游戏和应用</string>
+    <string name="miuix_no_games">没有可串流的游戏或应用</string>
+    <string name="miuix_loading_apps">正在加载游戏和应用…</string>
+    <string name="miuix_add">添加</string>
+    <string name="miuix_address">IP 地址或主机名</string>
+    <string name="miuix_running">运行中</string>
+    <string name="miuix_launch_app">开始串流</string>
+    <string name="miuix_show_app">显示应用</string>
+    <string name="miuix_hidden">已隐藏</string>
+    <string name="miuix_osc_layout">手柄布局</string>
+    <string name="miuix_osc_move">移动按键</string>
+    <string name="miuix_osc_resize">调整按键尺寸</string>
+    <string name="miuix_osc_done">保存布局</string>
+    <string name="miuix_stream_menu_close">关闭串流菜单</string>
+    <string name="miuix_stream_zoom">画面缩放</string>
+    <string name="miuix_stream_zoom_hint">双指缩放，单指拖动，双击复位</string>
+    <string name="miuix_stream_menu_appearance">菜单外观</string>
+    <string name="miuix_stream_menu_transparency">菜单透明度</string>
+    <string name="miuix_stream_menu_blur_strength">模糊度</string>
+    <string name="miuix_stream_menu_blur_unavailable">当前设备的窗口模糊不可用</string>
+    <string name="miuix_stream_menu_blur_transparency">提高菜单透明度即可看到模糊效果</string>
+    <string name="miuix_stream_percent">%1$d%%</string>
+    <string name="miuix_touchscreen_mode">触屏模式</string>
+    <string name="miuix_virtual_mouse_sensitivity">虚拟鼠标灵敏度</string>
+    <string name="miuix_trackpad_sensitivity_x">触控板 X 轴灵敏度</string>
+    <string name="miuix_trackpad_sensitivity_y">触控板 Y 轴灵敏度</string>
+    <string name="miuix_virtual_wheel_distance">虚拟滚轮移动距离</string>
+    <string name="miuix_touchscreen_trackpad">触控板</string>
+    <string name="miuix_touchscreen_direct_mouse">鼠标直控</string>
+    <string name="miuix_touchscreen_native">原生多点触控</string>
+    <string name="miuix_touchscreen_native_unavailable">主机不支持原生触控，本次串流使用鼠标直控</string>
+    <string name="miuix_stream_mobile_signal">移动信号，%1$d 格，共 4 格</string>
+    <string name="miuix_stream_mobile_signal_with_type">%1$s 移动信号，%2$d 格，共 4 格</string>
+    <string name="miuix_stream_wifi_signal">Wi-Fi 信号，%1$d 格，共 3 格</string>
+    <string name="miuix_stream_wifi_signal_with_generation">Wi-Fi %1$d 信号，%2$d 格，共 3 格</string>
+    <string name="miuix_stream_network_speed">网络速率 %1$s %2$s</string>
+    <string-array name="miuix_stream_clock_periods">
+        <item>半夜</item>
+        <item>凌晨</item>
+        <item>上午</item>
+        <item>中午</item>
+        <item>下午</item>
+        <item>傍晚</item>
+        <item>晚上</item>
+    </string-array>
+    <string name="miuix_stream_speed_kilobytes">KB/s</string>
+    <string name="miuix_stream_speed_megabytes">MB/s</string>
+    <string name="miuix_stream_traffic_receiving">正在下载</string>
+    <string name="miuix_stream_traffic_sending">正在上传</string>
+    <string name="miuix_stream_traffic_both">正在上传和下载</string>
+    <string name="miuix_stream_airplane_mode">飞行模式</string>
+    <string name="miuix_stream_battery">电量 %1$d%%</string>
+    <string name="miuix_stream_battery_charging">电量 %1$d%%，正在充电</string>
+    <string name="miuix_stream_keyboard">弹出键盘</string>
+    <string name="miuix_stream_full_keyboard">全键盘</string>
+    <string name="miuix_stream_keyboard_settings">键盘外观</string>
+    <string name="miuix_stream_keyboard_height">高度 %1$d dp</string>
+    <string name="miuix_stream_keyboard_transparency">透明度 %1$d%%</string>
+    <string name="miuix_stream_statistics">性能信息</string>
+    <string name="miuix_stream_controls">虚拟手柄</string>
+    <string name="miuix_stream_disconnect">断开连接</string>
+
+    <string name="miuix_keys_title">虚拟按键</string>
+    <string name="miuix_keys_summary">编辑屏幕键位或导入 Zalith JSON</string>
+    <string name="miuix_keys_default">WASD 模板</string>
+    <string name="miuix_keys_main_layer">主按键</string>
+    <string name="miuix_keys_extra_layer">数字键</string>
+    <string name="miuix_keys_layout">布局</string>
+    <string name="miuix_keys_create_layout">创建布局</string>
+    <string name="miuix_keys_create">创建</string>
+    <string name="miuix_keys_name">名称</string>
+    <string name="miuix_keys_import">导入 JSON</string>
+    <string name="miuix_keys_export">导出 JSON</string>
+    <string name="miuix_keys_save">保存并应用</string>
+    <string name="miuix_keys_saved">已应用按键布局</string>
+    <string name="miuix_keys_remove_layout">删除布局</string>
+    <string name="miuix_keys_imported">已导入并应用布局</string>
+    <string name="miuix_keys_import_failed">无法导入此 JSON 按键布局</string>
+    <string name="miuix_keys_exported">已导出按键布局</string>
+    <string name="miuix_keys_export_failed">无法保存布局文件</string>
+    <string name="miuix_keys_layers">图层</string>
+    <string name="miuix_keys_layer">图层</string>
+    <string name="miuix_keys_layer_visible">启动时显示</string>
+    <string name="miuix_keys_hide_mouse">使用鼠标时隐藏</string>
+    <string name="miuix_keys_hide_gamepad">使用手柄时隐藏</string>
+    <string name="miuix_keys_visibility">显示条件</string>
+    <string name="miuix_keys_layer_backward">下移一层</string>
+    <string name="miuix_keys_layer_forward">上移一层</string>
+    <string name="miuix_keys_add_layer">添加图层</string>
+    <string name="miuix_keys_delete_layer">删除图层</string>
+    <string name="miuix_keys_keep_one_layer">至少保留一个图层</string>
+    <plurals name="miuix_keys_delete_selected_layers">
+        <item quantity="other">删除 %d 个图层</item>
+    </plurals>
+    <string name="miuix_keys_numbered_layer">图层 %1$d</string>
+    <string name="miuix_keys_controls">控件</string>
+    <string name="miuix_keys_selected_control">选中的控件</string>
+    <string name="miuix_keys_no_selection">未选择</string>
+    <string name="miuix_keys_add_button">添加按键</string>
+    <string name="miuix_keys_add_stick">添加摇杆</string>
+    <string name="miuix_keys_button">按键</string>
+    <string name="miuix_keys_stick">方向摇杆</string>
+    <string name="miuix_keys_delete_control">删除控件</string>
+    <string name="miuix_keys_snap">网格吸附</string>
+    <string name="miuix_keys_guides">对齐辅助线</string>
+    <string name="miuix_keys_preview">按键布局编辑画布</string>
+    <string name="miuix_keys_edit_layout">编辑布局</string>
+    <string name="miuix_keys_editor_tools">布局工具</string>
+    <string name="miuix_keys_edit_control">编辑选中的控件</string>
+    <string name="miuix_keys_discard_title">放弃未保存的修改？</string>
+    <string name="miuix_keys_discard">放弃</string>
+    <string name="miuix_keys_delete">删除</string>
+    <string name="miuix_keys_label">按键文字</string>
+    <string name="miuix_keys_binding">绑定键位</string>
+    <string name="miuix_keys_keyboard_main">主键盘</string>
+    <string name="miuix_keys_keyboard_extra">导航和小键盘</string>
+    <string name="miuix_keys_mouse">鼠标</string>
+    <string name="miuix_keys_mouse_left">鼠标左键</string>
+    <string name="miuix_keys_mouse_right">鼠标右键</string>
+    <string name="miuix_keys_mouse_middle">鼠标中键</string>
+    <string name="miuix_keys_mouse_wheel_up">滚轮向上</string>
+    <string name="miuix_keys_mouse_wheel_down">滚轮向下</string>
+    <string name="miuix_keys_clear_binding">清空选择</string>
+    <string name="miuix_keys_binding_limit">最多选择 %1$d 个键。</string>
+    <string name="miuix_keys_trigger">触发方式</string>
+    <string name="miuix_keys_edit_in_stream">编辑虚拟按键</string>
+    <string name="miuix_keys_swipe_hint">起始键抬手时松开，其余键滑入按下、滑出松开。</string>
+    <string name="miuix_keys_up">上</string>
+    <string name="miuix_keys_down">下</string>
+    <string name="miuix_keys_left">左</string>
+    <string name="miuix_keys_right">右</string>
+    <string name="miuix_keys_dead_zone">摇杆死区</string>
+    <string name="miuix_keys_knob_size">摇杆帽大小</string>
+    <string name="miuix_keys_knob_color">摇杆帽颜色</string>
+    <string name="miuix_keys_position_and_size">位置与尺寸</string>
+    <string name="miuix_keys_width">宽度</string>
+    <string name="miuix_keys_height">高度</string>
+    <string name="miuix_keys_width_unit">宽度单位</string>
+    <string name="miuix_keys_height_unit">高度单位</string>
+    <string name="miuix_keys_x">横向位置</string>
+    <string name="miuix_keys_y">纵向位置</string>
+    <string name="miuix_keys_appearance">外观</string>
+    <string name="miuix_keys_background">填充颜色</string>
+    <string name="miuix_keys_pressed">按下时的填充颜色</string>
+    <string name="miuix_keys_border">边框颜色</string>
+    <string name="miuix_keys_border_width">边框宽度</string>
+    <string name="miuix_keys_alignment">文字对齐</string>
+    <string name="miuix_keys_text_size">文字大小</string>
+    <string name="miuix_keys_text_color">文字颜色</string>
+    <string name="miuix_keys_bold">粗体</string>
+    <string name="miuix_keys_color_hint">输入 #RRGGBB 或 #AARRGGBB，后者的前两位控制不透明度。</string>
+    <string name="miuix_keys_layer_actions">图层动作</string>
+    <string-array name="miuix_keys_visibility">
+        <item>始终显示</item>
+        <item>使用触屏时</item>
+        <item>使用鼠标时</item>
+        <item>使用手柄时</item>
+        <item>鼠标捕获时</item>
+        <item>鼠标释放时</item>
+    </string-array>
+    <string-array name="miuix_keys_trigger">
+        <item>按住</item>
+        <item>轻触</item>
+        <item>点击切换保持</item>
+        <item>滑动触发</item>
+    </string-array>
+    <string-array name="miuix_keys_stick_trigger">
+        <item>拖动触发</item>
+        <item>触碰触发</item>
+    </string-array>
+    <string-array name="miuix_keys_size_units">
+        <item>dp</item>
+        <item>屏幕宽度百分比</item>
+        <item>屏幕高度百分比</item>
+    </string-array>
+    <string-array name="miuix_keys_corners">
+        <item>左上圆角</item>
+        <item>右上圆角</item>
+        <item>右下圆角</item>
+        <item>左下圆角</item>
+    </string-array>
+    <string-array name="miuix_keys_alignment">
+        <item>左对齐</item>
+        <item>居中</item>
+        <item>右对齐</item>
+    </string-array>
+    <string-array name="miuix_keys_layer_actions">
+        <item>无动作</item>
+        <item>切换显示</item>
+        <item>显示图层</item>
+        <item>隐藏图层</item>
+    </string-array>
+
+    <string name="miuix_keys_relative_corners">圆角使用百分比</string>
+    <string name="miuix_keys_knob_radius">摇杆帽圆角</string>
+    <string name="miuix_keys_diagonals">斜向绑定</string>
+    <string name="miuix_keys_diagonal_hint">留空时组合两个方向的键位。</string>
+    <string-array name="miuix_keys_diagonal_names">
+        <item>左上</item>
+        <item>右上</item>
+        <item>左下</item>
+        <item>右下</item>
+    </string-array>
+</resources>

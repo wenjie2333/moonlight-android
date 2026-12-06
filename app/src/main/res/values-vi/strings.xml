@@ -21,8 +21,6 @@
     <string name="title_checkbox_small_icon_mode">Sử dụng bìa nhỏ</string>
     <string name="summary_language_list">Ngôn ngữ để sử dụng cho Moonlight</string>
     <string name="title_language_list">Ngôn ngữ</string>
-    <string name="summary_checkbox_enable_pip">Cho phép stream được xem (nhưng không được điều khiển) trong khi đa nhiệm</string>
-    <string name="title_checkbox_enable_pip">Bật chế độ quan sát Hình-trong-Hình</string>
     <string name="category_ui_settings">Cài đặt giao diện</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="dialog_title_osc_opacity">Thay đổi độ trong suốt</string>
