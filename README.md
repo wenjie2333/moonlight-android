@@ -1,35 +1,42 @@
-# Moonlight Android
+# Moonlight Miuix
 
-[![AppVeyor Build Status](https://ci.appveyor.com/api/projects/status/232a8tadrrn8jv0k/branch/master?svg=true)](https://ci.appveyor.com/project/cgutman/moonlight-android/branch/master)
-[![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-android/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-android/)
+Moonlight Miuix 是基于 Moonlight Android 的社区分支，可将电脑上的游戏和桌面串流到 Android 设备。主机列表、游戏库、设置和串流菜单使用 Jetpack Compose 与 Miuix 组件。
 
-[Moonlight for Android](https://moonlight-stream.org) is an open source client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+**运行要求**　Android 13（API 33）或更新版本，`arm64-v8a` 或 `x86_64`。普通安装包无需 Root。
 
-Moonlight for Android will allow you to stream your full collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+## 主要功能
 
-Moonlight also has a [PC client](https://github.com/moonlight-stream/moonlight-qt) and [iOS/tvOS client](https://github.com/moonlight-stream/moonlight-ios).
+- **界面与主题**　支持浅色、深色、系统动态取色、顶栏渐进模糊，以及 Miuix 和 AOSP 样式的预测性返回。
+- **串流侧栏**　串流时用系统返回手势或返回键打开。可调整选项顺序、隐藏选项，也可调节侧栏透明度和模糊强度。
+- **触控与输入**　支持触控板、鼠标直控、原生多点触控和双指缩放。提供全键盘和分图层的虚拟按键编辑器，可在串流中编辑当前布局，也可导入、导出 JSON 布局。原生多点触控需要主机支持。
+- **码率与连接**　支持移动数据独立码率、断线自动重连和后台串流模式。自动码率和串流中调节码率需要主机支持对应接口。[Foundation Sunshine](https://github.com/AlkaidLab/foundation-sunshine)
+- **性能与检测**　可选择性能栏显示的项目，包括帧率、1% Low、音视频码率和延迟。能力检测可查看屏幕、HDR、解码器和 Pyrowave 硬件条件。
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-android/).
+## 安装与配对
 
-## Downloads
-* [Google Play Store](https://play.google.com/store/apps/details?id=com.limelight)
-* [Amazon App Store](https://www.amazon.com/gp/product/B00JK4MFN2)
-* [F-Droid](https://f-droid.org/packages/com.limelight)
-* [APK](https://github.com/moonlight-stream/moonlight-android/releases)
+1. 在 Android 设备上安装按照下文构建的 APK。
+2. 在电脑上安装并运行串流主机，首次配对时让电脑和 Android 设备连到同一局域网。[Sunshine](https://github.com/LizardByte/Sunshine)
+3. 在 Moonlight Miuix 中点选主机。搜索不到时，可用主机列表右下角的加号手动输入电脑 IP。
+4. 在 Sunshine 的 Web 界面输入客户端显示的配对码。配对后从客户端打开桌面或游戏。
 
-## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle
+## 从源码构建
 
-## Authors
+安装支持 Android SDK 37.2 的 Android Studio，并在 SDK Manager 安装 **Android SDK Platform 37.2** 和 **NDK 28.2.13676358**。可使用 Android Studio 自带的 JBR 25 作为 Gradle JDK。
 
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
+```sh
+git clone --branch miuix --recurse-submodules https://github.com/wenjie2333/moonlight-android.git
+cd moonlight-android
+```
 
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+用 Android Studio 打开项目并完成 Gradle 同步，然后在项目根目录运行对应命令。
+
+| 环境 | 构建命令 |
+| --- | --- |
+| Windows PowerShell | `.\gradlew.bat :app:assembleNonRootDebug` |
+| macOS / Linux | `./gradlew :app:assembleNonRootDebug` |
+
+APK 输出到 `app/build/outputs/apk/nonRoot/debug/`。安装 Debug 版后，可从应用列表打开「串流菜单测试」，无需连接主机即可操作侧栏。
+
+## 上游与许可证
+
+项目代码采用 GNU GPL v3。Moonlight Android 提供串流和输入基础，Miuix 提供 Compose 界面组件。其他项目、资源及其具体用法见上游来源清单。[许可证](LICENSE.txt) · [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) · [Miuix](https://github.com/compose-miuix-ui/miuix) · [上游来源清单](docs/upstream-sources.md)
