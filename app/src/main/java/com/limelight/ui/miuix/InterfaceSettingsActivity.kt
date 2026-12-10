@@ -148,12 +148,6 @@ internal fun InterfaceSettingsPage(
                         onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
                     )
                     SwitchPreference(
-                        title = stringResource(R.string.miuix_progressive_top_bar_blur),
-                        checked = options.progressiveTopBarBlur,
-                        enabled = options.blur,
-                        onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.ProgressiveTopBarBlur, it) } },
-                    )
-                    SwitchPreference(
                         title = stringResource(R.string.miuix_predictive_back),
                         checked = options.predictiveBack,
                         onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },

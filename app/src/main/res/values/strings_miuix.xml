@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="miuix_about">About</string>
+    <string name="miuix_about_app_name" translatable="false">Moonlight Miuix</string>
+    <string name="miuix_about_version" translatable="false">v%1$s (%2$d)</string>
+    <string name="miuix_about_source">View source</string>
+    <string name="miuix_about_upstream">Upstream project</string>
+    <string name="miuix_about_license">License</string>
+    <string name="miuix_about_third_party">Third-party sources and licenses</string>
     <string name="miuix_stream_background">When Moonlight goes to the background</string>
     <string name="miuix_background_disconnect">Disconnect immediately</string>
     <string name="miuix_background_resume">Disconnect and resume on return</string>
@@ -195,7 +202,6 @@
     <string name="miuix_back_style">Predictive back style</string>
     <string name="miuix_enable_blur">Blur effect</string>
     <string name="miuix_enable_blur_summary">Blur the background behind the top bar</string>
-    <string name="miuix_progressive_top_bar_blur">Progressive top bar blur</string>
     <string name="miuix_back">Back</string>
     <string name="miuix_more">More options</string>
     <string name="miuix_games">Games and apps</string>

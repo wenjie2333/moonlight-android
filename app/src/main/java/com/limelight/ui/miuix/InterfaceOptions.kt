@@ -42,7 +42,6 @@ internal data class InterfaceOptions(
     val themeColor: ThemeColor,
     val dynamicColors: Boolean,
     val blur: Boolean,
-    val progressiveTopBarBlur: Boolean,
     val predictiveBack: Boolean,
     val backStyle: BackStyle,
     val smallIcons: Boolean,
@@ -57,7 +56,6 @@ internal object InterfaceOptionKeys {
     const val Color = "miuix_theme_color"
     const val DynamicColors = "miuix_dynamic_colors"
     const val Blur = "miuix_enable_blur"
-    const val ProgressiveTopBarBlur = "miuix_top_bar_progressive_blur"
     const val PredictiveBack = "miuix_predictive_back"
     const val BackStyle = "miuix_back_style"
     const val SmallIcons = PreferenceConfiguration.SMALL_ICONS_PREF_STRING
@@ -92,8 +90,7 @@ private fun readInterfaceOptions(context: Context, prefs: SharedPreferences): In
         themeColor = ThemeColor.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.Color, null) }
             ?: ThemeColor.System,
         dynamicColors = prefs.getBoolean(InterfaceOptionKeys.DynamicColors, false),
-        blur = prefs.getBoolean(InterfaceOptionKeys.Blur, false),
-        progressiveTopBarBlur = prefs.getBoolean(InterfaceOptionKeys.ProgressiveTopBarBlur, true),
+        blur = prefs.getBoolean(InterfaceOptionKeys.Blur, true),
         predictiveBack = prefs.getBoolean(InterfaceOptionKeys.PredictiveBack, true),
         backStyle = BackStyle.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.BackStyle, null) }
             ?: BackStyle.Aosp,

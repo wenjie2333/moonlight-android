@@ -56,6 +56,7 @@ import kotlin.math.roundToInt
 private const val VIRTUAL_KEYBOARD_KEY = "miuix_virtual_keyboard"
 private const val INTERFACE_SETTINGS_KEY = "miuix_interface_settings"
 private const val CAPABILITY_REPORT_KEY = "miuix_capability_report"
+private const val ABOUT_KEY = "miuix_about"
 
 class SettingsUi(activity: ComponentActivity) {
     private var screen by mutableStateOf<PreferenceScreen?>(null)
@@ -74,6 +75,9 @@ class SettingsUi(activity: ComponentActivity) {
                 openInterfaceSettings = {
                     activity.startActivity(Intent(activity, InterfaceSettingsActivity::class.java))
                 },
+                openAbout = {
+                    activity.startActivity(Intent(activity, AboutActivity::class.java))
+                },
             )
         }
     }
@@ -90,6 +94,7 @@ private fun SettingsPage(
     openInterfaceSettings: () -> Unit,
     openVirtualKeyboard: () -> Unit,
     openCapabilityReport: () -> Unit,
+    openAbout: () -> Unit,
 ) {
     var search by remember { mutableStateOf("") }
     val query = search.trim()
@@ -109,7 +114,6 @@ private fun SettingsPage(
         stringResource(R.string.miuix_dynamic_colors),
         stringResource(R.string.miuix_theme_color),
         stringResource(R.string.miuix_enable_blur),
-        stringResource(R.string.miuix_progressive_top_bar_blur),
         stringResource(R.string.miuix_predictive_back),
         stringResource(R.string.miuix_back_style),
         stringResource(R.string.title_language_list),
@@ -151,6 +155,8 @@ private fun SettingsPage(
                             when (preference.key) {
                                 INTERFACE_SETTINGS_KEY ->
                                     ArrowPreference(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
+                                ABOUT_KEY ->
+                                    ArrowPreference(title = preference.title.toString(), onClick = openAbout)
                                 CAPABILITY_REPORT_KEY -> ArrowPreference(
                                     title = preference.title.toString(),
                                     summary = preference.summary?.toString(),

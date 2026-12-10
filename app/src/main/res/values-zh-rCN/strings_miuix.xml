@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="miuix_about">关于</string>
+    <string name="miuix_about_source">查看源码</string>
+    <string name="miuix_about_upstream">上游项目</string>
+    <string name="miuix_about_license">许可证</string>
+    <string name="miuix_about_third_party">第三方来源与许可</string>
     <string name="miuix_stream_background">Moonlight 进入后台时</string>
     <string name="miuix_background_disconnect">立即断开连接</string>
     <string name="miuix_background_resume">断开，返回时自动恢复</string>
@@ -195,7 +200,6 @@
     <string name="miuix_back_style">返回动画样式</string>
     <string name="miuix_enable_blur">模糊效果</string>
     <string name="miuix_enable_blur_summary">滚动时模糊顶栏背景</string>
-    <string name="miuix_progressive_top_bar_blur">顶栏渐进模糊</string>
     <string name="miuix_back">返回</string>
     <string name="miuix_more">更多操作</string>
     <string name="miuix_games">游戏和应用</string>

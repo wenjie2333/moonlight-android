@@ -150,6 +150,11 @@
             android:enableOnBackInvokedCallback="true"
             android:label="@string/category_ui_settings" />
         <activity
+            android:name=".ui.miuix.AboutActivity"
+            android:exported="false"
+            android:enableOnBackInvokedCallback="true"
+            android:label="@string/miuix_about" />
+        <activity
             android:name=".ui.miuix.KeyboardLayoutEditorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"

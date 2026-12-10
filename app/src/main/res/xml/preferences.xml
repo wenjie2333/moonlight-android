@@ -333,4 +333,8 @@
             android:summary="@string/summary_privacy_policy"
             url="https://moonlight-stream.org/privacy.html"/>
     </PreferenceCategory-->
+    <Preference
+        android:key="miuix_about"
+        android:title="@string/miuix_about"
+        android:persistent="false" />
 </PreferenceScreen>

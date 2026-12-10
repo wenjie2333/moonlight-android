@@ -47,9 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.findRootCoordinates
@@ -70,12 +68,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -167,7 +162,6 @@ internal fun MoonlightPage(
     } else null
     val scrollBehavior = MiuixScrollBehavior()
     val expandable = LocalConfiguration.current.screenWidthDp < 600
-    val uniformBackdrop = if (options.progressiveTopBarBlur) null else backdrop
     val scrolled by remember(scrollBehavior) {
         derivedStateOf { scrollBehavior.state.contentOffset < -1f }
     }
@@ -175,39 +169,20 @@ internal fun MoonlightPage(
         modifier = Modifier.fillMaxSize(),
         floatingActionButton = floatingActionButton,
         topBar = {
-            Box {
-                if (uniformBackdrop != null) {
-                    val opacity = animateFloatAsState(if (scrolled) 1f else 0f, label = "top bar blur opacity")
-                    Box(
-                        Modifier.matchParentSize()
-                            .graphicsLayer { alpha = opacity.value }
-                            .textureBlur(
-                                backdrop = uniformBackdrop,
-                                shape = RectangleShape,
-                                blurRadius = 25f,
-                                colors = BlurDefaults.blurColors(
-                                    blendColors = listOf(BlendColorEntry(color = surface.copy(alpha = 0.8f))),
-                                ),
-                                enabled = opacity.value > 0f,
-                            ),
-                    )
-                }
-                GlassTopAppBar(
-                    title = title,
-                    isContentScrolled = scrolled,
-                    backdrop = backdrop,
-                    expandable = expandable,
-                    progressiveBlur = options.progressiveTopBarBlur,
-                    scrollBehavior = scrollBehavior,
-                    backgroundAlpha = { if (uniformBackdrop == null) 1f else 0f },
-                    navigationIcon = {
-                        if (onBack != null) {
-                            TopBarIconButton(MiuixIcons.Symbol.ChevronBackward, stringResource(R.string.miuix_back), onBack)
-                        }
-                    },
-                    actions = { actions() },
-                )
-            }
+            GlassTopAppBar(
+                title = title,
+                isContentScrolled = scrolled,
+                backdrop = backdrop,
+                expandable = expandable,
+                progressiveBlur = true,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    if (onBack != null) {
+                        TopBarIconButton(MiuixIcons.Symbol.ChevronBackward, stringResource(R.string.miuix_back), onBack)
+                    }
+                },
+                actions = { actions() },
+            )
         },
     ) { insets ->
         val source = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
