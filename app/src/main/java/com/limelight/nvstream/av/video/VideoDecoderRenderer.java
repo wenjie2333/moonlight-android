@@ -1,7 +1,7 @@
 package com.limelight.nvstream.av.video;
 
 public abstract class VideoDecoderRenderer {
-    public abstract int setup(int format, int width, int height, int redrawRate);
+    public abstract int setup(int format, int width, int height, int redrawRate, int dynamicHdrFormat);
 
     public abstract void start();
 

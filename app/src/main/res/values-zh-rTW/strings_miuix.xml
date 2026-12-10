@@ -154,4 +154,17 @@
         <item>傍晚</item>
         <item>晚上</item>
     </string-array>
+    <string name="miuix_stream_hdr_format">HDR 格式</string>
+    <string name="miuix_stream_hdr_calibration">HDR 校準</string>
+    <string name="miuix_hdr_auto">自動</string>
+    <string name="miuix_hdr_manual">手動</string>
+    <string name="miuix_hdr_peak_nits">峰值亮度（nit）</string>
+    <string name="miuix_hdr_full_nits">全螢幕亮度（nit）</string>
+    <string name="miuix_hdr_black_nits">黑位（nit）</string>
+    <string name="miuix_hdr_luminance_invalid">請輸入有效亮度，峰值 ≥ 全螢幕 ≥ 黑位</string>
+    <string name="miuix_hdr_luminance_host_default">使用主機預設亮度</string>
+    <string name="miuix_hdr_luminance_system">系統亮度（nit）\n峰值 %1$.1f · 全螢幕 %2$.1f · 黑位 %3$.4f</string>
+    <string name="miuix_hdr_requires_foundation">需要 Foundation Sunshine</string>
+    <string name="miuix_hdr_calibration_summary">向 Foundation Sunshine 回報亮度</string>
+    <string name="miuix_dolby_vision_decoder_unavailable">目前的編碼、解析度或幀率無法啟用杜比視界</string>
 </resources>

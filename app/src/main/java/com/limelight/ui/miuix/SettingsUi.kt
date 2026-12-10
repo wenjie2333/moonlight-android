@@ -31,13 +31,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.preferences.ConfirmDeleteOscPreference
+import com.limelight.preferences.HdrLuminance
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SeekBarPreference
+import com.limelight.preferences.StreamHdrMode
 import com.limelight.preferences.WebLauncherPreference
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -57,6 +60,7 @@ private const val VIRTUAL_KEYBOARD_KEY = "miuix_virtual_keyboard"
 private const val INTERFACE_SETTINGS_KEY = "miuix_interface_settings"
 private const val CAPABILITY_REPORT_KEY = "miuix_capability_report"
 private const val ABOUT_KEY = "miuix_about"
+private const val HDR_CALIBRATION_KEY = "hdr_calibration"
 
 class SettingsUi(activity: ComponentActivity) {
     private var screen by mutableStateOf<PreferenceScreen?>(null)
@@ -101,6 +105,18 @@ private fun SettingsPage(
     var revision by remember { mutableIntStateOf(0) }
     var picker by remember(screen) { mutableStateOf<Preference?>(null) }
     var customResolution by remember(screen) { mutableStateOf<ListPreference?>(null) }
+    var calibratingHdr by remember(screen) { mutableStateOf(false) }
+    val prefs = rememberDefaultPreferences()
+    val display = LocalView.current.display
+    val hdrModes = remember(display) {
+        if (PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) listOf(StreamHdrMode.SDR)
+        else StreamHdrMode.entries.filter { it.isSelectableOn(display) }
+    }
+    val hdrMode = remember(prefs, revision, hdrModes) {
+        StreamHdrMode.read(prefs).takeIf { it in hdrModes } ?: StreamHdrMode.SDR
+    }
+    val hdrLuminance = remember(prefs, revision) { HdrLuminance.read(prefs) }
+
     DisposableEffect(screen) {
         val prefs = screen?.sharedPreferences
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
@@ -153,6 +169,34 @@ private fun SettingsPage(
                     Card {
                         entries.forEach { preference ->
                             when (preference.key) {
+                                StreamHdrMode.KEY -> GlassDropdownPreference(
+                                    title = preference.title.toString(),
+                                    summary = when {
+                                        hdrMode.foundationRequest != 0 -> stringResource(R.string.miuix_hdr_requires_foundation)
+                                        hdrModes.size == 1 -> stringResource(R.string.miuix_stream_hdr_unavailable)
+                                        else -> null
+                                    },
+                                    backdrop = LocalPageBackdrop.current,
+                                    items = hdrModes.map { it.label },
+                                    selectedIndex = hdrModes.indexOf(hdrMode),
+                                    enabled = hdrModes.size > 1,
+                                    onSelectedIndexChange = { index ->
+                                        prefs.edit().putString(StreamHdrMode.KEY, hdrModes[index].name).apply()
+                                    },
+                                )
+                                HDR_CALIBRATION_KEY -> ArrowPreference(
+                                    title = preference.title.toString(),
+                                    summary = preference.summary?.toString(),
+                                    enabled = hdrMode != StreamHdrMode.SDR,
+                                    endActions = {
+                                        Text(
+                                            stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = { calibratingHdr = true },
+                                )
                                 INTERFACE_SETTINGS_KEY ->
                                     ArrowPreference(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
                                 ABOUT_KEY ->
@@ -191,6 +235,12 @@ private fun SettingsPage(
                     negative = stringResource(android.R.string.cancel),
                     onNegative = { picker = null }
                 )
+            }
+        }
+        if (calibratingHdr) {
+            HdrCalibrationDialog(hdrLuminance, HdrLuminance.fromDisplay(display), onDismiss = { calibratingHdr = false }) {
+                HdrLuminance.write(prefs, it)
+                calibratingHdr = false
             }
         }
         customResolution?.let { preference ->

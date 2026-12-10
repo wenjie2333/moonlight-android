@@ -147,15 +147,12 @@
     <string name="miuix_perf_loss_value">%1$d frames\u0020\u0020%2$.2f%%</string>
     <string name="miuix_perf_host_values">%1$.1f ms avg\u0020\u0020%2$.1f–%3$.1f</string>
     <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
-    <string name="miuix_stream_bitrate">Adjust bitrate</string>
-    <string name="miuix_stream_bitrate_current">Requested bitrate %1$.1f Mbps</string>
-    <string name="miuix_stream_bitrate_auto_limit">Automatic bitrate limit %1$.1f Mbps</string>
     <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
-    <string name="miuix_stream_bitrate_unavailable">This host does not support changing the bitrate during streaming.</string>
-    <string name="miuix_stream_bitrate_applying">Applying…</string>
-    <string name="miuix_stream_bitrate_accepted">Host accepted the setting</string>
-    <string name="miuix_stream_bitrate_failed">Could not apply the setting</string>
-    <string name="miuix_stream_apply">Apply</string>
+    <string name="miuix_stream_display">Display</string>
+    <string name="miuix_stream_display_apply">Apply and reconnect</string>
+    <string name="miuix_stream_display_reconnect">Applies to this stream after a brief reconnect.</string>
+    <string name="miuix_stream_hdr_unavailable">HDR is unavailable for this host or device configuration</string>
+    <string name="miuix_stream_native_size">%1$d × %2$d (native)</string>
     <string name="miuix_stream_edit_order">Edit stream menu</string>
     <string name="miuix_stream_reorder_hint">Tap the eye to hide or show. Hold a card to move it.</string>
     <string name="miuix_stream_hide_item">Hide %1$s</string>
@@ -408,4 +405,17 @@
         <item>Down left</item>
         <item>Down right</item>
     </string-array>
+    <string name="miuix_stream_hdr_format">HDR format</string>
+    <string name="miuix_stream_hdr_calibration">HDR calibration</string>
+    <string name="miuix_hdr_auto">Automatic</string>
+    <string name="miuix_hdr_manual">Manual</string>
+    <string name="miuix_hdr_peak_nits">Peak luminance (nits)</string>
+    <string name="miuix_hdr_full_nits">Full-screen luminance (nits)</string>
+    <string name="miuix_hdr_black_nits">Black level (nits)</string>
+    <string name="miuix_hdr_luminance_invalid">Enter valid luminance values. Peak ≥ full screen ≥ black level.</string>
+    <string name="miuix_hdr_luminance_host_default">Using default host luminance.</string>
+    <string name="miuix_hdr_luminance_system">System readings in nits\nPeak %1$.1f · Full screen %2$.1f · Black %3$.4f</string>
+    <string name="miuix_hdr_requires_foundation">Requires Foundation Sunshine</string>
+    <string name="miuix_hdr_calibration_summary">Display luminance for Foundation Sunshine</string>
+    <string name="miuix_dolby_vision_decoder_unavailable">Dolby Vision requires a compatible HEVC decoder at the selected resolution and frame rate</string>
 </resources>

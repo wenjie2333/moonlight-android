@@ -145,15 +145,12 @@
     <string name="miuix_perf_loss_value">%1$d 帧\u0020\u0020%2$.2f%%</string>
     <string name="miuix_perf_host_values">%1$.1f ms\u0020\u0020最低 %2$.1f\u0020\u0020最高 %3$.1f</string>
     <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
-    <string name="miuix_stream_bitrate">调节码率</string>
-    <string name="miuix_stream_bitrate_current">码率设定 %1$.1f Mbps</string>
-    <string name="miuix_stream_bitrate_auto_limit">自动码率上限 %1$.1f Mbps</string>
     <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
-    <string name="miuix_stream_bitrate_unavailable">当前主机不支持串流中调节码率。</string>
-    <string name="miuix_stream_bitrate_applying">正在应用…</string>
-    <string name="miuix_stream_bitrate_accepted">主机已接受设定</string>
-    <string name="miuix_stream_bitrate_failed">未能应用设定</string>
-    <string name="miuix_stream_apply">应用</string>
+    <string name="miuix_stream_display">显示</string>
+    <string name="miuix_stream_display_apply">应用并重连</string>
+    <string name="miuix_stream_display_reconnect">短暂重连后应用到本次串流</string>
+    <string name="miuix_stream_hdr_unavailable">当前主机或设备配置不支持 HDR</string>
+    <string name="miuix_stream_native_size">%1$d × %2$d（原生）</string>
     <string name="miuix_stream_edit_order">编辑串流菜单</string>
     <string name="miuix_stream_reorder_hint">点眼睛隐藏或显示，长按卡片拖动排序</string>
     <string name="miuix_stream_hide_item">隐藏%1$s</string>
@@ -405,4 +402,17 @@
         <item>左下</item>
         <item>右下</item>
     </string-array>
+    <string name="miuix_stream_hdr_format">HDR 格式</string>
+    <string name="miuix_stream_hdr_calibration">HDR 校准</string>
+    <string name="miuix_hdr_auto">自动</string>
+    <string name="miuix_hdr_manual">手动</string>
+    <string name="miuix_hdr_peak_nits">峰值亮度（nit）</string>
+    <string name="miuix_hdr_full_nits">全屏亮度（nit）</string>
+    <string name="miuix_hdr_black_nits">黑位（nit）</string>
+    <string name="miuix_hdr_luminance_invalid">请输入有效亮度，峰值 ≥ 全屏 ≥ 黑位</string>
+    <string name="miuix_hdr_luminance_host_default">使用主机默认亮度</string>
+    <string name="miuix_hdr_luminance_system">系统亮度（nit）\n峰值 %1$.1f · 全屏 %2$.1f · 黑位 %3$.4f</string>
+    <string name="miuix_hdr_requires_foundation">需要 Foundation Sunshine</string>
+    <string name="miuix_hdr_calibration_summary">向 Foundation Sunshine 报告亮度</string>
+    <string name="miuix_dolby_vision_decoder_unavailable">当前编码、分辨率或帧率无法启用杜比视界</string>
 </resources>

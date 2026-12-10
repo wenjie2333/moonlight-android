@@ -26,9 +26,10 @@ import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
 import com.limelight.binding.input.virtual_keyboard.VirtualMouseBinding
 import com.limelight.binding.input.virtual_keyboard.keyboardCodeName
 import com.limelight.binding.video.PerformanceMetric
-import com.limelight.nvstream.http.StreamBitrateControl
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode
+import com.limelight.preferences.StreamDisplaySettings
+import com.limelight.preferences.StreamHdrMode
 import com.limelight.preferences.StreamPerformanceBarOptions
 import com.limelight.ui.StreamPerformanceOverlay
 import com.limelight.ui.StreamView
@@ -49,12 +50,16 @@ class StreamMenuTestActivity : ComponentActivity() {
     private lateinit var openButton: ComposeView
     private lateinit var zoomGestures: StreamZoomGestureView
     private lateinit var preferences: PreferenceConfiguration
+    private lateinit var streamView: StreamView
     private var usingMobileBitrate = false
+    private lateinit var simulatedDisplay: StreamDisplaySettings
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UiHelper.setLocale(this)
         preferences = PreferenceConfiguration.readPreferences(this)
+        val displaySettings = savedInstanceState?.getSerializable("displaySettings", StreamDisplaySettings::class.java)
+        displaySettings?.applyTo(preferences)
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -64,7 +69,7 @@ class StreamMenuTestActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         setContentView(R.layout.activity_game)
-        val streamView = findViewById<StreamView>(R.id.surfaceView)
+        streamView = findViewById(R.id.surfaceView)
         zoomGestures = findViewById<StreamZoomGestureView>(R.id.streamZoomGestures).apply { bind(streamView) }
         if (!preferences.stretchVideo) {
             streamView.setDesiredAspectRatio(preferences.width.toDouble() / preferences.height)
@@ -100,7 +105,9 @@ class StreamMenuTestActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { showMenu() }
 
         usingMobileBitrate = preferences.usesMobileBitrate(this)
-        bitrateControl.settingKbps = if (usingMobileBitrate) preferences.mobileBitrate else preferences.bitrate
+        simulatedDisplay = displaySettings ?: StreamDisplaySettings(
+            preferences, if (usingMobileBitrate) preferences.mobileBitrate else preferences.bitrate,
+        )
         performanceOverlay = findViewById(R.id.performanceOverlay)
         performanceBar = StreamPerformanceBarOptions.read(this)
         statisticsVisible = savedInstanceState?.getBoolean("statisticsVisible") ?: preferences.enablePerfOverlay
@@ -131,18 +138,6 @@ class StreamMenuTestActivity : ComponentActivity() {
 
     private var touchscreenMode = TouchscreenMode.TRACKPAD
     private var absoluteMouseMode = false
-    private val bitrateControl = object : StreamBitrateControl {
-        override var settingKbps = 20_000
-        override val maximumKbps get() = if (automatic) 1_000_000 else 800_000
-        override val automatic get() = preferences.adaptiveBitrate
-
-        override suspend fun apply(kbps: Int): Boolean {
-            settingKbps = kbps
-            updateSimulatedPerformance()
-            return true
-        }
-    }
-
     private fun refreshPerformanceDisplay() {
         performanceOverlay.configure(statisticsVisible, performanceBar)
         updateSimulatedPerformance()
@@ -154,10 +149,11 @@ class StreamMenuTestActivity : ComponentActivity() {
 
         val fps = preferences.fps.toDouble()
         val profile = if (usingMobileBitrate) R.string.miuix_perf_mobile_profile else R.string.miuix_perf_default_profile
-        val requestedMbps = bitrateControl.settingKbps / 1000.0
+        val requestedMbps = simulatedDisplay.bitrateKbps / 1000.0
         val picture = listOf(
             metric(R.string.miuix_perf_resolution, R.string.miuix_perf_dimensions, preferences.width, preferences.height),
-            metric(R.string.miuix_perf_codec, R.string.miuix_perf_codec_value, "HEVC", 8, "SDR"),
+            metric(R.string.miuix_perf_codec, R.string.miuix_perf_codec_value,
+                "HEVC", if (preferences.hdrMode == StreamHdrMode.SDR) 8 else 10, preferences.hdrMode.label),
             PerformanceMetric(R.string.miuix_perf_decoder, "MediaCodec"),
             metric(R.string.miuix_perf_target_fps, R.string.miuix_perf_integer_fps, preferences.fps),
             metric(R.string.miuix_perf_received_fps, R.string.miuix_perf_fps, fps),
@@ -172,9 +168,9 @@ class StreamMenuTestActivity : ComponentActivity() {
         )
         val connection = buildList {
             add(PerformanceMetric(R.string.miuix_perf_profile, getString(profile)))
-            val label = if (bitrateControl.automatic) R.string.miuix_stream_bitrate_limit_label else R.string.miuix_perf_requested_bitrate
+            val label = if (preferences.adaptiveBitrate) R.string.miuix_stream_bitrate_limit_label else R.string.miuix_perf_requested_bitrate
             add(PerformanceMetric.bitrate(this@StreamMenuTestActivity, label, requestedMbps))
-            if (bitrateControl.automatic) {
+            if (preferences.adaptiveBitrate) {
                 add(PerformanceMetric.bitrate(this@StreamMenuTestActivity, R.string.miuix_perf_automatic_bitrate, requestedMbps * 0.95))
             }
             add(PerformanceMetric.bitrate(this@StreamMenuTestActivity, R.string.miuix_perf_received_bitrate, requestedMbps * 0.86))
@@ -208,7 +204,16 @@ class StreamMenuTestActivity : ComponentActivity() {
             nativeTouchSupported = true,
             absoluteMouseMode = absoluteMouseMode,
             inputPreferences = preferences,
-            bitrate = bitrateControl,
+            displaySettings = simulatedDisplay,
+            adaptiveBitrate = preferences.adaptiveBitrate,
+            onDisplayApply = { settings ->
+                settings.applyTo(preferences)
+                simulatedDisplay = settings
+                if (!preferences.stretchVideo) {
+                    streamView.setDesiredAspectRatio(settings.width.toDouble() / settings.height)
+                }
+                updateSimulatedPerformance()
+            },
             performanceBar = performanceBar,
             onPerformanceBarChange = {
                 performanceBar = it
@@ -276,6 +281,7 @@ class StreamMenuTestActivity : ComponentActivity() {
         outState.putBoolean("statisticsVisible", statisticsVisible)
         outState.putBoolean("controlsVisible", controlsVisible)
         outState.putBoolean("virtualKeyboardVisible", virtualKeyboard.isVisible)
+        outState.putSerializable("displaySettings", simulatedDisplay)
     }
 
     override fun onStop() {

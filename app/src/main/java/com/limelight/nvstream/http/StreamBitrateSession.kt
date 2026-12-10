@@ -8,9 +8,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -18,24 +15,15 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
-import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
 import java.util.function.Supplier
-
-interface StreamBitrateControl {
-    val settingKbps: Int
-    val maximumKbps: Int
-    val automatic: Boolean
-    suspend fun apply(kbps: Int): Boolean
-}
 
 class StreamBitrateSession(
     private val client: OkHttpClient,
     private val baseUrl: HttpUrl,
-    private val clientName: String,
-    initialSetting: Int,
-    override val automatic: Boolean,
-) : StreamBitrateControl {
+    val settingKbps: Int,
+    val automatic: Boolean,
+) {
     data class Feedback(
         val sampledAtMs: Long,
         val frameLossPercent: Float,
@@ -45,12 +33,8 @@ class StreamBitrateSession(
     )
 
     private var job: Job? = null
-    private val requests = Mutex()
     @Volatile private var stopped = false
-    @Volatile override var settingKbps = initialSetting
-        private set
-    override val maximumKbps = if (automatic) 1_000_000 else 800_000
-    @Volatile private var currentKbps = initialSetting
+    @Volatile private var currentKbps = settingKbps
     @Volatile private var configured = false
 
     val activeAutomaticBitrateKbps: Int
@@ -65,13 +49,14 @@ class StreamBitrateSession(
             var enabled = false
             for (attempt in 1..4) {
                 delay(1000)
-                enabled = requests.withLock { configured || configure(settingKbps, initialKbps) }
+                enabled = configure(settingKbps, initialKbps)
                 if (enabled) break
             }
             if (!isActive) return@launch
             if (!enabled) {
                 LimeLog.warning("Adaptive bitrate could not be enabled for the current stream")
                 onUnavailable.run()
+                return@launch
             }
 
             var lastSampleMs = 0L
@@ -83,11 +68,7 @@ class StreamBitrateSession(
                     SystemClock.uptimeMillis() - sample.sampledAtMs > 2500
                 ) continue
                 lastSampleMs = sample.sampledAtMs
-                val accepted = requests.withLock {
-                    // An adjustment from the menu can enable ABR after the startup retries expire.
-                    if (!configured) return@withLock true
-                    sendFeedback(sample)
-                }
+                val accepted = sendFeedback(sample)
                 if (!isActive) return@launch
                 if (!accepted) {
                     if (++failures == 3) onUnavailable.run()
@@ -95,15 +76,6 @@ class StreamBitrateSession(
                     failures = 0
                 }
             }
-        }
-    }
-
-    override suspend fun apply(kbps: Int): Boolean = withContext(Dispatchers.IO) {
-        requests.withLock {
-            if (stopped || kbps !in 500..maximumKbps) return@withLock false
-            val accepted = if (automatic) configure(kbps, currentKbps) else setFixedBitrate(kbps)
-            if (accepted) settingKbps = kbps
-            accepted
         }
     }
 
@@ -138,21 +110,6 @@ class StreamBitrateSession(
             LimeLog.info("Adaptive bitrate set to ${currentKbps} Kbps")
         }
         return true
-    }
-
-    private fun setFixedBitrate(kbps: Int): Boolean {
-        val url = baseUrl.newBuilder().addPathSegment("bitrate")
-            .addQueryParameter("clientname", clientName)
-            .addQueryParameter("bitrate", kbps.toString())
-            .build()
-        val xml = execute(Request.Builder().url(url).build()) ?: return false
-        return try {
-            NvHTTP.getXmlString(xml, "bitrate", true) == "1"
-        } catch (_: IOException) {
-            false
-        } catch (_: XmlPullParserException) {
-            false
-        }
     }
 
     fun stop() {

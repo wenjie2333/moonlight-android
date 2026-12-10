@@ -20,6 +20,7 @@ import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay;
 import com.limelight.binding.input.virtual_keyboard.VirtualMouseBinding;
 import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
+import com.limelight.binding.video.DolbyVisionDecoder;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
 import com.limelight.binding.video.PerformanceMetric;
@@ -37,6 +38,9 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.PreferenceConfiguration.BackgroundStreamBehavior;
 import com.limelight.preferences.StreamPerformanceBarOptions;
+import com.limelight.preferences.StreamDisplaySettings;
+import com.limelight.preferences.StreamHdrMode;
+import com.limelight.preferences.HdrLuminance;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamPerformanceOverlay;
@@ -138,6 +142,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     private static final int THREE_FINGER_TAP_THRESHOLD = 300;
     private static final String STATE_RECONNECT_ATTEMPT = "ReconnectAttempt";
     private static final String STATE_STREAM_INTENT = "StreamIntent";
+    private static final String STATE_DISPLAY_SETTINGS = "StreamDisplaySettings";
+    private static final String STATE_DISPLAY_MOBILE_BITRATE = "StreamDisplayMobileBitrate";
     private static final int MAX_RECONNECT_ATTEMPTS = 3;
     private static final long STABLE_STREAM_MS = 30_000;
     private static final long WAIT_FOR_NETWORK_MS = 30_000;
@@ -167,6 +173,10 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     private boolean restoreInputAfterBackground;
     private boolean backgroundServiceStarted;
     private boolean replacingStream;
+    private boolean applyingDisplaySettings;
+    private StreamDisplaySettings displayOverride;
+    private int streamBitrateKbps;
+    private boolean displayMobileBitrate;
     private boolean disconnectRequested;
     private int reconnectAttempt;
     private int nextReconnectAttempt;
@@ -247,6 +257,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) {
             reconnectAttempt = savedInstanceState.getInt(STATE_RECONNECT_ATTEMPT);
+            displayOverride = savedInstanceState.getSerializable(STATE_DISPLAY_SETTINGS, StreamDisplaySettings.class);
+            displayMobileBitrate = savedInstanceState.getBoolean(STATE_DISPLAY_MOBILE_BITRATE);
             Intent streamIntent = savedInstanceState.getParcelable(STATE_STREAM_INTENT, Intent.class);
             if (streamIntent != null) {
                 setIntent(streamIntent);
@@ -289,6 +301,9 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        if (displayOverride != null) {
+            displayOverride.applyTo(prefConfig);
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen
@@ -418,32 +433,10 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         MediaCodecHelper.initialize(this, glPrefs.glRenderer);
 
         // Check if the user has enabled HDR
-        boolean willStreamHdr = false;
-        if (prefConfig.enableHdr) {
-            // Start our HDR checklist
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Display display = getWindowManager().getDefaultDisplay();
-                Display.HdrCapabilities hdrCaps = display.getHdrCapabilities();
-
-                // We must now ensure our display is compatible with HDR10
-                if (hdrCaps != null) {
-                    // getHdrCapabilities() returns null on Lenovo Lenovo Mirage Solo (vega), Android 8.0
-                    for (int hdrType : hdrCaps.getSupportedHdrTypes()) {
-                        if (hdrType == Display.HdrCapabilities.HDR_TYPE_HDR10) {
-                            willStreamHdr = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (!willStreamHdr) {
-                    // Nope, no HDR for us :(
-                    Toast.makeText(this, "Display does not support HDR10", Toast.LENGTH_LONG).show();
-                }
-            }
-            else {
-                Toast.makeText(this, "HDR requires Android 7.0 or later", Toast.LENGTH_LONG).show();
-            }
+        StreamHdrMode requestedHdrMode = prefConfig.hdrMode;
+        boolean willStreamHdr = requestedHdrMode != StreamHdrMode.SDR && requestedHdrMode.isSupportedOn(getDisplay());
+        if (requestedHdrMode != StreamHdrMode.SDR && !willStreamHdr) {
+            Toast.makeText(this, R.string.miuix_stream_hdr_unavailable, Toast.LENGTH_LONG).show();
         }
 
         performanceBar = StreamPerformanceBarOptions.read(this);
@@ -471,9 +464,20 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         decoderRenderer.setPerformanceOverlayEnabled(performanceOverlayView.getVisibility() == View.VISIBLE);
 
         // Don't stream HDR if the decoder can't support it
-        if (willStreamHdr && !decoderRenderer.isHevcMain10Hdr10Supported() && !decoderRenderer.isAv1Main10Supported()) {
+        if (willStreamHdr && requestedHdrMode.isDolbyVision() &&
+                (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_H264 ||
+                 prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 ||
+                 !decoderRenderer.isHevcSupported() ||
+                 DolbyVisionDecoder.find(prefConfig.width, prefConfig.height, prefConfig.fps, requestedHdrMode.getHlgBase()) == null)) {
+            Toast.makeText(this, R.string.miuix_dolby_vision_decoder_unavailable, Toast.LENGTH_LONG).show();
+            requestedHdrMode = requestedHdrMode.getHlgBase() ? StreamHdrMode.HLG : StreamHdrMode.HDR10;
+            willStreamHdr = requestedHdrMode.isSupportedOn(getDisplay());
+        }
+        boolean hevcHdr = willStreamHdr && (requestedHdrMode.isDolbyVision() || decoderRenderer.supportsHevcHdr(requestedHdrMode));
+        boolean av1Hdr = willStreamHdr && !requestedHdrMode.isDolbyVision() && decoderRenderer.supportsAv1Hdr(requestedHdrMode);
+        if (willStreamHdr && !hevcHdr && !av1Hdr) {
             willStreamHdr = false;
-            Toast.makeText(this, "Decoder does not support HDR10 profile", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.miuix_stream_hdr_unavailable, Toast.LENGTH_LONG).show();
         }
 
         // Display a message to the user if HEVC was forced on but we still didn't find a decoder
@@ -488,15 +492,15 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
 
         // H.264 is always supported
         int supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264;
-        if (decoderRenderer.isHevcSupported()) {
+        if (decoderRenderer.isHevcSupported() && (!willStreamHdr || hevcHdr || !av1Hdr)) {
             supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265;
-            if (willStreamHdr && decoderRenderer.isHevcMain10Hdr10Supported()) {
+            if (hevcHdr) {
                 supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_MAIN10;
             }
         }
-        if (decoderRenderer.isAv1Supported()) {
+        if (decoderRenderer.isAv1Supported() && (!willStreamHdr || av1Hdr || !hevcHdr)) {
             supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN8;
-            if (willStreamHdr && decoderRenderer.isAv1Main10Supported()) {
+            if (av1Hdr) {
                 supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN10;
             }
         }
@@ -540,13 +544,19 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         }
 
         usingMobileBitrate = prefConfig.usesMobileBitrate(this);
+        streamBitrateKbps = displayOverride != null && displayMobileBitrate == usingMobileBitrate
+                ? displayOverride.getBitrateKbps()
+                : usingMobileBitrate ? prefConfig.mobileBitrate : prefConfig.bitrate;
         StreamConfiguration config = new StreamConfiguration.Builder()
                 .setResolution(prefConfig.width, prefConfig.height)
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
-                .setBitrate(usingMobileBitrate ? prefConfig.mobileBitrate : prefConfig.bitrate)
+                .setBitrate(streamBitrateKbps)
                 .setAdaptiveBitrate(prefConfig.adaptiveBitrate)
+                .setHdr(willStreamHdr ? requestedHdrMode : StreamHdrMode.SDR,
+                        prefConfig.hdrLuminance != null
+                                ? prefConfig.hdrLuminance : HdrLuminance.fromDisplay(getDisplay()))
                 .setEnableSops(prefConfig.enableSops)
                 .enableLocalAudioPlayback(prefConfig.playHostAudio)
                 .setMaxPacketSize(1392)
@@ -1027,8 +1037,12 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         super.onSaveInstanceState(state);
         state.putParcelable(STATE_STREAM_INTENT, getIntent());
         if (!replacingStream && !disconnectRequested && !displayedFailureDialog) {
+            state.putSerializable(STATE_DISPLAY_SETTINGS, displayOverride);
+            state.putBoolean(STATE_DISPLAY_MOBILE_BITRATE, displayMobileBitrate);
             int attempt = reconnectAttempt;
-            if (nextReconnectAttempt != 0) {
+            if (applyingDisplaySettings) {
+                attempt = 1;
+            } else if (nextReconnectAttempt != 0) {
                 attempt = nextReconnectAttempt;
             } else if (connected && prefConfig.backgroundStreamBehavior != BackgroundStreamBehavior.DISCONNECT) {
                 attempt = 1;
@@ -1082,6 +1096,10 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     @Override
     protected void onStop() {
         super.onStop();
+        if (applyingDisplaySettings) {
+            stopConnection();
+            return;
+        }
         if (canKeepStreamConnected()) {
             restoreInputAfterBackground = streamMenuDialog == null ? grabbedInput : restoreInputAfterStreamMenu;
             dismissStreamMenu();
@@ -1613,17 +1631,31 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
                 ? virtualController.getControllerMode() : VirtualController.ControllerMode.Active;
         TouchscreenMode activeTouchMode = prefConfig.touchscreenMode == TouchscreenMode.NATIVE_TOUCH && !nativeTouchEnabled
                 ? TouchscreenMode.DIRECT_MOUSE : prefConfig.touchscreenMode;
+        StreamDisplaySettings displaySettings = new StreamDisplaySettings(prefConfig, streamBitrateKbps);
         streamMenuDialog = StreamMenu.show(this, streamZoomGestures.isZoomModeEnabled(), appName,
                 prefConfig.enablePerfOverlay, onScreenControlsVisible,
                 controlsMode, virtualKeyboardVisible, activeTouchMode, nativeTouchSupported,
                 prefConfig.absoluteMouseMode, prefConfig,
-                conn.getStreamBitrateControl(), performanceBar, this::onPerformanceBarChanged,
+                displaySettings, conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings,
+                performanceBar, this::onPerformanceBarChanged,
                 this::onStreamMenuAction, this::onStreamMenuClosed);
     }
 
     private void onPerformanceBarChanged(StreamPerformanceBarOptions options) {
         performanceBar = options;
         refreshPerformanceDisplay();
+    }
+
+    private void applyStreamDisplaySettings(StreamDisplaySettings settings) {
+        if (!connected || ignoreConnectionFailure()) {
+            return;
+        }
+        displayMobileBitrate = usingMobileBitrate;
+        displayOverride = settings;
+        applyingDisplaySettings = true;
+        reconnectHandler.removeCallbacks(reconnect);
+        stopConnection();
+        recreate();
     }
 
     private void refreshPerformanceDisplay() {
@@ -1684,6 +1716,9 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         if (action == StreamMenu.Action.Disconnect) {
             stopConnection();
             finish();
+            return;
+        }
+        if (action == StreamMenu.Action.ApplyDisplay) {
             return;
         }
 
@@ -3083,7 +3118,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     @Override
     public void setHdrMode(boolean enabled, byte[] hdrMetadata) {
         LimeLog.info("Display HDR mode: " + (enabled ? "enabled" : "disabled"));
-        decoderRenderer.setHdrMode(enabled, hdrMetadata);
+        // HLG transfer characteristics come from the bitstream. Only PQ uses the HDR10 InfoFrame.
+        decoderRenderer.setHdrMode(enabled, conn.isHlgStreaming() ? null : hdrMetadata);
     }
 
     @Override

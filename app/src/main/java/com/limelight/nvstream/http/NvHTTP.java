@@ -70,6 +70,7 @@ public class NvHTTP {
     public static final int SHORT_CONNECTION_TIMEOUT = 3000;
     public static final int LONG_CONNECTION_TIMEOUT = 5000;
     public static final int READ_TIMEOUT = 7000;
+    private static final int FOUNDATION_HDR_RESUME_TIMEOUT = 20_000;
 
     // Print URL and content to logcat on debug builds
     private static boolean verbose = BuildConfig.DEBUG;
@@ -415,7 +416,7 @@ public class NvHTTP {
         }
     }
 
-    public StreamBitrateSession createStreamBitrateSession(String clientName, int bitrate, boolean automatic) throws IOException {
+    public StreamBitrateSession createStreamBitrateSession(int bitrate, boolean automatic) throws IOException {
         if (serverCert == null || httpsPort == 0) {
             return null;
         }
@@ -447,7 +448,7 @@ public class NvHTTP {
                 .callTimeout(2500, TimeUnit.MILLISECONDS)
                 .followRedirects(false)
                 .build();
-        StreamBitrateSession session = new StreamBitrateSession(client, url, clientName, bitrate, automatic);
+        StreamBitrateSession session = new StreamBitrateSession(client, url, bitrate, automatic);
         if (session.isSupported()) {
             return session;
         }
@@ -568,6 +569,11 @@ public class NvHTTP {
     // Bit 9: HEVC Main10
     // Bit 10: HEVC Main10 4:4:4
     // Bit 11: ???
+    public boolean isFoundationSunshine(String serverInfo) throws XmlPullParserException, IOException {
+        String capabilityVersion = getXmlString(serverInfo, "FsCapabilityVersion", false);
+        return capabilityVersion != null && !capabilityVersion.isBlank() && !capabilityVersion.equals("0");
+    }
+
     public long getServerCodecModeSupport(String serverInfo) throws XmlPullParserException, IOException {
         // ServerCodecModeSupport wasn't present on old GFE versions
         String str = getXmlString(serverInfo, "ServerCodecModeSupport", false);
@@ -850,7 +856,17 @@ public class NvHTTP {
         if (context.clientName != null) {
             url.addQueryParameter("clientname", context.clientName);
         }
+        var luminance = context.streamConfig.getHdrLuminance();
+        if (enableHdr && context.foundationSunshine && luminance != null) {
+            url.addQueryParameter("maxBrightness", Float.toString(luminance.getPeak()));
+            url.addQueryParameter("maxAverageBrightness", Float.toString(luminance.getFullScreen()));
+            url.addQueryParameter("minBrightness", Float.toString(luminance.getBlackLevel()));
+        }
         OkHttpClient client = verb.equals("resume") ? httpClientLongConnectTimeout : httpClientLongConnectNoReadTimeout;
+        if (verb.equals("resume") && enableHdr && context.foundationSunshine) {
+            // Changing the display's HDR state can trigger a complete encoder probe before /resume responds.
+            client = client.newBuilder().readTimeout(FOUNDATION_HDR_RESUME_TIMEOUT, TimeUnit.MILLISECONDS).build();
+        }
         String xmlStr = openHttpConnectionToString(client, url.build(), true);
         if ((verb.equals("launch") && !getXmlString(xmlStr, "gamesession", true).equals("0") ||
                 (verb.equals("resume") && !getXmlString(xmlStr, "resume", true).equals("0")))) {

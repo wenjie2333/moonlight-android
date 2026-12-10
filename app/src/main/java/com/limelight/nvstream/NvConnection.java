@@ -35,7 +35,6 @@ import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
-import com.limelight.nvstream.http.StreamBitrateControl;
 import com.limelight.nvstream.http.StreamBitrateSession;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.HostHttpResponseException;
@@ -45,9 +44,13 @@ import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
+import com.limelight.preferences.StreamHdrMode;
 import com.limelight.preferences.PreferenceConfiguration;
 
 public class NvConnection {
+    // ServerCodecModeSupport bits for the 10-bit formats this client advertises.
+    private static final int SCM_HEVC_MAIN10 = 0x00000200;
+    private static final int SCM_AV1_MAIN10 = 0x00020000;
     public static final int RESUME_SESSION_ENDED = -10001;
     public static final int RESUME_NETWORK_ERROR = -10002;
     // Context parameters
@@ -244,6 +247,7 @@ public class NvConnection {
 
         ComputerDetails details = h.getComputerDetails(serverInfo);
         context.isNvidiaServerSoftware = details.nvidiaServer;
+        context.foundationSunshine = !details.nvidiaServer && h.isFoundationSunshine(serverInfo);
 
         // May be missing for older servers
         context.serverGfeVersion = h.getGfeVersion(serverInfo);
@@ -261,7 +265,7 @@ public class NvConnection {
             if (deviceName == null || deviceName.isBlank() || deviceName.equalsIgnoreCase("unknown")) {
                 deviceName = "Moonlight Miuix";
             }
-            bitrateSession = h.createStreamBitrateSession(deviceName, context.streamConfig.getBitrate(),
+            bitrateSession = h.createStreamBitrateSession(context.streamConfig.getBitrate(),
                     context.streamConfig.isAdaptiveBitrateEnabled());
             if (bitrateSession != null) {
                 context.clientName = deviceName;
@@ -276,10 +280,15 @@ public class NvConnection {
 
         context.serverCodecModeSupport = (int)h.getServerCodecModeSupport(serverInfo);
 
-        context.negotiatedHdr = (context.streamConfig.getSupportedVideoFormats() & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0;
-        if ((context.serverCodecModeSupport & 0x20200) == 0 && context.negotiatedHdr) {
-            context.connListener.displayTransientMessage("Your PC GPU does not support streaming HDR. The stream will be SDR.");
+        int clientFormats = context.streamConfig.getSupportedVideoFormats();
+        context.negotiatedHdr = (supportsHevcHdrStreaming() && (clientFormats & MoonBridge.VIDEO_FORMAT_H265_MAIN10) != 0) ||
+                (supportsAv1HdrStreaming() && (clientFormats & MoonBridge.VIDEO_FORMAT_AV1_MAIN10) != 0);
+        StreamHdrMode hdrMode = context.streamConfig.getHdrMode();
+        if (context.negotiatedHdr && !context.foundationSunshine && hdrMode.getFoundationRequest() != 0) {
             context.negotiatedHdr = false;
+            context.connListener.displayTransientMessage(appContext.getString(R.string.miuix_hdr_requires_foundation));
+        } else if (!context.negotiatedHdr && (clientFormats & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+            context.connListener.displayTransientMessage("Your PC GPU does not support streaming HDR with the selected codec. The stream will be SDR.");
         }
         
         //
@@ -483,12 +492,14 @@ public class NvConnection {
                         context.streamConfig.getRefreshRate(), initialBitrate,
                         context.negotiatedPacketSize, context.negotiatedRemoteStreaming,
                         context.streamConfig.getAudioConfiguration().toInt(),
-                        context.streamConfig.getSupportedVideoFormats(),
+                        getNativeVideoFormats(),
                         context.streamConfig.getClientRefreshRateX100(),
                         context.riKey.getEncoded(), ib.array(),
                         context.videoCapabilities,
                         context.streamConfig.getColorSpace(),
-                        context.streamConfig.getColorRange()) == 0;
+                        context.streamConfig.getColorRange(),
+                        context.foundationSunshine,
+                        context.negotiatedHdr ? context.streamConfig.getHdrMode().getFoundationRequest() : 0) == 0;
             } finally {
                 synchronized (nativeStartupLock) {
                     nativeStarting = false;
@@ -518,8 +529,34 @@ public class NvConnection {
         }
     }
 
-    public StreamBitrateControl getStreamBitrateControl() {
-        return bitrateSession;
+    private int getNativeVideoFormats() {
+        int formats = context.streamConfig.getSupportedVideoFormats();
+        if (!context.negotiatedHdr) {
+            return formats & ~MoonBridge.VIDEO_FORMAT_MASK_10BIT;
+        }
+        if (supportsHevcHdrStreaming() &&
+                (formats & MoonBridge.VIDEO_FORMAT_H265_MAIN10) != 0 &&
+                (!supportsAv1HdrStreaming() || (formats & MoonBridge.VIDEO_FORMAT_AV1_MAIN10) == 0)) {
+            // Common C prefers AV1. Avoid falling back to AV1 SDR when HEVC can carry the requested HDR.
+            formats &= ~MoonBridge.VIDEO_FORMAT_MASK_AV1;
+        }
+        return formats;
+    }
+
+    private boolean supportsHevcHdrStreaming() {
+        return (context.serverCodecModeSupport & SCM_HEVC_MAIN10) != 0;
+    }
+
+    private boolean supportsAv1HdrStreaming() {
+        return (context.serverCodecModeSupport & SCM_AV1_MAIN10) != 0;
+    }
+
+    public boolean isHlgStreaming() {
+        return context.negotiatedHdr && context.streamConfig.getHdrMode().getHlgBase();
+    }
+
+    public boolean isAdaptiveBitrateSupported() {
+        return bitrateSession != null && bitrateSession.getAutomatic();
     }
 
     public int getRequestedBitrateKbps() {

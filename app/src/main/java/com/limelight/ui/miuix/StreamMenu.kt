@@ -88,9 +88,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.limelight.R
 import com.limelight.binding.input.virtual_controller.VirtualController.ControllerMode
-import com.limelight.nvstream.http.StreamBitrateControl
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode
+import com.limelight.preferences.StreamDisplaySettings
 import com.limelight.preferences.StreamPerformanceBarOptions
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -107,7 +107,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.GameConsole
 import top.yukonga.miuix.kmp.icon.symbol.Keyboard
 import top.yukonga.miuix.kmp.icon.symbol.Mouse
-import top.yukonga.miuix.kmp.icon.symbol.PlaybackSpeed
 import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
@@ -166,7 +165,7 @@ object StreamMenu {
     enum class Action(val touchscreenMode: TouchscreenMode? = null) {
         Dismiss, Keyboard, VirtualKeyboard, EditVirtualKeyboard, Statistics, Controls, Disconnect,
         ControlLayout, MoveControls, ResizeControls, SaveControls,
-        MouseMode, Bitrate, FullKeyboard, Zoom, Appearance,
+        MouseMode, Display, ApplyDisplay, FullKeyboard, Zoom, Appearance,
         NativeTouch(TouchscreenMode.NATIVE_TOUCH),
         TouchDirectMouse(TouchscreenMode.DIRECT_MOUSE),
         TouchTrackpad(TouchscreenMode.TRACKPAD),
@@ -191,13 +190,16 @@ object StreamMenu {
         nativeTouchSupported: Boolean,
         absoluteMouseMode: Boolean,
         inputPreferences: PreferenceConfiguration,
-        bitrate: StreamBitrateControl?,
+        displaySettings: StreamDisplaySettings,
+        adaptiveBitrate: Boolean,
+        onDisplayApply: Consumer<StreamDisplaySettings>,
         performanceBar: StreamPerformanceBarOptions,
         onPerformanceBarChange: Consumer<StreamPerformanceBarOptions>,
         closeForAction: Predicate<Action>,
         onClosed: Consumer<Action>,
     ): Dialog {
         var action = Action.Dismiss
+        var pendingDisplaySettings: StreamDisplaySettings? = null
         var closingAction by mutableStateOf<Action?>(null)
         fun requestClose(selected: Action) {
             if (closingAction == null) closingAction = selected
@@ -209,6 +211,9 @@ object StreamMenu {
             onDismiss = {
                 blurWindow.dismiss()
                 onClosed.accept(action)
+                if (action == Action.ApplyDisplay) {
+                    pendingDisplaySettings?.let(onDisplayApply::accept)
+                }
             },
             prepareWindow = { window ->
                 window.setWindowAnimations(0)
@@ -244,7 +249,14 @@ object StreamMenu {
                 touchscreenMode = touchMode, nativeTouchSupported = nativeTouchSupported,
                 absoluteMouseMode = absoluteMouse,
                 inputPreferences = inputPreferences,
-                bitrate = bitrate,
+                displaySettings = displaySettings,
+                adaptiveBitrate = adaptiveBitrate,
+                onDisplayApply = { settings ->
+                    if (closingAction == null) {
+                        pendingDisplaySettings = settings
+                        requestClose(Action.ApplyDisplay)
+                    }
+                },
                 performanceBar = barOptions,
                 onPerformanceBarChange = { options ->
                     barOptions = options
@@ -290,7 +302,7 @@ object StreamMenu {
 
 private enum class StreamMenuPage(val depth: Int) {
     Main(0), ControlLayout(1), MouseMode(1), VirtualMouseSensitivity(2),
-    Bitrate(1), Statistics(1), Appearance(1), EditOrder(1);
+    Display(1), Statistics(1), Appearance(1), EditOrder(1);
 
     val parent get() = if (this == VirtualMouseSensitivity) MouseMode else Main
 }
@@ -313,7 +325,9 @@ internal fun StreamMenuPanel(
     nativeTouchSupported: Boolean = true,
     absoluteMouseMode: Boolean = false,
     inputPreferences: PreferenceConfiguration? = null,
-    bitrate: StreamBitrateControl? = null,
+    displaySettings: StreamDisplaySettings? = null,
+    adaptiveBitrate: Boolean = false,
+    onDisplayApply: (StreamDisplaySettings) -> Unit = {},
     performanceBar: StreamPerformanceBarOptions = StreamPerformanceBarOptions(),
     onPerformanceBarChange: (StreamPerformanceBarOptions) -> Unit = {},
     zoomModeEnabled: Boolean = false,
@@ -383,7 +397,9 @@ internal fun StreamMenuPanel(
         add(StreamMenuTile(StreamMenu.Action.FullKeyboard, R.string.miuix_stream_full_keyboard, MiuixIcons.Symbol.Keyboard))
         add(StreamMenuTile(StreamMenu.Action.Statistics, R.string.miuix_stream_statistics,
             MiuixIcons.Symbol.DigitalStatistics, statisticsVisible || performanceBar.isVisible))
-        add(StreamMenuTile(StreamMenu.Action.Bitrate, R.string.miuix_stream_bitrate, MiuixIcons.Symbol.PlaybackSpeed))
+        if (displaySettings != null) {
+            add(StreamMenuTile(StreamMenu.Action.Display, R.string.miuix_stream_display, MiuixIcons.Symbol.ScreenSize))
+        }
         add(StreamMenuTile(StreamMenu.Action.Zoom, R.string.miuix_stream_zoom, MiuixIcons.Symbol.ScreenSize, zoomModeEnabled))
         add(StreamMenuTile(StreamMenu.Action.MouseMode, R.string.miuix_stream_mouse_mode, MiuixIcons.Symbol.Mouse))
         add(StreamMenuTile(StreamMenu.Action.VirtualKeyboard, R.string.miuix_keys_title,
@@ -396,7 +412,9 @@ internal fun StreamMenuPanel(
         add(StreamMenuTile(StreamMenu.Action.Disconnect, R.string.miuix_stream_disconnect, MiuixIcons.Symbol.Power))
     }
     val tilesByName = mainTiles.associateBy { it.action.name }
-    val orderedTiles = (savedOrder.mapNotNull(tilesByName::get) + mainTiles).distinctBy { it.action }
+    val orderedTiles = (savedOrder.mapNotNull { name ->
+        tilesByName[if (name == "Bitrate") StreamMenu.Action.Display.name else name]
+    } + mainTiles).distinctBy { it.action }
     Box(Modifier.fillMaxSize()) {
         Spacer(
             Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(1f - StreamSidebarWidth).fillMaxHeight()
@@ -479,7 +497,7 @@ internal fun StreamMenuPanel(
                             tile.action.name !in hiddenActions && (tile.action != StreamMenu.Action.ControlLayout || controlsVisible)
                         }
                         StreamMenuPage.VirtualMouseSensitivity,
-                        StreamMenuPage.Bitrate, StreamMenuPage.Statistics, StreamMenuPage.Appearance,
+                        StreamMenuPage.Display, StreamMenuPage.Statistics, StreamMenuPage.Appearance,
                         StreamMenuPage.EditOrder -> emptyList()
                     }
 
@@ -490,7 +508,7 @@ internal fun StreamMenuPanel(
                             StreamMenuPage.ControlLayout -> R.string.miuix_osc_layout
                             StreamMenuPage.MouseMode -> R.string.miuix_stream_mouse_mode
                             StreamMenuPage.VirtualMouseSensitivity -> R.string.miuix_virtual_mouse_sensitivity
-                            StreamMenuPage.Bitrate -> R.string.miuix_stream_bitrate
+                            StreamMenuPage.Display -> R.string.miuix_stream_display
                             StreamMenuPage.Statistics -> R.string.miuix_stream_statistics
                             StreamMenuPage.Appearance -> R.string.miuix_stream_menu_appearance
                             StreamMenuPage.Main, StreamMenuPage.EditOrder -> null
@@ -521,8 +539,10 @@ internal fun StreamMenuPanel(
                             }
                         }
                     }
-                    if (visiblePage == StreamMenuPage.Bitrate) {
-                        StreamMenuBitrate(bitrate)
+                    if (visiblePage == StreamMenuPage.Display && displaySettings != null) {
+                        StreamMenuDisplay(
+                            displaySettings, adaptiveBitrate, closing, onDisplayApply,
+                        )
                         return@Column
                     }
                     val scroll = if (visiblePage == StreamMenuPage.MouseMode) mouseModeScroll else rememberScrollState()
@@ -548,7 +568,7 @@ internal fun StreamMenuPanel(
                                         when (tile.action) {
                                             StreamMenu.Action.ControlLayout -> page = StreamMenuPage.ControlLayout
                                             StreamMenu.Action.MouseMode -> page = StreamMenuPage.MouseMode
-                                            StreamMenu.Action.Bitrate -> page = StreamMenuPage.Bitrate
+                                            StreamMenu.Action.Display -> page = StreamMenuPage.Display
                                             StreamMenu.Action.Statistics -> page = StreamMenuPage.Statistics
                                             StreamMenu.Action.Appearance -> page = StreamMenuPage.Appearance
                                             else -> onAction(tile.action)

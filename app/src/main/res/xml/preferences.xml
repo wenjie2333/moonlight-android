@@ -50,6 +50,15 @@
             android:title="@string/miuix_adaptive_bitrate"
             android:summary="@string/miuix_adaptive_bitrate_summary"
             android:defaultValue="false" />
+        <Preference
+            android:key="list_hdr_mode"
+            android:title="@string/miuix_stream_hdr_format"
+            android:persistent="false" />
+        <Preference
+            android:key="hdr_calibration"
+            android:title="@string/miuix_stream_hdr_calibration"
+            android:summary="@string/miuix_hdr_calibration_summary"
+            android:persistent="false" />
         <ListPreference
             android:key="frame_pacing"
             android:title="@string/title_frame_pacing"
@@ -297,11 +306,6 @@
             android:entryValues="@array/video_format_values"
             android:summary="@string/summary_video_format"
             android:defaultValue="auto" />
-        <CheckBoxPreference
-            android:key="checkbox_enable_hdr"
-            android:title="@string/title_enable_hdr"
-            android:summary="@string/summary_enable_hdr"
-            android:defaultValue="false" />
         <CheckBoxPreference
             android:key="checkbox_full_range"
             android:title="@string/title_full_range"

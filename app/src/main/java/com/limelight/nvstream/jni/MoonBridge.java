@@ -190,9 +190,9 @@ public class MoonBridge {
         }
     }
 
-    public static int bridgeDrSetup(int videoFormat, int width, int height, int redrawRate) {
+    public static int bridgeDrSetup(int videoFormat, int width, int height, int redrawRate, int dynamicHdrFormat) {
         if (videoRenderer != null) {
-            return videoRenderer.setup(videoFormat, width, height, redrawRate);
+            return videoRenderer.setup(videoFormat, width, height, redrawRate, dynamicHdrFormat);
         }
         else {
             return -1;
@@ -348,7 +348,8 @@ public class MoonBridge {
                                               int clientRefreshRateX100,
                                               byte[] riAesKey, byte[] riAesIv,
                                               int videoCapabilities,
-                                              int colorSpace, int colorRange);
+                                              int colorSpace, int colorRange,
+                                              boolean foundationHdr, int hdrRequest);
 
     public static native void stopConnection();
 

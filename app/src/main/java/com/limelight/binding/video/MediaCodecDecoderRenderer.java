@@ -20,6 +20,7 @@ import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.http.StreamBitrateSession;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.preferences.StreamHdrMode;
 
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -49,6 +50,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private MediaCodecInfo avcDecoder;
     private MediaCodecInfo hevcDecoder;
     private MediaCodecInfo av1Decoder;
+    private MediaCodecInfo dolbyVisionDecoder;
+    private int negotiatedDolbyVisionFormat;
+    private volatile boolean dolbyVisionActive;
 
     private final ArrayList<byte[]> vpsBuffers = new ArrayList<>();
     private final ArrayList<byte[]> spsBuffers = new ArrayList<>();
@@ -428,14 +432,20 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return avcDecoder != null;
     }
 
-    public boolean isHevcMain10Hdr10Supported() {
+    public boolean supportsHevcHdr(StreamHdrMode mode) {
+        return supportsHevcHdr(hevcDecoder, mode);
+    }
+
+    private static boolean supportsHevcHdr(MediaCodecInfo hevcDecoder, StreamHdrMode mode) {
         if (hevcDecoder == null) {
             return false;
         }
 
         for (MediaCodecInfo.CodecProfileLevel profileLevel : hevcDecoder.getCapabilitiesForType("video/hevc").profileLevels) {
-            if (profileLevel.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10) {
-                LimeLog.info("HEVC decoder "+hevcDecoder.getName()+" supports HEVC Main10 HDR10");
+            int profile = profileLevel.profile;
+            if (profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus ||
+                    (mode != StreamHdrMode.HDR10_PLUS && profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10) ||
+                    (mode == StreamHdrMode.HLG && profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10)) {
                 return true;
             }
         }
@@ -447,14 +457,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return av1Decoder != null;
     }
 
-    public boolean isAv1Main10Supported() {
+    public boolean supportsAv1Hdr(StreamHdrMode mode) {
         if (av1Decoder == null) {
             return false;
         }
 
         for (MediaCodecInfo.CodecProfileLevel profileLevel : av1Decoder.getCapabilitiesForType("video/av01").profileLevels) {
-            if (profileLevel.profile == MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10) {
-                LimeLog.info("AV1 decoder "+av1Decoder.getName()+" supports AV1 Main 10 HDR10");
+            int profile = profileLevel.profile;
+            if (profile == MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10Plus ||
+                    (mode != StreamHdrMode.HDR10_PLUS && profile == MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10) ||
+                    (mode == StreamHdrMode.HLG && profile == MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10)) {
                 return true;
             }
         }
@@ -542,8 +554,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     private void configureAndStartDecoder(MediaFormat format) {
-        // Set HDR metadata if present
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        // Dolby Vision sets any startup metadata when building its MediaFormat.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                !DolbyVisionDecoder.MIME_TYPE.equals(format.getString(MediaFormat.KEY_MIME))) {
             if (currentHdrMetadata != null) {
                 ByteBuffer hdrStaticInfo = ByteBuffer.allocate(25).order(ByteOrder.LITTLE_ENDIAN);
                 ByteBuffer hdrMetadata = ByteBuffer.wrap(currentHdrMetadata).order(ByteOrder.LITTLE_ENDIAN);
@@ -625,7 +638,44 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return configured;
     }
 
+    private boolean tryConfigureDolbyVision() {
+        boolean hlg = negotiatedDolbyVisionFormat == DolbyVisionDecoder.FORMAT_PROFILE_84;
+        adaptivePlayback = MediaCodecHelper.decoderSupportsAdaptivePlayback(dolbyVisionDecoder, DolbyVisionDecoder.MIME_TYPE);
+        fusedIdrFrame = MediaCodecHelper.decoderSupportsFusedIdrFrame(dolbyVisionDecoder, DolbyVisionDecoder.MIME_TYPE);
+        refFrameInvalidationActive = refFrameInvalidationHevc;
+
+        // Try the Profile 8 configuration record first, then Annex B signaling.
+        for (boolean includeConfigRecord : new boolean[]{true, false}) {
+            MediaFormat format = DolbyVisionDecoder.streamFormat(initialWidth, initialHeight, refreshRate, hlg);
+            format.setInteger(MediaFormat.KEY_COLOR_RANGE, getPreferredColorRange() == MoonBridge.COLOR_RANGE_FULL
+                    ? MediaFormat.COLOR_RANGE_FULL : MediaFormat.COLOR_RANGE_LIMITED);
+            if (includeConfigRecord) {
+                format.setByteBuffer("csd-0", DolbyVisionDecoder.configurationRecord(hlg));
+            }
+            if (includeConfigRecord) {
+                DolbyVisionDecoder.configureNativeOutput(format, dolbyVisionDecoder, initialWidth, initialHeight);
+            } else if (dolbyVisionDecoder.getCapabilitiesForType(DolbyVisionDecoder.MIME_TYPE)
+                    .isFeatureSupported("oplus-dolby-vision-color-mode")) {
+                format.setInteger("feature-oplus-dolby-vision-color-mode", 1);
+            }
+            if (tryConfigureDecoder(dolbyVisionDecoder, format, false)) {
+                dolbyVisionActive = true;
+                LimeLog.info("Dolby Vision Profile " + (hlg ? "8.4" : "8.1") +
+                        " decoder configured (" + (includeConfigRecord ? "dvcC" : "Annex B") + ")");
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int initializeDecoder(boolean throwOnCodecError) {
+        dolbyVisionActive = false;
+        if (negotiatedDolbyVisionFormat != 0 && dolbyVisionDecoder != null) {
+            if (tryConfigureDolbyVision()) {
+                return 0;
+            }
+            LimeLog.warning("Dolby Vision decoder rejected the stream. Using the HEVC base layer.");
+        }
         String mimeType;
         MediaCodecInfo selectedDecoderInfo;
 
@@ -732,7 +782,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     @Override
-    public int setup(int format, int width, int height, int redrawRate) {
+    public int setup(int format, int width, int height, int redrawRate, int dynamicHdrFormat) {
+        if ((format & MoonBridge.VIDEO_FORMAT_H265_MAIN10) != 0 &&
+                (dynamicHdrFormat == DolbyVisionDecoder.FORMAT_PROFILE_81 ||
+                 dynamicHdrFormat == DolbyVisionDecoder.FORMAT_PROFILE_84)) {
+            negotiatedDolbyVisionFormat = dynamicHdrFormat;
+            dolbyVisionDecoder = DolbyVisionDecoder.find(width, height, redrawRate,
+                    dynamicHdrFormat == DolbyVisionDecoder.FORMAT_PROFILE_84);
+        }
         this.initialWidth = width;
         this.initialHeight = height;
         this.videoFormat = format;
@@ -1314,6 +1371,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     @Override
     public void setHdrMode(boolean enabled, byte[] hdrMetadata) {
         hdrActive = enabled;
+        if (dolbyVisionActive) {
+            // The negotiated Dolby Vision stream carries RPU metadata in-band.
+            currentHdrMetadata = enabled ? hdrMetadata : null;
+            return;
+        }
         // HDR metadata is only supported in Android 7.0 and later, so don't bother
         // restarting the codec on anything earlier than that.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -1491,7 +1553,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             decoder = avcDecoder;
         } else if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0) {
             codec = "HEVC";
-            decoder = hevcDecoder;
+            decoder = dolbyVisionActive ? dolbyVisionDecoder : hevcDecoder;
         } else {
             codec = "AV1";
             decoder = av1Decoder;
@@ -1502,7 +1564,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         int bitDepth = (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0 ? 10 : 8;
         List<PerformanceMetric> picture = new ArrayList<>();
         picture.add(formatted(context, R.string.miuix_perf_resolution, R.string.miuix_perf_dimensions, initialWidth, initialHeight));
-        picture.add(formatted(context, R.string.miuix_perf_codec, R.string.miuix_perf_codec_value, codec, bitDepth, hdrActive ? "HDR" : "SDR"));
+        String range = dolbyVisionActive
+                ? (negotiatedDolbyVisionFormat == DolbyVisionDecoder.FORMAT_PROFILE_84
+                    ? StreamHdrMode.DOLBY_VISION_84.getLabel() : StreamHdrMode.DOLBY_VISION_81.getLabel())
+                : hdrActive ? "HDR" : "SDR";
+        picture.add(formatted(context, R.string.miuix_perf_codec, R.string.miuix_perf_codec_value, codec, bitDepth, range));
         picture.add(new PerformanceMetric(R.string.miuix_perf_decoder, decoder.getName()));
         picture.add(formatted(context, R.string.miuix_perf_target_fps, R.string.miuix_perf_integer_fps, refreshRate));
         picture.add(formatted(context, R.string.miuix_perf_received_fps, R.string.miuix_perf_fps, stats.totalFramesReceived / elapsed));

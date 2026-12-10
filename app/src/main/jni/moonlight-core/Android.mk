@@ -42,6 +42,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
                    moonlight-common-c/enet/win32.c \
                    simplejni.c \
                    callbacks.c \
+                   hdr_sdp.c \
                    pyrowave_capabilities.cpp \
                    minisdl.c \
 
@@ -62,6 +63,7 @@ LOCAL_LDLIBS := -llog -ldl
 
 LOCAL_STATIC_LIBRARIES := libopus libcrypto cpufeatures
 LOCAL_LDFLAGS += -Wl,--exclude-libs,ALL
+LOCAL_LDFLAGS += -Wl,--wrap=getSdpPayloadForStreamConfig -Wl,--wrap=parseRtspMessage
 
 LOCAL_BRANCH_PROTECTION := standard
 

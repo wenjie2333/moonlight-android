@@ -2,6 +2,8 @@ package com.limelight.nvstream;
 
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.jni.MoonBridge;
+import com.limelight.preferences.HdrLuminance;
+import com.limelight.preferences.StreamHdrMode;
 
 public class StreamConfiguration {
     public static final int INVALID_APP_ID = 0;
@@ -17,6 +19,8 @@ public class StreamConfiguration {
     private int clientRefreshRateX100;
     private int bitrate;
     private boolean adaptiveBitrate;
+    private StreamHdrMode hdrMode = StreamHdrMode.SDR;
+    private HdrLuminance hdrLuminance;
     private boolean sops;
     private boolean enableAdaptiveResolution;
     private boolean playLocalAudio;
@@ -66,6 +70,12 @@ public class StreamConfiguration {
 
         public Builder setAdaptiveBitrate(boolean enabled) {
             config.adaptiveBitrate = enabled;
+            return this;
+        }
+
+        public Builder setHdr(StreamHdrMode mode, HdrLuminance luminance) {
+            config.hdrMode = mode;
+            config.hdrLuminance = luminance;
             return this;
         }
         
@@ -210,6 +220,14 @@ public class StreamConfiguration {
     
     public int getSupportedVideoFormats() {
         return supportedVideoFormats;
+    }
+
+    public StreamHdrMode getHdrMode() {
+        return hdrMode;
+    }
+
+    public HdrLuminance getHdrLuminance() {
+        return hdrLuminance;
     }
 
     public int getAttachedGamepadMask() {
