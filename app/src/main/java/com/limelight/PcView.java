@@ -8,7 +8,6 @@ import java.util.List;
 
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
-import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.grid.PcGridAdapter;
 import com.limelight.grid.assets.DiskAssetLoader;
@@ -56,32 +55,44 @@ public class PcView extends LocalizedActivity {
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
-    private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
+    private boolean serviceBound, runningPolling, inForeground, completeOnCreateCalled, pairing;
+    private volatile int pollGeneration;
+    private Thread initializer;
+
+    private void cancelInitialization() {
+        if (initializer != null) {
+            initializer.interrupt();
+            initializer = null;
+        }
+    }
+
     private final ServiceConnection serviceConnection = new ServiceConnection() {
-        public void onServiceConnected(ComponentName className, IBinder binder) {
-            final ComputerManagerService.ComputerManagerBinder localBinder =
-                    ((ComputerManagerService.ComputerManagerBinder)binder);
-
-            // Wait in a separate thread to avoid stalling the UI
-            new Thread() {
-                @Override
-                public void run() {
-                    // Wait for the binder to be ready
-                    localBinder.waitForReady();
-
-                    // Now make the binder visible
-                    managerBinder = localBinder;
-
-                    // Start updates
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (!serviceBound || isFinishing() || isDestroyed()) return;
+            cancelInitialization();
+            ComputerManagerService.ComputerManagerBinder local = (ComputerManagerService.ComputerManagerBinder) binder;
+            initializer = new Thread(() -> {
+                Thread worker = Thread.currentThread();
+                local.waitForReady();
+                if (worker.isInterrupted()) return;
+                runOnUiThread(() -> {
+                    if (initializer != worker || !serviceBound || isFinishing() || isDestroyed()) return;
+                    initializer = null;
+                    managerBinder = local;
                     startComputerUpdates();
-
-                    // Force a keypair to be generated early to avoid discovery delays
-                    new AndroidCryptoProvider(PcView.this).getClientCertificate();
-                }
-            }.start();
+                });
+                new AndroidCryptoProvider(getApplicationContext()).getClientCertificate();
+            }, "PcViewInit");
+            initializer.start();
         }
 
-        public void onServiceDisconnected(ComponentName className) {
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            cancelInitialization();
+            pollGeneration++;
+            runningPolling = false;
+            pairing = false;
             managerBinder = null;
         }
     };
@@ -117,10 +128,6 @@ public class PcView extends LocalizedActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Assume we're in the foreground when created to avoid a race
-        // between binding to CMS and onResume()
-        inForeground = true;
 
         // Create a GLSurfaceView to fetch GLRenderer unless we have
         // a cached result already.
@@ -162,13 +169,14 @@ public class PcView extends LocalizedActivity {
     }
 
     private void completeOnCreate() {
+        if (completeOnCreateCalled || isFinishing() || isDestroyed()) return;
         completeOnCreateCalled = true;
 
         shortcutHelper = new ShortcutHelper(this);
 
 
         // Bind to the computer manager service
-        bindService(new Intent(PcView.this, ComputerManagerService.class), serviceConnection,
+        serviceBound = bindService(new Intent(PcView.this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
 
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
@@ -177,57 +185,37 @@ public class PcView extends LocalizedActivity {
     }
 
     private void startComputerUpdates() {
-        // Only allow polling to start if we're bound to CMS, polling is not already running,
-        // and our activity is in the foreground.
-        if (managerBinder != null && !runningPolling && inForeground) {
-            freezeUpdates = false;
-            managerBinder.startPolling(new ComputerManagerListener() {
-                @Override
-                public void notifyComputerUpdated(final ComputerDetails details) {
-                    if (!freezeUpdates) {
-                        PcView.this.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                updateComputer(details);
-                            }
-                        });
-
-                        // Add a launcher shortcut for this PC (off the main thread to prevent ANRs)
-                        if (details.pairState == PairState.PAIRED) {
-                            shortcutHelper.createAppViewShortcutForOnlineHost(details);
-                        }
-                    }
-                }
+        if (managerBinder == null || runningPolling || pairing || !inForeground || isFinishing() || isDestroyed()) return;
+        final int generation = ++pollGeneration;
+        runningPolling = true;
+        managerBinder.startPolling(details -> {
+            if (generation != pollGeneration) return;
+            runOnUiThread(() -> {
+                if (generation == pollGeneration && !isFinishing() && !isDestroyed()) updateComputer(details);
             });
-            runningPolling = true;
-        }
+            if (details.pairState == PairState.PAIRED) {
+                shortcutHelper.createAppViewShortcutForOnlineHost(details);
+            }
+        });
     }
 
-    private void stopComputerUpdates(boolean wait) {
-        if (managerBinder != null) {
-            if (!runningPolling) {
-                return;
-            }
-
-            freezeUpdates = true;
-
-            managerBinder.stopPolling();
-
-            if (wait) {
-                managerBinder.waitForPollingStopped();
-            }
-
-            runningPolling = false;
-        }
+    private void stopComputerUpdates() {
+        if (!runningPolling) return;
+        pollGeneration++;
+        runningPolling = false;
+        if (managerBinder != null) managerBinder.stopPolling();
     }
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
-
-        if (managerBinder != null) {
+        cancelInitialization();
+        stopComputerUpdates();
+        if (serviceBound) {
+            serviceBound = false;
             unbindService(serviceConnection);
         }
+        managerBinder = null;
+        super.onDestroy();
     }
 
     @Override
@@ -246,7 +234,7 @@ public class PcView extends LocalizedActivity {
         super.onPause();
 
         inForeground = false;
-        stopComputerUpdates(false);
+        stopComputerUpdates();
     }
 
     @Override
@@ -268,7 +256,7 @@ public class PcView extends LocalizedActivity {
 
     private void showHostActions(ComputerDetails computer) {
         if (hostActions != null && hostActions.isShowing()) return;
-        stopComputerUpdates(false);
+        stopComputerUpdates();
 
         int status = switch (computer.state) {
             case ONLINE -> R.string.pcview_menu_header_online;
@@ -307,6 +295,10 @@ public class PcView extends LocalizedActivity {
             return;
         }
 
+        if (pairing) return;
+        pairing = true;
+        final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
+        stopComputerUpdates();
         Toast.makeText(PcView.this, getResources().getString(R.string.pairing), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -316,10 +308,10 @@ public class PcView extends LocalizedActivity {
                 boolean success = false;
                 try {
                     // Stop updates and wait while pairing
-                    stopComputerUpdates(true);
+                    binder.waitForPollingStopped();
 
                     httpConn = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(computer),
-                            computer.httpsPort, managerBinder.getUniqueId(), computer.serverCert,
+                            computer.httpsPort, binder.getUniqueId(), computer.serverCert,
                             PlatformBinding.getCryptoProvider(PcView.this));
                     if (httpConn.getPairState() == PairState.PAIRED) {
                         // Don't display any toast, but open the app list
@@ -360,11 +352,12 @@ public class PcView extends LocalizedActivity {
                             success = true;
 
                             // Pin this certificate for later HTTPS use
-                            managerBinder.getComputer(computer.uuid).serverCert = pm.getPairedCert();
+                            ComputerDetails paired = binder.getComputer(computer.uuid);
+                            if (paired != null) paired.serverCert = pm.getPairedCert();
 
                             // Invalidate reachability information after pairing to force
                             // a refresh before reading pair state again
-                            managerBinder.invalidateStateForComputer(computer.uuid);
+                            binder.invalidateStateForComputer(computer.uuid);
                         }
                         else {
                             // Should be no other values
@@ -380,13 +373,15 @@ public class PcView extends LocalizedActivity {
                     message = e.getMessage();
                 }
 
-                Dialog.closeDialogs();
-
                 final String toastMessage = message;
                 final boolean toastSuccess = success;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (managerBinder != binder || isFinishing() || isDestroyed()) return;
+                        pairing = false;
+                        Dialog.closeDialogs();
+                        if (!inForeground) return;
                         if (toastMessage != null) {
                             Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
                         }
@@ -448,6 +443,7 @@ public class PcView extends LocalizedActivity {
             return;
         }
 
+        final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
         Toast.makeText(PcView.this, getResources().getString(R.string.unpairing), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -456,7 +452,7 @@ public class PcView extends LocalizedActivity {
                 String message;
                 try {
                     httpConn = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(computer),
-                            computer.httpsPort, managerBinder.getUniqueId(), computer.serverCert,
+                            computer.httpsPort, binder.getUniqueId(), computer.serverCert,
                             PlatformBinding.getCryptoProvider(PcView.this));
                     if (httpConn.getPairState() == PairingManager.PairState.PAIRED) {
                         httpConn.unpair();

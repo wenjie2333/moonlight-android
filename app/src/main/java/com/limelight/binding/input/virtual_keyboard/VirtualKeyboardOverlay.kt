@@ -1,5 +1,10 @@
 package com.limelight.binding.input.virtual_keyboard
 
+import androidx.core.graphics.withClip
+import androidx.core.util.containsValue
+import androidx.core.util.size
+import androidx.core.view.isVisible
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -159,12 +164,12 @@ class VirtualKeyboardOverlay(
         for (index in 0 until childCount) {
             val child = getChildAt(index) as KeyView
             val show = (editing && child.layer.id == editLayer) || isShownInStream(child)
-            if (!show && child.visibility == VISIBLE) {
+            if (!show && child.isVisible) {
                 child.visibility = INVISIBLE
-                for (index in swipeOrigins.size() - 1 downTo 0) {
+                for (index in swipeOrigins.size - 1 downTo 0) {
                     if (swipeOrigins.valueAt(index) == child) swipeOrigins.removeAt(index)
                 }
-                for (index in swipedKeys.size() - 1 downTo 0) {
+                for (index in swipedKeys.size - 1 downTo 0) {
                     if (swipedKeys.valueAt(index) == child) swipedKeys.removeAt(index)
                 }
                 if (child.swipeKey) {
@@ -201,7 +206,7 @@ class VirtualKeyboardOverlay(
     private fun moveSwipe(pointer: Int, origin: KeyView, x: Float, y: Float) {
         val target = (childCount - 1 downTo 0).firstNotNullOfOrNull { index ->
             (getChildAt(index) as KeyView).takeIf {
-                it.visibility == VISIBLE && it.contains(x - it.left, y - it.top)
+                it.isVisible && it.contains(x - it.left, y - it.top)
             }
         }?.takeIf { it.swipeKey && it != origin }
         if (swipedKeys[pointer] == target) return
@@ -312,7 +317,7 @@ class VirtualKeyboardOverlay(
         }
 
         fun refreshSwipePress() {
-            val pressed = swipeOrigins.indexOfValue(this) >= 0 || swipedKeys.indexOfValue(this) >= 0
+            val pressed = swipeOrigins.containsValue(this) || swipedKeys.containsValue(this)
             if (pressed == isPressed) return
             isPressed = pressed
             invalidate()
@@ -531,10 +536,9 @@ internal class KeyboardKeyArtwork {
             Paint.Align.CENTER -> drawBounds.centerX()
             Paint.Align.RIGHT -> drawBounds.right - padding
         }
-        val save = canvas.save()
-        canvas.clipPath(path)
-        canvas.drawText(key.label, x, drawBounds.centerY() - textBounds.exactCenterY(), paint)
-        canvas.restoreToCount(save)
+        canvas.withClip(path) {
+            drawText(key.label, x, drawBounds.centerY() - textBounds.exactCenterY(), paint)
+        }
     }
 
 }

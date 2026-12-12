@@ -24,7 +24,8 @@ public final class StreamKeyboardHandler {
     private final PreferenceConfiguration prefConfig;
     private final BooleanSupplier grabbed;
     private final IntConsumer shortcut;
-    private int modifierFlags = 0;
+    private final PressedInputs modifierKeys = new PressedInputs();
+    private int modifierFlags;
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
 
@@ -42,43 +43,47 @@ public final class StreamKeyboardHandler {
     }
 
     public void resetModifiers() {
+        modifierKeys.clear();
         modifierFlags = 0;
+        waitingForAllModifiersUp = false;
+        specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     }
 
     public void sendVirtualKey(int code, boolean down) {
         state.sendVirtualKey(code, down, modifierFlags);
     }
 
-    // Returns true if the key stroke was consumed
-    private boolean handleSpecialKeys(int androidKeyCode, boolean down) {
-        int modifierMask = 0;
-        int nonModifierKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    public void removeDevice(int deviceId) {
+        modifierKeys.removeDevice(deviceId, key -> {});
+        modifierFlags = modifierKeys.combinedMask(StreamKeyboardHandler::modifierMask);
+        waitingForAllModifiersUp = false;
+        specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    }
 
+    private static int modifierMask(int androidKeyCode) {
         if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT ||
             androidKeyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_CTRL;
+            return KeyboardPacket.MODIFIER_CTRL;
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_SHIFT_LEFT ||
                  androidKeyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_SHIFT;
+            return KeyboardPacket.MODIFIER_SHIFT;
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_ALT_LEFT ||
                  androidKeyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_ALT;
+            return KeyboardPacket.MODIFIER_ALT;
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT ||
                 androidKeyCode == KeyEvent.KEYCODE_META_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_META;
+            return KeyboardPacket.MODIFIER_META;
         }
-        else {
-            nonModifierKeyCode = androidKeyCode;
-        }
+        return 0;
+    }
 
-        if (down) {
-            this.modifierFlags |= modifierMask;
-        }
-        else {
-            this.modifierFlags &= ~modifierMask;
+    boolean handleSpecialKeys(int deviceId, int androidKeyCode, boolean down) {
+        int mask = modifierMask(androidKeyCode);
+        if (mask != 0 && modifierKeys.change(deviceId, androidKeyCode, down)) {
+            modifierFlags = modifierKeys.combinedMask(StreamKeyboardHandler::modifierMask);
         }
 
         // Handle the special combos on the key up
@@ -101,7 +106,7 @@ public final class StreamKeyboardHandler {
         // Check if Ctrl+Alt+Shift is down when a non-modifier key is pressed
         else if ((modifierFlags & (KeyboardPacket.MODIFIER_CTRL | KeyboardPacket.MODIFIER_ALT | KeyboardPacket.MODIFIER_SHIFT)) ==
                 (KeyboardPacket.MODIFIER_CTRL | KeyboardPacket.MODIFIER_ALT | KeyboardPacket.MODIFIER_SHIFT) &&
-                (down && nonModifierKeyCode != KeyEvent.KEYCODE_UNKNOWN)) {
+                (down && mask == 0)) {
             switch (androidKeyCode) {
                 case KeyEvent.KEYCODE_Z:
                 case KeyEvent.KEYCODE_Q:
@@ -146,10 +151,6 @@ public final class StreamKeyboardHandler {
         return StreamInputState.applyKeySpecificModifiers(event.getKeyCode(), modifier);
     }
 
-    private byte getModifierState(int keyCode) {
-        return StreamInputState.applyKeySpecificModifiers(keyCode, getModifierState());
-    }
-
     private byte getModifierState() {
         return (byte) modifierFlags;
     }
@@ -172,7 +173,7 @@ public final class StreamKeyboardHandler {
             // are disabled. If they are enabled, handleMotionEvent() will take
             // care of this.
             if (!prefConfig.mouseNavButtons && prefConfig.touchscreenMode != TouchscreenMode.DISABLED) {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
+                state.sendStreamMouseButton(event.getDeviceId(), MouseButtonPacket.BUTTON_RIGHT, true);
             }
 
             // Always return true, otherwise the back press will be propagated
@@ -192,7 +193,7 @@ public final class StreamKeyboardHandler {
         // Try the keyboard handler if it wasn't handled as a game controller
         if (!handled) {
             // Let this method take duplicate key down events
-            if (handleSpecialKeys(event.getKeyCode(), true)) {
+            if (handleSpecialKeys(event.getDeviceId(), event.getKeyCode(), true)) {
                 return true;
             }
 
@@ -224,7 +225,7 @@ public final class StreamKeyboardHandler {
                 return true;
             }
 
-            state.sendStreamKey(state.streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_DOWN, getModifierState(event),
+            state.sendStreamKey(event.getDeviceId(), state.streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_DOWN, getModifierState(event),
                     keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         }
 
@@ -248,7 +249,7 @@ public final class StreamKeyboardHandler {
             // are disabled. If they are enabled, handleMotionEvent() will take
             // care of this.
             if (!prefConfig.mouseNavButtons && prefConfig.touchscreenMode != TouchscreenMode.DISABLED) {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
+                state.sendStreamMouseButton(event.getDeviceId(), MouseButtonPacket.BUTTON_RIGHT, false);
             }
 
             // Always return true, otherwise the back press will be propagated
@@ -265,7 +266,7 @@ public final class StreamKeyboardHandler {
 
         // Try the keyboard handler if it wasn't handled as a game controller
         if (!handled) {
-            if (handleSpecialKeys(event.getKeyCode(), false)) {
+            if (handleSpecialKeys(event.getDeviceId(), event.getKeyCode(), false)) {
                 return true;
             }
 
@@ -282,7 +283,7 @@ public final class StreamKeyboardHandler {
                 return (unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0;
             }
 
-            state.sendStreamKey(state.streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_UP, getModifierState(event),
+            state.sendStreamKey(event.getDeviceId(), state.streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_UP, getModifierState(event),
                     keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         }
 
@@ -304,18 +305,5 @@ public final class StreamKeyboardHandler {
 
         conn.sendUtf8Text(event.getCharacters());
         return true;
-    }
-    public void keyboardEvent(boolean buttonDown, short keyCode) {
-        if (virtualInput.isEditing()) return;
-        short keyMap = keyboardTranslator.translate(keyCode, -1);
-        if (keyMap != 0) {
-            // handleSpecialKeys() takes the Android keycode
-            if (handleSpecialKeys(keyCode, buttonDown)) {
-                return;
-            }
-
-            state.sendForwardedKey(state.streamKeyId(keyMap, keyCode),
-                    buttonDown ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, getModifierState(keyCode), (byte) 0);
-        }
     }
 }

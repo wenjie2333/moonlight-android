@@ -192,7 +192,8 @@ public class PreferenceConfiguration {
     public static final String RES_NATIVE = "Native";
 
     public int width, height, fps;
-    private boolean customResolution;
+    public enum ResolutionSource { PRESET, CUSTOM, NATIVE }
+    private ResolutionSource resolutionSource;
     public int bitrate;
     public int mobileBitrate;
     public boolean separateMobileBitrate;
@@ -247,28 +248,23 @@ public class PreferenceConfiguration {
                 && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
     }
 
-    public boolean isNativeResolution() {
-        // It's not a native resolution if it matches an existing resolution option
-        if (customResolution || (width == 640 && height == 360)) {
-            return false;
-        }
-        else if (width == 854 && height == 480) {
-            return false;
-        }
-        else if (width == 1280 && height == 720) {
-            return false;
-        }
-        else if (width == 1920 && height == 1080) {
-            return false;
-        }
-        else if (width == 2560 && height == 1440) {
-            return false;
-        }
-        else if (width == 3840 && height == 2160) {
-            return false;
-        }
+    public ResolutionSource getResolutionSource() {
+        if (resolutionSource != null) return resolutionSource;
+        // Legacy settings stored only dimensions for presets and native modes.
+        return switch (width + "x" + height) {
+            case "640x360", "854x480", "1280x720", "1920x1080", "2560x1440", "3840x2160" -> ResolutionSource.PRESET;
+            default -> ResolutionSource.NATIVE;
+        };
+    }
 
-        return true;
+    public void setResolution(int width, int height, ResolutionSource source) {
+        this.width = width;
+        this.height = height;
+        this.resolutionSource = source;
+    }
+
+    public boolean isNativeResolution() {
+        return getResolutionSource() == ResolutionSource.NATIVE;
     }
 
     // If we have a screen that has semi-square dimensions, we may want to change our behavior
@@ -656,7 +652,9 @@ public class PreferenceConfiguration {
 
             config.width = PreferenceConfiguration.getWidthFromResolutionString(resStr);
             config.height = PreferenceConfiguration.getHeightFromResolutionString(resStr);
-            config.customResolution = resStr.equals(prefs.getString(CUSTOM_RESOLUTION_PREF_STRING, null));
+            if (resStr.equals(prefs.getString(CUSTOM_RESOLUTION_PREF_STRING, null))) {
+                config.resolutionSource = ResolutionSource.CUSTOM;
+            }
             config.fps = Integer.parseInt(prefs.getString(FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS));
         }
 

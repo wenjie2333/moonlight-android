@@ -3,7 +3,7 @@ package com.limelight.ui.miuix
 import android.app.Activity
 import android.app.Dialog
 import android.os.Build
-import android.graphics.drawable.ColorDrawable
+import androidx.core.graphics.drawable.toDrawable
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -365,7 +365,7 @@ object MiuixPopups {
         dialog.setContentView(compose)
         dialog.setCanceledOnTouchOutside(false)
         onDismiss?.let { callback -> dialog.setOnDismissListener { callback.run() } }
-        dialog.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.window?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.toDrawable())
         dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         dialog.window?.let(prepareWindow)
         if (!activity.isFinishing && !activity.isDestroyed) {

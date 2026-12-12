@@ -3,7 +3,6 @@ package com.limelight.streaming;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.KeyboardPacket;
-import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import android.util.SparseBooleanArray;
 import android.util.SparseIntArray;
@@ -13,13 +12,12 @@ public final class StreamInputState {
     private final NvConnection conn;
     private final KeyboardTranslator keyboardTranslator;
     private final SparseBooleanArray virtualAndroidKeys = new SparseBooleanArray();
-    private final SparseBooleanArray physicalStreamKeys = new SparseBooleanArray();
-    private final SparseBooleanArray virtualStreamKeys = new SparseBooleanArray();
+    private static final int OVERLAY = Integer.MIN_VALUE;
+    private final PressedInputs keys = new PressedInputs();
+    private final PressedInputs buttons = new PressedInputs();
     // Keep the extended-key bit above the 16-bit protocol key code.
     private static final int EXTENDED_STREAM_KEY = 1 << Short.SIZE;
     private final SparseIntArray forwardedKeys = new SparseIntArray();
-    private int forwardedMouseButtons;
-    private int overlayMouseButtons;
 
     public StreamInputState(NvConnection conn, KeyboardTranslator keyboardTranslator) {
         this.conn = conn;
@@ -27,21 +25,19 @@ public final class StreamInputState {
     }
 
     public void releaseAll() {
-        for (int i = 0; i < forwardedKeys.size(); i++) {
-            sendForwardedKey(forwardedKeys.keyAt(i), KeyboardPacket.KEY_UP,
-                    (byte) 0, (byte) forwardedKeys.valueAt(i));
-        }
-        forwardedKeys.clear();
-        physicalStreamKeys.clear();
-        virtualStreamKeys.clear();
+        keys.releaseAll(this::releaseKey);
         virtualAndroidKeys.clear();
-        for (int button = MouseButtonPacket.BUTTON_LEFT; button <= MouseButtonPacket.BUTTON_X2; button++) {
-            if (((forwardedMouseButtons | overlayMouseButtons) & (1 << button)) != 0) {
-                conn.sendMouseButtonUp((byte) button);
-            }
-        }
-        forwardedMouseButtons = 0;
-        overlayMouseButtons = 0;
+        buttons.releaseAll(button -> conn.sendMouseButtonUp((byte) button));
+    }
+
+    public void removeDevice(int deviceId) {
+        keys.removeDevice(deviceId, this::releaseKey);
+        buttons.removeDevice(deviceId, button -> conn.sendMouseButtonUp((byte) button));
+    }
+
+    private void releaseKey(int keyId) {
+        sendForwardedKey(keyId, KeyboardPacket.KEY_UP, (byte) 0, (byte) forwardedKeys.get(keyId));
+        forwardedKeys.delete(keyId);
     }
 
     byte getVirtualKeyboardModifiers() {
@@ -78,7 +74,7 @@ public final class StreamInputState {
         // Let Sunshine inject VK_NUMLOCK directly when "Always send scancodes" is disabled.
         // Its fixed scan code omits the extended bit and can be interpreted as Pause.
         byte flags = code == KeyEvent.KEYCODE_NUM_LOCK ? MoonBridge.SS_KBE_FLAG_NON_NORMALIZED : 0;
-        sendStreamKey(keyId, down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, modifiers, flags, true);
+        sendStreamKey(OVERLAY, keyId, down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, modifiers, flags);
     }
 
     int streamKeyId(short key, int androidKeyCode) {
@@ -91,46 +87,31 @@ public final class StreamInputState {
         return keyId;
     }
 
-    void sendStreamKey(int keyId, byte type, byte modifiers, byte flags) {
-        sendStreamKey(keyId, type, modifiers, flags, false);
-    }
-
-    private void sendStreamKey(int keyId, byte type, byte modifiers, byte flags, boolean fromOverlay) {
-        SparseBooleanArray source = fromOverlay ? virtualStreamKeys : physicalStreamKeys;
-        SparseBooleanArray other = fromOverlay ? physicalStreamKeys : virtualStreamKeys;
-        if (type == KeyboardPacket.KEY_DOWN) {
-            source.put(keyId, true);
-            if (other.get(keyId)) return;
+    void sendStreamKey(int deviceId, int keyId, byte type, byte modifiers, byte flags) {
+        boolean down = type == KeyboardPacket.KEY_DOWN;
+        if (!keys.change(deviceId, keyId, down)) return;
+        if (down) {
             forwardedKeys.put(keyId, flags);
         } else {
-            source.delete(keyId);
-            if (other.get(keyId)) return;
             flags = (byte) forwardedKeys.get(keyId, flags);
             forwardedKeys.delete(keyId);
         }
         sendForwardedKey(keyId, type, modifiers, flags);
     }
 
-    void sendForwardedKey(int keyId, byte type, byte modifiers, byte flags) {
+    private void sendForwardedKey(int keyId, byte type, byte modifiers, byte flags) {
         if ((keyId & EXTENDED_STREAM_KEY) != 0) {
             modifiers |= KeyboardPacket.MODIFIER_EXTENDED;
         }
         conn.sendKeyboardInput((short) keyId, type, modifiers, flags);
     }
 
-    public void sendStreamMouseButton(byte button, boolean down) {
-        sendStreamMouseButton(button, down, false);
+    public void sendVirtualMouseButton(byte button, boolean down) {
+        sendStreamMouseButton(OVERLAY, button, down);
     }
 
-    public void sendStreamMouseButton(byte button, boolean down, boolean fromOverlay) {
-        int mask = 1 << button;
-        int other = fromOverlay ? forwardedMouseButtons : overlayMouseButtons;
-        if (fromOverlay) {
-            overlayMouseButtons = down ? overlayMouseButtons | mask : overlayMouseButtons & ~mask;
-        } else {
-            forwardedMouseButtons = down ? forwardedMouseButtons | mask : forwardedMouseButtons & ~mask;
-        }
-        if ((other & mask) != 0) return;
+    void sendStreamMouseButton(int deviceId, byte button, boolean down) {
+        if (!buttons.change(deviceId, button, down)) return;
         if (down) {
             conn.sendMouseButtonDown(button);
         } else {

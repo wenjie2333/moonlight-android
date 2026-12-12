@@ -3,7 +3,7 @@ package com.limelight.ui.miuix
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
+import androidx.core.graphics.drawable.toDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager.LayoutParams
@@ -22,7 +22,7 @@ internal class StreamMenuBlurWindow(private val activity: Activity) {
             setContentView(View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS })
             window?.apply {
                 WindowCompat.setDecorFitsSystemWindows(this, false)
-                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
                 setWindowAnimations(0)
                 addFlags(LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE)
                 setGravity(Gravity.TOP or Gravity.RIGHT)

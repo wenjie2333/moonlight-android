@@ -1,7 +1,7 @@
 package com.limelight.ui.miuix
 
 import android.app.Activity
-import android.graphics.drawable.ColorDrawable
+import androidx.core.graphics.drawable.toDrawable
 import android.view.RoundedCorner
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
@@ -59,7 +59,7 @@ internal fun PredictiveActivityBack(
     val window = activity.window
     DisposableEffect(activity, enabled) {
         val background = window.decorView.background
-        if (enabled) window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        if (enabled) window.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.toDrawable())
         onDispose {
             if (enabled && !activity.isFinishing) {
                 activity.setTranslucent(false)

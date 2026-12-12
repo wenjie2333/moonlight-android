@@ -2,6 +2,8 @@
 
 package com.limelight.ui.miuix
 
+import androidx.core.content.edit
+
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
@@ -181,7 +183,7 @@ private fun SettingsPage(
                                     selectedIndex = hdrModes.indexOf(hdrMode),
                                     enabled = hdrModes.size > 1,
                                     onSelectedIndexChange = { index ->
-                                        prefs.edit().putString(StreamHdrMode.KEY, hdrModes[index].name).apply()
+                                        prefs.edit { putString(StreamHdrMode.KEY, hdrModes[index].name) }
                                     },
                                 )
                                 HDR_CALIBRATION_KEY -> ArrowPreference(
@@ -379,10 +381,10 @@ private fun CustomResolutionDialog(preference: ListPreference, close: () -> Unit
                             } ?: PreferenceConfiguration.RES_720P
                             preference.selectValue(fallback)
                         }
-                        preference.sharedPreferences.edit()
-                            .remove(PreferenceConfiguration.SAVED_CUSTOM_RESOLUTION_PREF_STRING)
-                            .remove(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING)
-                            .apply()
+                        preference.sharedPreferences.edit {
+                            remove(PreferenceConfiguration.SAVED_CUSTOM_RESOLUTION_PREF_STRING)
+                            remove(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING)
+                        }
                         close()
                     },
                 )

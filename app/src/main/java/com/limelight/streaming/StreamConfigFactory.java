@@ -28,20 +28,22 @@ public final class StreamConfigFactory {
         this.decoderRenderer = decoderRenderer;
         this.display = context.getDisplay();
         this.hdrMode = hdrMode;
-        supportedVideoFormats = selectVideoFormats(hdrMode != StreamHdrMode.SDR, hevcHdr, av1Hdr);
+        supportedVideoFormats = selectVideoFormats(decoderRenderer.isHevcSupported(), decoderRenderer.isAv1Supported(),
+                hdrMode != StreamHdrMode.SDR, hevcHdr, av1Hdr);
         gamepadMask = attachedGamepads(context);
     }
 
-    private int selectVideoFormats(boolean willStreamHdr, boolean hevcHdr, boolean av1Hdr) {
+    static int selectVideoFormats(boolean hevcSupported, boolean av1Supported,
+                                  boolean willStreamHdr, boolean hevcHdr, boolean av1Hdr) {
         // H.264 is always supported
         int supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264;
-        if (decoderRenderer.isHevcSupported() && (!willStreamHdr || hevcHdr || !av1Hdr)) {
+        if (hevcSupported && (!willStreamHdr || hevcHdr || !av1Hdr)) {
             supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265;
             if (hevcHdr) {
                 supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_MAIN10;
             }
         }
-        if (decoderRenderer.isAv1Supported() && (!willStreamHdr || av1Hdr || !hevcHdr)) {
+        if (av1Supported && (!willStreamHdr || av1Hdr || !hevcHdr)) {
             supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN8;
             if (av1Hdr) {
                 supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN10;
@@ -90,18 +92,20 @@ public final class StreamConfigFactory {
         return chosenFrameRate;
     }
 
+    static int selectBitrate(PreferenceConfiguration config, boolean mobile, StreamDisplaySettings override) {
+        if (override != null) return override.getBitrateKbps();
+        return mobile ? config.mobileBitrate : config.bitrate;
+    }
+
     public StreamConfiguration create(NvApp app, float displayRefreshRate, boolean usingMobileBitrate,
                                       StreamDisplaySettings displayOverride) {
         int chosenFrameRate = selectFrameRate(prefConfig, displayRefreshRate);
-        int streamBitrateKbps = displayOverride != null
-                ? displayOverride.getBitrateKbps()
-                : usingMobileBitrate ? prefConfig.mobileBitrate : prefConfig.bitrate;
         return new StreamConfiguration.Builder()
                 .setResolution(prefConfig.width, prefConfig.height)
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
-                .setBitrate(streamBitrateKbps)
+                .setBitrate(selectBitrate(prefConfig, usingMobileBitrate, displayOverride))
                 .setAdaptiveBitrate(prefConfig.adaptiveBitrate)
                 .setHdr(hdrMode,
                         prefConfig.hdrLuminance != null

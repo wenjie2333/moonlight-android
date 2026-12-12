@@ -1,18 +1,16 @@
 package com.limelight.streaming;
 
 import com.limelight.binding.input.capture.InputCaptureProvider;
-import com.limelight.binding.input.evdev.EvdevListener;
 import com.limelight.binding.input.touch.StylusHandler;
 import com.limelight.binding.input.virtual_keyboard.KeyboardInputSource;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.StreamView;
+import android.util.SparseIntArray;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
-import com.limelight.LimeLog;
 
 public final class StreamMouseHandler {
     private final NvConnection conn;
@@ -22,7 +20,7 @@ public final class StreamMouseHandler {
     private final InputCaptureProvider inputCaptureProvider;
     private final StylusHandler stylus;
     private final VirtualInputController virtualInput;
-    private int lastButtonState = 0;
+    private final SparseIntArray buttonStates = new SparseIntArray();
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
     private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
 
@@ -46,12 +44,18 @@ public final class StreamMouseHandler {
     }
 
     public void resetButtons() {
-        lastButtonState = 0;
+        buttonStates.clear();
+    }
+
+    public void removeDevice(int deviceId) {
+        buttonStates.delete(deviceId);
     }
 
     public boolean handle(View view, MotionEvent event) {
         int eventSource = event.getSource();
         virtualInput.setSource(KeyboardInputSource.Mouse);
+        int deviceId = event.getDeviceId();
+        int lastButtonState = buttonStates.get(deviceId);
         int buttonState = event.getButtonState();
         int changedButtons = buttonState ^ lastButtonState;
 
@@ -136,49 +140,49 @@ public final class StreamMouseHandler {
 
         if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
             if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, true);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_LEFT, true);
             }
             else {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, false);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_LEFT, false);
             }
         }
 
         // Mouse secondary or stylus primary is right click (stylus down is left click)
         if ((changedButtons & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
             if ((buttonState & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_RIGHT, true);
             }
             else {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_RIGHT, false);
             }
         }
 
         // Mouse tertiary or stylus secondary is middle click
         if ((changedButtons & (MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY)) != 0) {
             if ((buttonState & (MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY)) != 0) {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_MIDDLE, true);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_MIDDLE, true);
             }
             else {
-                state.sendStreamMouseButton(MouseButtonPacket.BUTTON_MIDDLE, false);
+                state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_MIDDLE, false);
             }
         }
 
         if (prefConfig.mouseNavButtons) {
             if ((changedButtons & MotionEvent.BUTTON_BACK) != 0) {
                 if ((buttonState & MotionEvent.BUTTON_BACK) != 0) {
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_X1, true);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_X1, true);
                 }
                 else {
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_X1, false);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_X1, false);
                 }
             }
 
             if ((changedButtons & MotionEvent.BUTTON_FORWARD) != 0) {
                 if ((buttonState & MotionEvent.BUTTON_FORWARD) != 0) {
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_X2, true);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_X2, true);
                 }
                 else {
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_X2, false);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_X2, false);
                 }
             }
         }
@@ -192,14 +196,14 @@ public final class StreamMouseHandler {
                     lastAbsTouchDownY = event.getY(0);
 
                     // Stylus is left click
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, true);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_LEFT, true);
                 } else if (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
                     lastAbsTouchDownTime = event.getEventTime();
                     lastAbsTouchDownX = event.getX(0);
                     lastAbsTouchDownY = event.getY(0);
 
                     // Eraser is right click
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_RIGHT, true);
                 }
             }
             else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
@@ -209,19 +213,19 @@ public final class StreamMouseHandler {
                     lastAbsTouchUpY = event.getY(0);
 
                     // Stylus is left click
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, false);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_LEFT, false);
                 } else if (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
                     lastAbsTouchUpTime = event.getEventTime();
                     lastAbsTouchUpX = event.getX(0);
                     lastAbsTouchUpY = event.getY(0);
 
                     // Eraser is right click
-                    state.sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
+                    state.sendStreamMouseButton(deviceId, MouseButtonPacket.BUTTON_RIGHT, false);
                 }
             }
         }
 
-        lastButtonState = buttonState;
+        if (buttonState != lastButtonState) buttonStates.put(deviceId, buttonState);
         return true;
     }
 
@@ -266,60 +270,11 @@ public final class StreamMouseHandler {
         conn.sendMousePosition((short)eventX, (short)eventY, (short)streamView.getWidth(), (short)streamView.getHeight());
     }
 
-    public void mouseMove(int deltaX, int deltaY) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        sendExternalMouseDelta((short) deltaX, (short) deltaY);
-    }
-
     private void sendExternalMouseDelta(short deltaX, short deltaY) {
         if (prefConfig.absoluteMouseMode) {
             conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short) streamView.getWidth(), (short) streamView.getHeight());
         } else {
             conn.sendMouseMove(deltaX, deltaY);
         }
-    }
-
-    public void mouseButtonEvent(int buttonId, boolean down) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        byte buttonIndex;
-
-        switch (buttonId)
-        {
-        case EvdevListener.BUTTON_LEFT:
-            buttonIndex = MouseButtonPacket.BUTTON_LEFT;
-            break;
-        case EvdevListener.BUTTON_MIDDLE:
-            buttonIndex = MouseButtonPacket.BUTTON_MIDDLE;
-            break;
-        case EvdevListener.BUTTON_RIGHT:
-            buttonIndex = MouseButtonPacket.BUTTON_RIGHT;
-            break;
-        case EvdevListener.BUTTON_X1:
-            buttonIndex = MouseButtonPacket.BUTTON_X1;
-            break;
-        case EvdevListener.BUTTON_X2:
-            buttonIndex = MouseButtonPacket.BUTTON_X2;
-            break;
-        default:
-            LimeLog.warning("Unhandled button: "+buttonId);
-            return;
-        }
-
-        if (down) {
-            conn.sendMouseButtonDown(buttonIndex);
-        }
-        else {
-            conn.sendMouseButtonUp(buttonIndex);
-        }
-    }
-
-    public void mouseVScroll(byte amount) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        conn.sendMouseScroll(amount);
-    }
-
-    public void mouseHScroll(byte amount) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        conn.sendMouseHScroll(amount);
     }
 }

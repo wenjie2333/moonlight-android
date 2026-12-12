@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.PreferenceConfiguration.ResolutionSource
 import com.limelight.preferences.StreamDisplaySettings
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Slider
@@ -62,8 +63,9 @@ internal fun ColumnScope.StreamMenuDisplay(
     }
     val currentSize = current.width to current.height
     val draftSize = draft.width to draft.height
+    val presets = stringArrayResource(R.array.resolution_values).mapNotNull(::parseStreamResolution)
     val resolutions = buildList {
-        addAll(stringArrayResource(R.array.resolution_values).mapNotNull(::parseStreamResolution))
+        addAll(presets)
         add(currentSize)
         val saved = prefs.getString(PreferenceConfiguration.SAVED_CUSTOM_RESOLUTION_PREF_STRING, null)
             ?: prefs.getString(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, null)
@@ -91,7 +93,13 @@ internal fun ColumnScope.StreamMenuDisplay(
                 sizing = GlassPopupSizing(maxHeight = 320.dp),
                 onSelectedIndexChange = { index ->
                     val (width, height) = resolutions[index]
-                    draft = draft.copy(width = width, height = height)
+                    val source = when (resolutions[index]) {
+                        nativeSize -> ResolutionSource.NATIVE
+                        in presets -> ResolutionSource.PRESET
+                        currentSize -> current.source
+                        else -> ResolutionSource.CUSTOM
+                    }
+                    draft = draft.copy(width = width, height = height, source = source)
                 },
             )
             GlassDropdownPreference(

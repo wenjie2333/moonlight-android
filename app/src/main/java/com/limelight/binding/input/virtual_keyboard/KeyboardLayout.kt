@@ -1,5 +1,7 @@
 package com.limelight.binding.input.virtual_keyboard
 
+import androidx.core.content.edit
+
 import android.content.Context
 import android.view.KeyEvent
 import com.limelight.R
@@ -138,16 +140,17 @@ internal class KeyboardLayoutStore(context: Context) {
             val record = values.optJSONObject(index)
             record != null && record.optString("id") == id && decode(record) != null
         }
-        val editor = prefs.edit()
-        if (layout == null) {
-            if (index == null) return false
-            values.remove(index)
-            if (prefs.getString("active", null) == id) editor.putString("active", template.id)
-        } else {
-            values.put(index ?: values.length(), KeyboardLayoutJson.encode(layout))
-            editor.putString("active", id)
+        prefs.edit {
+            if (layout == null) {
+                if (index == null) return false
+                values.remove(index)
+                if (prefs.getString("active", null) == id) putString("active", template.id)
+            } else {
+                values.put(index ?: values.length(), KeyboardLayoutJson.encode(layout))
+                putString("active", id)
+            }
+            putString("layouts", values.toString())
         }
-        editor.putString("layouts", values.toString()).apply()
         true
     }
 }
@@ -164,11 +167,11 @@ internal class KeyboardDraftStore(context: Context, scope: String) {
     fun readAll() = prefs.all.keys.mapNotNull(::read).associateBy { it.id }
 
     fun write(layout: KeyboardLayout) {
-        prefs.edit().putString(layout.id, KeyboardLayoutJson.encode(layout).toString()).apply()
+        prefs.edit { putString(layout.id, KeyboardLayoutJson.encode(layout).toString()) }
     }
 
     fun remove(id: String) {
-        prefs.edit().remove(id).apply()
+        prefs.edit { remove(id) }
     }
 }
 

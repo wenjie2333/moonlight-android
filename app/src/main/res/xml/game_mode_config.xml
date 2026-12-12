@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <game-mode-config
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="33"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:supportsBatteryGameMode="false"
     android:supportsPerformanceGameMode="false"

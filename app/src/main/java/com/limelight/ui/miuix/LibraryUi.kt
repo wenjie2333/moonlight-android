@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import androidx.core.graphics.scale
+
 import android.content.Context
 import android.database.DataSetObserver
 import android.graphics.Bitmap
@@ -207,8 +209,7 @@ private class BoxArtLoaderView(context: Context) : ImageView(context) {
 
 private fun coverAccent(bitmap: Bitmap): Color? {
     val scale = 48f / maxOf(bitmap.width, bitmap.height)
-    val sample = if (scale < 1f) Bitmap.createScaledBitmap(
-        bitmap,
+    val sample = if (scale < 1f) bitmap.scale(
         (bitmap.width * scale).toInt().coerceAtLeast(1),
         (bitmap.height * scale).toInt().coerceAtLeast(1),
         true,

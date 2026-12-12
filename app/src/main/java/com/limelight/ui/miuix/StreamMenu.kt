@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import androidx.core.content.edit
+
 import android.app.Activity
 import android.app.Dialog
 import android.view.KeyEvent as AndroidKeyEvent
@@ -456,10 +458,10 @@ internal fun StreamMenuPanel(
                             if (page != visiblePage) return@onSave
                             savedOrder = updated.map { it.action.name }
                             hiddenActions = hidden
-                            preferences.edit()
-                                .putString(MENU_ORDER_KEY, savedOrder.joinToString(","))
-                                .putStringSet(MENU_HIDDEN_KEY, hiddenActions)
-                                .apply()
+                            preferences.edit {
+                                putString(MENU_ORDER_KEY, savedOrder.joinToString(","))
+                                putStringSet(MENU_HIDDEN_KEY, hiddenActions)
+                            }
                             page = visiblePage.parent
                         }
                         return@Column
@@ -625,7 +627,7 @@ internal fun StreamMenuPanel(
                                 range = menuTransparencyRange,
                                 onValueChange = { transparency = it },
                                 onValueChangeFinished = {
-                                    preferences.edit().putInt(MENU_TRANSPARENCY_KEY, transparency).apply()
+                                    preferences.edit { putInt(MENU_TRANSPARENCY_KEY, transparency) }
                                 },
                             )
                             StreamMenuSlider(
@@ -636,7 +638,7 @@ internal fun StreamMenuPanel(
                                 enabled = canAdjustBlur,
                                 onValueChange = { blurAmount = it },
                                 onValueChangeFinished = {
-                                    preferences.edit().putInt(MENU_BLUR_AMOUNT_KEY, blurAmount).apply()
+                                    preferences.edit { putInt(MENU_BLUR_AMOUNT_KEY, blurAmount) }
                                 },
                             )
                             val blurHint = when {

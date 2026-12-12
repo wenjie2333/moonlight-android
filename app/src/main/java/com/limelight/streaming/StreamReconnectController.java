@@ -68,13 +68,15 @@ public final class StreamReconnectController {
         waitForNetworkUntil = reconnectAt + WAIT_FOR_NETWORK_MS;
     }
 
+    static int nextAttempt(int current, boolean connected, long elapsedMs) {
+        if (connected && elapsedMs >= STABLE_STREAM_MS) return 1;
+        return current >= MAX_RECONNECT_ATTEMPTS ? 0 : current + 1;
+    }
+
     public boolean planRetry(boolean connected, long streamStartedAt) {
-        int previousAttempts = connected && SystemClock.elapsedRealtime() - streamStartedAt >= STABLE_STREAM_MS
-                ? 0 : reconnectAttempt;
-        if (previousAttempts >= MAX_RECONNECT_ATTEMPTS) {
-            return false;
-        }
-        nextReconnectAttempt = previousAttempts + 1;
+        int next = nextAttempt(reconnectAttempt, connected, SystemClock.elapsedRealtime() - streamStartedAt);
+        if (next == 0) return false;
+        nextReconnectAttempt = next;
         reconnectAt = SystemClock.uptimeMillis() + 1000L * nextReconnectAttempt;
         waitForNetworkUntil = reconnectAt + WAIT_FOR_NETWORK_MS;
         return true;

@@ -1,5 +1,7 @@
 package com.limelight.preferences
 
+import androidx.core.content.edit
+
 import android.content.SharedPreferences
 import com.limelight.binding.video.DolbyVisionDecoder
 import android.view.Display
@@ -55,15 +57,15 @@ data class HdrLuminance private constructor(
                 prefs.getFloat(BLACK_LEVEL_KEY, Float.NaN))
 
         fun write(prefs: SharedPreferences, luminance: HdrLuminance?) {
-            val editor = prefs.edit()
-            if (luminance == null) {
-                editor.remove(PEAK_KEY).remove(FULL_SCREEN_KEY).remove(BLACK_LEVEL_KEY)
-            } else {
-                editor.putFloat(PEAK_KEY, luminance.peak)
-                    .putFloat(FULL_SCREEN_KEY, luminance.fullScreen)
-                    .putFloat(BLACK_LEVEL_KEY, luminance.blackLevel)
+            prefs.edit {
+                if (luminance == null) {
+                    remove(PEAK_KEY).remove(FULL_SCREEN_KEY).remove(BLACK_LEVEL_KEY)
+                } else {
+                    putFloat(PEAK_KEY, luminance.peak)
+                        .putFloat(FULL_SCREEN_KEY, luminance.fullScreen)
+                        .putFloat(BLACK_LEVEL_KEY, luminance.blackLevel)
+                }
             }
-            editor.apply()
         }
 
         @JvmStatic

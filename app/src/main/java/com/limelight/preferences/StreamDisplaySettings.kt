@@ -7,13 +7,13 @@ data class StreamDisplaySettings(
     val height: Int,
     val fps: Int,
     val bitrateKbps: Int,
+    val source: PreferenceConfiguration.ResolutionSource = PreferenceConfiguration.ResolutionSource.PRESET,
 ) : Serializable {
     constructor(config: PreferenceConfiguration, bitrateKbps: Int) :
-        this(config.width, config.height, config.fps, bitrateKbps)
+        this(config.width, config.height, config.fps, bitrateKbps, config.resolutionSource)
 
     fun applyTo(config: PreferenceConfiguration) {
-        config.width = width
-        config.height = height
+        config.setResolution(width, height, source)
         config.fps = fps
     }
 }

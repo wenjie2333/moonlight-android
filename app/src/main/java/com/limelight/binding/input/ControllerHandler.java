@@ -601,7 +601,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
 
         // Classify this device as a remote by name if it has no joystick axes
-        if (!hasJoystickAxes(dev) && devName.toLowerCase().contains("remote")) {
+        if (!hasJoystickAxes(dev) && devName.toLowerCase(java.util.Locale.ROOT).contains("remote")) {
             return true;
         }
 

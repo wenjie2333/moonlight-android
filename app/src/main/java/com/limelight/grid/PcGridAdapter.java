@@ -39,7 +39,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         Collections.sort(itemList, new Comparator<PcView.ComputerObject>() {
             @Override
             public int compare(PcView.ComputerObject lhs, PcView.ComputerObject rhs) {
-                return lhs.details.name.toLowerCase().compareTo(rhs.details.name.toLowerCase());
+                return lhs.details.name.compareToIgnoreCase(rhs.details.name);
             }
         });
     }
@@ -74,6 +74,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         }
 
         if (obj.details.state == ComputerDetails.State.OFFLINE) {
+            overlayView.setContentDescription(overlayView.getContext().getString(R.string.pcview_menu_header_offline));
             overlayView.setImageResource(R.drawable.ic_pc_offline);
             overlayView.setAlpha(0.4f);
             overlayView.setVisibility(View.VISIBLE);
@@ -82,6 +83,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         // to avoid colliding with the loading spinner when status is unknown
         else if (obj.details.state == ComputerDetails.State.ONLINE &&
                 obj.details.pairState == PairingManager.PairState.NOT_PAIRED) {
+            overlayView.setContentDescription(overlayView.getContext().getString(R.string.scut_not_paired));
             overlayView.setImageResource(R.drawable.ic_lock);
             overlayView.setAlpha(1.0f);
             overlayView.setVisibility(View.VISIBLE);

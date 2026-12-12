@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import androidx.core.content.edit
+
 import android.app.Activity
 import android.view.KeyEvent
 import android.view.WindowInsets.Type.systemBars
@@ -234,7 +236,7 @@ private fun FullKeyboardPanel(input: FullKeyboardInput, onClose: () -> Unit) {
                         range = KeyboardHeightRange,
                         step = 4,
                         onChange = { keyboardHeight = it },
-                        onFinished = { preferences.edit().putInt(KeyboardHeightKey, keyboardHeight).apply() },
+                        onFinished = { preferences.edit { putInt(KeyboardHeightKey, keyboardHeight) } },
                         modifier = Modifier.weight(1f),
                     )
                     KeyboardAppearanceSlider(
@@ -243,7 +245,7 @@ private fun FullKeyboardPanel(input: FullKeyboardInput, onClose: () -> Unit) {
                         range = KeyboardTransparencyRange,
                         step = 5,
                         onChange = { transparency = it },
-                        onFinished = { preferences.edit().putInt(KeyboardTransparencyKey, transparency).apply() },
+                        onFinished = { preferences.edit { putInt(KeyboardTransparencyKey, transparency) } },
                         modifier = Modifier.weight(1f),
                     )
                 }

@@ -1,5 +1,7 @@
 package com.limelight.preferences
 
+import androidx.core.content.edit
+
 import android.content.Context
 import androidx.annotation.StringRes
 import com.limelight.R
@@ -37,10 +39,10 @@ data class StreamPerformanceBarOptions(
     }
 
     fun save(context: Context) {
-        context.getSharedPreferences("stream_menu", Context.MODE_PRIVATE).edit()
-            .putBoolean(ENABLED_KEY, enabled)
-            .putStringSet(METRICS_KEY, metrics.mapTo(mutableSetOf()) { it.name })
-            .apply()
+        context.getSharedPreferences("stream_menu", Context.MODE_PRIVATE).edit {
+            putBoolean(ENABLED_KEY, enabled)
+            putStringSet(METRICS_KEY, metrics.mapTo(mutableSetOf()) { it.name })
+        }
     }
 
     companion object {
