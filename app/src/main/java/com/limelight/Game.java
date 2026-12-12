@@ -31,8 +31,6 @@ import com.limelight.nvstream.StreamConfiguration;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
-import com.limelight.nvstream.input.KeyboardPacket;
-import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -42,6 +40,9 @@ import com.limelight.preferences.StreamHdrMode;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
 import com.limelight.streaming.StreamConfigFactory;
+import com.limelight.streaming.StreamMouseHandler;
+import com.limelight.streaming.StreamKeyboardHandler;
+import com.limelight.streaming.StreamInputState;
 import com.limelight.streaming.VirtualInputController;
 import com.limelight.streaming.StreamMenuController;
 import com.limelight.streaming.StreamPerformanceController;
@@ -76,11 +77,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.system.OsConstants;
-import android.util.SparseBooleanArray;
-import android.util.SparseIntArray;
 import android.view.Display;
 import android.view.InputDevice;
-import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -111,7 +109,6 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         OnGenericMotionListener, OnTouchListener, NvConnectionListener, EvdevListener,
         OnSystemUiVisibilityChangeListener, GameGestures, StreamView.InputCallbacks,
         PerfOverlayListener, View.OnKeyListener {
-    private int lastButtonState = 0;
 
     // Mouse emulation uses at most two fingers. Native touch forwards Android pointer IDs.
     private final TouchContext[] touchContextMap = new TouchContext[2];
@@ -120,16 +117,9 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private boolean nativeTouchSupported;
     private boolean nativeTouchEnabled;
     private NativeTouchHandler nativeTouch;
-    private StylusHandler stylus;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
     private static final int REFERENCE_VERT_RES = 720;
-
-    private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
-    private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
-
-    private static final int STYLUS_UP_DEAD_ZONE_DELAY = 150;
-    private static final int STYLUS_UP_DEAD_ZONE_RADIUS = 50;
 
     private static final int THREE_FINGER_TAP_THRESHOLD = 300;
     private static final String STATE_RECONNECT_ATTEMPT = "ReconnectAttempt";
@@ -142,10 +132,10 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
+    private StreamInputState inputState;
+    private StreamMouseHandler mouseInput;
+    private StreamKeyboardHandler keyboardInput;
     private final VirtualInputController virtualInput = new VirtualInputController(this, this::sendVirtualBinding);
-    private final SparseBooleanArray virtualAndroidKeys = new SparseBooleanArray();
-    private final SparseBooleanArray physicalStreamKeys = new SparseBooleanArray();
-    private final SparseBooleanArray virtualStreamKeys = new SparseBooleanArray();
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -183,26 +173,16 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private final ImmersiveModeController immersiveMode = new ImmersiveModeController(this);
 
     private InputCaptureProvider inputCaptureProvider;
-    private int modifierFlags = 0;
+
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
-    // Keep the extended-key bit above the 16-bit protocol key code.
-    private static final int EXTENDED_STREAM_KEY = 1 << Short.SIZE;
-    private final SparseIntArray forwardedKeys = new SparseIntArray();
-    private int forwardedMouseButtons;
-    private int overlayMouseButtons;
+
     private StreamMenuController menu;
 
     private boolean restoreInputAfterStreamMenu;
 
-    private boolean waitingForAllModifiersUp = false;
-    private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private StreamView streamView;
     private StreamZoomGestureView streamZoomGestures;
-    private long lastAbsTouchUpTime = 0;
-    private long lastAbsTouchDownTime = 0;
-    private float lastAbsTouchUpX, lastAbsTouchUpY;
-    private float lastAbsTouchDownX, lastAbsTouchDownY;
 
     private TextView notificationOverlayView;
     private StreamPerformanceController performance;
@@ -460,9 +440,14 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 PlatformBinding.getCryptoProvider(this), serverCert, reconnectAttempt != 0);
         TouchEventMapper mapper = new TouchEventMapper(streamView);
         nativeTouch = new NativeTouchHandler(conn, mapper);
-        stylus = new StylusHandler(conn, mapper);
+
         controllerHandler = new ControllerHandler(this, conn, this, prefConfig);
         keyboardTranslator = new KeyboardTranslator();
+        inputState = new StreamInputState(conn, keyboardTranslator);
+        mouseInput = new StreamMouseHandler(conn, inputState, streamView, prefConfig, inputCaptureProvider,
+                new StylusHandler(conn, mapper), virtualInput);
+        keyboardInput = new StreamKeyboardHandler(conn, keyboardTranslator, inputState, controllerHandler,
+                virtualInput, prefConfig, () -> grabbedInput, this::handleShortcut);
 
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
@@ -545,7 +530,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
         // We can't guarantee the state of modifiers keys which may have
         // lifted while focus was not on us. Clear the modifier state.
-        this.modifierFlags = 0;
+        if (keyboardInput != null) keyboardInput.resetModifiers();
 
         // With Android native pointer capture, capture is lost when focus is lost,
         // so it must be requested again when focus is regained.
@@ -797,155 +782,44 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
     };
 
-    // Returns true if the key stroke was consumed
-    private boolean handleSpecialKeys(int androidKeyCode, boolean down) {
-        int modifierMask = 0;
-        int nonModifierKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-
-        if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT ||
-            androidKeyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_CTRL;
-        }
-        else if (androidKeyCode == KeyEvent.KEYCODE_SHIFT_LEFT ||
-                 androidKeyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_SHIFT;
-        }
-        else if (androidKeyCode == KeyEvent.KEYCODE_ALT_LEFT ||
-                 androidKeyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_ALT;
-        }
-        else if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT ||
-                androidKeyCode == KeyEvent.KEYCODE_META_RIGHT) {
-            modifierMask = KeyboardPacket.MODIFIER_META;
-        }
-        else {
-            nonModifierKeyCode = androidKeyCode;
-        }
-
-        if (down) {
-            this.modifierFlags |= modifierMask;
-        }
-        else {
-            this.modifierFlags &= ~modifierMask;
-        }
-
-        // Handle the special combos on the key up
-        if (waitingForAllModifiersUp || specialKeyCode != KeyEvent.KEYCODE_UNKNOWN) {
-            if (specialKeyCode == androidKeyCode) {
-                // If this is a key up for the special key itself, eat that because the host never saw the original key down
-                return true;
-            }
-            else if (modifierFlags != 0) {
-                // While we're waiting for modifiers to come up, eat all key downs and allow all key ups to pass
-                return down;
-            }
-            else {
-                // When all modifiers are up, perform the special action
-                switch (specialKeyCode) {
-                    // Toggle input grab
-                    case KeyEvent.KEYCODE_Z:
-                        Handler h = getWindow().getDecorView().getHandler();
-                        if (h != null) {
-                            h.postDelayed(toggleGrab, 250);
-                        }
-                        break;
-
-                    // Quit
-                    case KeyEvent.KEYCODE_Q:
-                        finish();
-                        break;
-
-                    // Run after this key-up has been sent to the host.
-                    case KeyEvent.KEYCODE_M:
-                        streamView.post(Game.this::showStreamMenu);
-                        break;
-
-                    // Toggle cursor visibility
-                    case KeyEvent.KEYCODE_C:
-                        if (!grabbedInput) {
-                            inputCaptureProvider.enableCapture();
-                            grabbedInput = true;
-                        }
-                        cursorVisible = !cursorVisible;
-                        virtualInput.setCaptured(grabbedInput && !cursorVisible);
-                        if (cursorVisible) {
-                            inputCaptureProvider.showCursor();
-                        } else {
-                            inputCaptureProvider.hideCursor();
-                        }
-                        break;
-
-                    default:
-                        break;
+    private void handleShortcut(int specialKeyCode) {
+        switch (specialKeyCode) {
+            // Toggle input grab
+            case KeyEvent.KEYCODE_Z:
+                Handler h = getWindow().getDecorView().getHandler();
+                if (h != null) {
+                    h.postDelayed(toggleGrab, 250);
                 }
+                break;
 
-                // Reset special key state
-                specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-                waitingForAllModifiersUp = false;
-            }
-        }
-        // Check if Ctrl+Alt+Shift is down when a non-modifier key is pressed
-        else if ((modifierFlags & (KeyboardPacket.MODIFIER_CTRL | KeyboardPacket.MODIFIER_ALT | KeyboardPacket.MODIFIER_SHIFT)) ==
-                (KeyboardPacket.MODIFIER_CTRL | KeyboardPacket.MODIFIER_ALT | KeyboardPacket.MODIFIER_SHIFT) &&
-                (down && nonModifierKeyCode != KeyEvent.KEYCODE_UNKNOWN)) {
-            switch (androidKeyCode) {
-                case KeyEvent.KEYCODE_Z:
-                case KeyEvent.KEYCODE_Q:
-                case KeyEvent.KEYCODE_C:
-                case KeyEvent.KEYCODE_M:
-                    // Remember that a special key combo was activated, so we can consume all key
-                    // events until the modifiers come up
-                    specialKeyCode = androidKeyCode;
-                    waitingForAllModifiersUp = true;
-                    return true;
+            // Quit
+            case KeyEvent.KEYCODE_Q:
+                finish();
+                break;
 
-                default:
-                    // This isn't a special combo that we consume on the client side
-                    return false;
-            }
-        }
+            // Run after this key-up has been sent to the host.
+            case KeyEvent.KEYCODE_M:
+                streamView.post(Game.this::showStreamMenu);
+                break;
 
-        // Not a special combo
-        return false;
-    }
+            // Toggle cursor visibility
+            case KeyEvent.KEYCODE_C:
+                if (!grabbedInput) {
+                    inputCaptureProvider.enableCapture();
+                    grabbedInput = true;
+                }
+                cursorVisible = !cursorVisible;
+                virtualInput.setCaptured(grabbedInput && !cursorVisible);
+                if (cursorVisible) {
+                    inputCaptureProvider.showCursor();
+                } else {
+                    inputCaptureProvider.hideCursor();
+                }
+                break;
 
-    // We cannot simply use modifierFlags for all key event processing, because
-    // some IMEs will not generate real key events for pressing Shift. Instead
-    // they will simply send key events with isShiftPressed() returning true,
-    // and we will need to send the modifier flag ourselves.
-    private byte getModifierState(KeyEvent event) {
-        // Start with the global modifier state to ensure we cover the case
-        // detailed in https://github.com/moonlight-stream/moonlight-android/issues/840
-        byte modifier = (byte) (getModifierState() | getVirtualKeyboardModifiers());
-        if (event.isShiftPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_SHIFT;
+            default:
+                break;
         }
-        if (event.isCtrlPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_CTRL;
-        }
-        if (event.isAltPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_ALT;
-        }
-        if (event.isMetaPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_META;
-        }
-        return applyKeySpecificModifiers(event.getKeyCode(), modifier);
-    }
-
-    private byte getModifierState(int keyCode) {
-        return applyKeySpecificModifiers(keyCode, getModifierState());
-    }
-
-    private byte applyKeySpecificModifiers(int keyCode, byte modifier) {
-        if (keyCode == KeyEvent.KEYCODE_PLUS) {
-            // The host protocol has a single US =/+ virtual key, so Android's semantic plus key needs Shift.
-            modifier |= KeyboardPacket.MODIFIER_SHIFT;
-        }
-        return modifier;
-    }
-
-    private byte getModifierState() {
-        return (byte) modifierFlags;
     }
 
     @Override
@@ -955,81 +829,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyDown(KeyEvent event) {
-        if (virtualInput.isEditing()) return false;
-        // Pass-through virtual navigation keys
-        if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
-            return false;
-        }
-
-        // Handle a synthetic back button event that some Android OS versions
-        // create as a result of a right-click. This event WILL repeat if
-        // the right mouse button is held down, so we ignore those.
-        int eventSource = event.getSource();
-        if ((eventSource == InputDevice.SOURCE_MOUSE ||
-                eventSource == InputDevice.SOURCE_MOUSE_RELATIVE) &&
-                event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-
-            // Send the right mouse button event if mouse back and forward
-            // are disabled. If they are enabled, handleMotionEvent() will take
-            // care of this.
-            if (!prefConfig.mouseNavButtons && prefConfig.touchscreenMode != TouchscreenMode.DISABLED) {
-                sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
-            }
-
-            // Always return true, otherwise the back press will be propagated
-            // up to the parent and finish the activity.
-            return true;
-        }
-
-        boolean handled = false;
-
-        if (ControllerHandler.isGameControllerDevice(event.getDevice())) {
-            // Always try the controller handler first, unless it's an alphanumeric keyboard device.
-            // Otherwise, controller handler will eat keyboard d-pad events.
-            handled = controllerHandler.handleButtonDown(event);
-            if (handled) virtualInput.setSource(KeyboardInputSource.Gamepad);
-        }
-
-        // Try the keyboard handler if it wasn't handled as a game controller
-        if (!handled) {
-            // Let this method take duplicate key down events
-            if (handleSpecialKeys(event.getKeyCode(), true)) {
-                return true;
-            }
-
-            // Pass through keyboard input if we're not grabbing
-            if (!grabbedInput) {
-                return false;
-            }
-
-            // We'll send it as a raw key event if we have a key mapping, otherwise we'll send it
-            // as UTF-8 text (if it's a printable character).
-            short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
-            if (translated == 0) {
-                // Make sure it has a valid Unicode representation and it's not a dead character
-                // (which we don't support). If those are true, we can send it as UTF-8 text.
-                //
-                // NB: We need to be sure this happens before the getRepeatCount() check because
-                // UTF-8 events don't auto-repeat on the host side.
-                int unicodeChar = event.getUnicodeChar();
-                if ((unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0) {
-                    conn.sendUtf8Text(""+(char)unicodeChar);
-                    return true;
-                }
-
-                return false;
-            }
-
-            // Eat repeat down events
-            if (event.getRepeatCount() > 0) {
-                return true;
-            }
-
-            sendStreamKey(streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_DOWN, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
-        }
-
-        return true;
+        return keyboardInput != null && keyboardInput.handleKeyDown(event);
     }
 
     @Override
@@ -1039,62 +839,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
-        if (virtualInput.isEditing()) return false;
-        // Pass-through virtual navigation keys
-        if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
-            return false;
-        }
-
-        // Handle a synthetic back button event that some Android OS versions
-        // create as a result of a right-click.
-        int eventSource = event.getSource();
-        if ((eventSource == InputDevice.SOURCE_MOUSE ||
-                eventSource == InputDevice.SOURCE_MOUSE_RELATIVE) &&
-                event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-
-            // Send the right mouse button event if mouse back and forward
-            // are disabled. If they are enabled, handleMotionEvent() will take
-            // care of this.
-            if (!prefConfig.mouseNavButtons && prefConfig.touchscreenMode != TouchscreenMode.DISABLED) {
-                sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
-            }
-
-            // Always return true, otherwise the back press will be propagated
-            // up to the parent and finish the activity.
-            return true;
-        }
-
-        boolean handled = false;
-        if (ControllerHandler.isGameControllerDevice(event.getDevice())) {
-            // Always try the controller handler first, unless it's an alphanumeric keyboard device.
-            // Otherwise, controller handler will eat keyboard d-pad events.
-            handled = controllerHandler.handleButtonUp(event);
-        }
-
-        // Try the keyboard handler if it wasn't handled as a game controller
-        if (!handled) {
-            if (handleSpecialKeys(event.getKeyCode(), false)) {
-                return true;
-            }
-
-            // Pass through keyboard input if we're not grabbing
-            if (!grabbedInput) {
-                return false;
-            }
-
-            short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
-            if (translated == 0) {
-                // If we sent this event as UTF-8 on key down, also report that it was handled
-                // when we get the key up event for it.
-                int unicodeChar = event.getUnicodeChar();
-                return (unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0;
-            }
-
-            sendStreamKey(streamKeyId(translated, event.getKeyCode()), KeyboardPacket.KEY_UP, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
-        }
-
-        return true;
+        return keyboardInput != null && keyboardInput.handleKeyUp(event);
     }
 
     @Override
@@ -1103,21 +848,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     }
 
     private boolean handleKeyMultiple(KeyEvent event) {
-        if (virtualInput.isEditing()) return false;
-        // We can receive keys from a software keyboard that don't correspond to any existing
-        // KEYCODE value. Android will give those to us as an ACTION_MULTIPLE KeyEvent.
-        //
-        // Despite the fact that the Android docs say this is unused since API level 29, these
-        // events are still sent as of Android 13 for the above case.
-        //
-        // For other cases of ACTION_MULTIPLE, we will not report those as handled so hopefully
-        // they will be passed to us again as regular singular key events.
-        if (event.getKeyCode() != KeyEvent.KEYCODE_UNKNOWN || event.getCharacters() == null) {
-            return false;
-        }
-
-        conn.sendUtf8Text(event.getCharacters());
-        return true;
+        return keyboardInput != null && keyboardInput.handleKeyMultiple(event);
     }
 
     private TouchContext getTouchContext(int actionIndex)
@@ -1242,7 +973,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
         if (action == StreamMenu.Action.FullKeyboard) {
             virtualInput.openFullKeyboard((code, down) -> {
-                if (connected) sendVirtualKey(code, down);
+                if (connected) keyboardInput.sendVirtualKey(code, down);
             }, () -> {
                 if (canRestoreStreamInput()) restoreStreamInputAfterMenu();
             });
@@ -1275,22 +1006,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, -1, -1, 0);
         ((FrameLayout) streamView.getParent()).dispatchTouchEvent(cancel);
         cancel.recycle();
-        for (int i = 0; i < forwardedKeys.size(); i++) {
-            sendForwardedKey(forwardedKeys.keyAt(i), KeyboardPacket.KEY_UP,
-                    (byte) 0, (byte) forwardedKeys.valueAt(i));
-        }
-        forwardedKeys.clear();
-        physicalStreamKeys.clear();
-        virtualStreamKeys.clear();
-        virtualAndroidKeys.clear();
-        for (int button = MouseButtonPacket.BUTTON_LEFT; button <= MouseButtonPacket.BUTTON_X2; button++) {
-            if (((forwardedMouseButtons | overlayMouseButtons) & (1 << button)) != 0) {
-                conn.sendMouseButtonUp((byte) button);
-            }
-        }
-        forwardedMouseButtons = 0;
-        overlayMouseButtons = 0;
-        lastButtonState = 0;
+        inputState.releaseAll();
+        mouseInput.resetButtons();
     }
 
     @Override
@@ -1301,113 +1018,19 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         return super.dispatchTouchEvent(event);
     }
 
-    private byte getVirtualKeyboardModifiers() {
-        byte modifiers = 0;
-        if (virtualAndroidKeys.get(KeyEvent.KEYCODE_SHIFT_LEFT) || virtualAndroidKeys.get(KeyEvent.KEYCODE_SHIFT_RIGHT)) {
-            modifiers |= KeyboardPacket.MODIFIER_SHIFT;
-        }
-        if (virtualAndroidKeys.get(KeyEvent.KEYCODE_CTRL_LEFT) || virtualAndroidKeys.get(KeyEvent.KEYCODE_CTRL_RIGHT)) {
-            modifiers |= KeyboardPacket.MODIFIER_CTRL;
-        }
-        if (virtualAndroidKeys.get(KeyEvent.KEYCODE_ALT_LEFT) || virtualAndroidKeys.get(KeyEvent.KEYCODE_ALT_RIGHT)) {
-            modifiers |= KeyboardPacket.MODIFIER_ALT;
-        }
-        if (virtualAndroidKeys.get(KeyEvent.KEYCODE_META_LEFT) || virtualAndroidKeys.get(KeyEvent.KEYCODE_META_RIGHT)) {
-            modifiers |= KeyboardPacket.MODIFIER_META;
-        }
-        return modifiers;
-    }
-
     private void sendVirtualBinding(int code, boolean down) {
         if (!connected || (down && (isMenuOpen() || virtualInput.hasInputSurface() ||
                 !hasWindowFocus()))) return;
         VirtualMouseBinding mouse = VirtualMouseBinding.fromCode(code);
         if (mouse != null) {
             if (mouse.getButton() != 0) {
-                sendStreamMouseButton(mouse.getButton(), down, true);
+                inputState.sendStreamMouseButton(mouse.getButton(), down, true);
             } else if (down) {
                 conn.sendMouseScroll((byte) (mouse.getScroll() * prefConfig.virtualWheelDistance));
             }
             return;
         }
-        sendVirtualKey(code, down);
-    }
-
-    private void sendVirtualKey(int code, boolean down) {
-        short key = keyboardTranslator.translate(code, -1);
-        if (key == 0 || virtualAndroidKeys.get(code) == down) return;
-        int keyId = streamKeyId(key, code);
-
-        if (down) virtualAndroidKeys.put(code, true);
-        else virtualAndroidKeys.delete(code);
-
-        // Two Android key codes can map to the same host key.
-        for (int i = 0; i < virtualAndroidKeys.size(); i++) {
-            int other = virtualAndroidKeys.keyAt(i);
-            if (other != code && streamKeyId(keyboardTranslator.translate(other, -1), other) == keyId) return;
-        }
-        byte modifiers = applyKeySpecificModifiers(code, (byte) (modifierFlags | getVirtualKeyboardModifiers()));
-        // Let Sunshine inject VK_NUMLOCK directly when "Always send scancodes" is disabled.
-        // Its fixed scan code omits the extended bit and can be interpreted as Pause.
-        byte flags = code == KeyEvent.KEYCODE_NUM_LOCK ? MoonBridge.SS_KBE_FLAG_NON_NORMALIZED : 0;
-        sendStreamKey(keyId, down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, modifiers, flags, true);
-    }
-
-    private int streamKeyId(short key, int androidKeyCode) {
-        int keyId = Short.toUnsignedInt(key);
-        boolean extended = androidKeyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                androidKeyCode == KeyEvent.KEYCODE_SYSRQ || androidKeyCode == KeyEvent.KEYCODE_SCREENSHOT;
-        if (extended && !conn.isNvidiaServerSoftware()) {
-            keyId |= EXTENDED_STREAM_KEY;
-        }
-        return keyId;
-    }
-
-    private void sendStreamKey(int keyId, byte type, byte modifiers, byte flags) {
-        sendStreamKey(keyId, type, modifiers, flags, false);
-    }
-
-    private void sendStreamKey(int keyId, byte type, byte modifiers, byte flags, boolean fromOverlay) {
-        SparseBooleanArray source = fromOverlay ? virtualStreamKeys : physicalStreamKeys;
-        SparseBooleanArray other = fromOverlay ? physicalStreamKeys : virtualStreamKeys;
-        if (type == KeyboardPacket.KEY_DOWN) {
-            source.put(keyId, true);
-            if (other.get(keyId)) return;
-            forwardedKeys.put(keyId, flags);
-        } else {
-            source.delete(keyId);
-            if (other.get(keyId)) return;
-            flags = (byte) forwardedKeys.get(keyId, flags);
-            forwardedKeys.delete(keyId);
-        }
-        sendForwardedKey(keyId, type, modifiers, flags);
-    }
-
-    private void sendForwardedKey(int keyId, byte type, byte modifiers, byte flags) {
-        if ((keyId & EXTENDED_STREAM_KEY) != 0) {
-            modifiers |= KeyboardPacket.MODIFIER_EXTENDED;
-        }
-        conn.sendKeyboardInput((short) keyId, type, modifiers, flags);
-    }
-
-    private void sendStreamMouseButton(byte button, boolean down) {
-        sendStreamMouseButton(button, down, false);
-    }
-
-    private void sendStreamMouseButton(byte button, boolean down, boolean fromOverlay) {
-        int mask = 1 << button;
-        int other = fromOverlay ? forwardedMouseButtons : overlayMouseButtons;
-        if (fromOverlay) {
-            overlayMouseButtons = down ? overlayMouseButtons | mask : overlayMouseButtons & ~mask;
-        } else {
-            forwardedMouseButtons = down ? forwardedMouseButtons | mask : forwardedMouseButtons & ~mask;
-        }
-        if ((other & mask) != 0) return;
-        if (down) {
-            conn.sendMouseButtonDown(button);
-        } else {
-            conn.sendMouseButtonUp(button);
-        }
+        keyboardInput.sendVirtualKey(code, down);
     }
 
     // Returns true if the event was consumed
@@ -1447,177 +1070,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                                     event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) ||
                     eventSource == 12290) // 12290 = Samsung DeX mode desktop mouse
             {
-                virtualInput.setSource(KeyboardInputSource.Mouse);
-                int buttonState = event.getButtonState();
-                int changedButtons = buttonState ^ lastButtonState;
-
-                // The DeX touchpad on the Fold 4 sends proper right click events using BUTTON_SECONDARY,
-                // but doesn't send BUTTON_PRIMARY for a regular click. Instead it sends ACTION_DOWN/UP,
-                // so we need to fix that up to look like a sane input event to process it correctly.
-                if (eventSource == 12290) {
-                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                        buttonState |= MotionEvent.BUTTON_PRIMARY;
-                    }
-                    else if (event.getAction() == MotionEvent.ACTION_UP) {
-                        buttonState &= ~MotionEvent.BUTTON_PRIMARY;
-                    }
-                    else {
-                        // We may be faking the primary button down from a previous event,
-                        // so be sure to add that bit back into the button state.
-                        buttonState |= (lastButtonState & MotionEvent.BUTTON_PRIMARY);
-                    }
-
-                    changedButtons = buttonState ^ lastButtonState;
-                }
-
-                // Ignore mouse input if we're not capturing from our input source
-                if (!inputCaptureProvider.isCapturingActive()) {
-                    // We return true here because otherwise the events may end up causing
-                    // Android to synthesize d-pad events.
-                    return true;
-                }
-
-                // Always update the position before sending any button events. If we're
-                // dealing with a stylus without hover support, our position might be
-                // significantly different than before.
-                if (inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
-                    // Send the deltas straight from the motion event
-                    short deltaX = (short)inputCaptureProvider.getRelativeAxisX(event);
-                    short deltaY = (short)inputCaptureProvider.getRelativeAxisY(event);
-
-                    if (deltaX != 0 || deltaY != 0) {
-                        sendExternalMouseDelta(deltaX, deltaY);
-                    }
-                }
-                else if ((eventSource & InputDevice.SOURCE_CLASS_POSITION) != 0) {
-                    // If this input device is not associated with the view itself (like a trackpad),
-                    // we'll convert the device-specific coordinates to use to send the cursor position.
-                    // This really isn't ideal but it's probably better than nothing.
-                    //
-                    // Trackpad on newer versions of Android (Oreo and later) should be caught by the
-                    // relative axes case above. If we get here, we're on an older version that doesn't
-                    // support pointer capture.
-                    InputDevice device = event.getDevice();
-                    if (device != null) {
-                        InputDevice.MotionRange xRange = device.getMotionRange(MotionEvent.AXIS_X, eventSource);
-                        InputDevice.MotionRange yRange = device.getMotionRange(MotionEvent.AXIS_Y, eventSource);
-
-                        // All touchpads coordinate planes should start at (0, 0)
-                        if (xRange != null && yRange != null && xRange.getMin() == 0 && yRange.getMin() == 0) {
-                            int xMax = (int)xRange.getMax();
-                            int yMax = (int)yRange.getMax();
-
-                            // Touchpads must be smaller than (65535, 65535)
-                            if (xMax <= Short.MAX_VALUE && yMax <= Short.MAX_VALUE) {
-                                conn.sendMousePosition((short)event.getX(), (short)event.getY(),
-                                                       (short)xMax, (short)yMax);
-                            }
-                        }
-                    }
-                }
-                else if (view != null && stylus.trySendPenEvent(view, event)) {
-                    // If our host supports pen events, send it directly
-                    return true;
-                }
-                else if (view != null) {
-                    // Otherwise send absolute position based on the view for SOURCE_CLASS_POINTER
-                    updateMousePosition(view, event);
-                }
-
-                if (event.getActionMasked() == MotionEvent.ACTION_SCROLL) {
-                    // Send the vertical scroll packet
-                    conn.sendMouseHighResScroll((short)(event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120));
-                    conn.sendMouseHighResHScroll((short)(event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120));
-                }
-
-                if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
-                    if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, true);
-                    }
-                    else {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, false);
-                    }
-                }
-
-                // Mouse secondary or stylus primary is right click (stylus down is left click)
-                if ((changedButtons & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
-                    if ((buttonState & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
-                    }
-                    else {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
-                    }
-                }
-
-                // Mouse tertiary or stylus secondary is middle click
-                if ((changedButtons & (MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY)) != 0) {
-                    if ((buttonState & (MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY)) != 0) {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_MIDDLE, true);
-                    }
-                    else {
-                        sendStreamMouseButton(MouseButtonPacket.BUTTON_MIDDLE, false);
-                    }
-                }
-
-                if (prefConfig.mouseNavButtons) {
-                    if ((changedButtons & MotionEvent.BUTTON_BACK) != 0) {
-                        if ((buttonState & MotionEvent.BUTTON_BACK) != 0) {
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_X1, true);
-                        }
-                        else {
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_X1, false);
-                        }
-                    }
-
-                    if ((changedButtons & MotionEvent.BUTTON_FORWARD) != 0) {
-                        if ((buttonState & MotionEvent.BUTTON_FORWARD) != 0) {
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_X2, true);
-                        }
-                        else {
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_X2, false);
-                        }
-                    }
-                }
-
-                // Handle stylus presses
-                if (event.getPointerCount() == 1 && event.getActionIndex() == 0) {
-                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) {
-                            lastAbsTouchDownTime = event.getEventTime();
-                            lastAbsTouchDownX = event.getX(0);
-                            lastAbsTouchDownY = event.getY(0);
-
-                            // Stylus is left click
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, true);
-                        } else if (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
-                            lastAbsTouchDownTime = event.getEventTime();
-                            lastAbsTouchDownX = event.getX(0);
-                            lastAbsTouchDownY = event.getY(0);
-
-                            // Eraser is right click
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, true);
-                        }
-                    }
-                    else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) {
-                            lastAbsTouchUpTime = event.getEventTime();
-                            lastAbsTouchUpX = event.getX(0);
-                            lastAbsTouchUpY = event.getY(0);
-
-                            // Stylus is left click
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_LEFT, false);
-                        } else if (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
-                            lastAbsTouchUpTime = event.getEventTime();
-                            lastAbsTouchUpX = event.getX(0);
-                            lastAbsTouchUpY = event.getY(0);
-
-                            // Eraser is right click
-                            sendStreamMouseButton(MouseButtonPacket.BUTTON_RIGHT, false);
-                        }
-                    }
-                }
-
-                lastButtonState = buttonState;
+                return mouseInput.handle(view, event);
             }
             // This case is for fingers
             else
@@ -1759,47 +1212,6 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     public boolean onGenericMotionEvent(MotionEvent event) {
         return handleMotionEvent(null, event) || super.onGenericMotionEvent(event);
 
-    }
-
-    private void updateMousePosition(View touchedView, MotionEvent event) {
-        float eventX = streamView.toVideoX(touchedView, event.getX(0));
-        float eventY = streamView.toVideoY(touchedView, event.getY(0));
-
-        if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&
-                (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
-                event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS))
-        {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                case MotionEvent.ACTION_HOVER_ENTER:
-                case MotionEvent.ACTION_HOVER_EXIT:
-                case MotionEvent.ACTION_HOVER_MOVE:
-                    if (event.getEventTime() - lastAbsTouchUpTime <= STYLUS_UP_DEAD_ZONE_DELAY &&
-                            Math.sqrt(Math.pow(eventX - lastAbsTouchUpX, 2) + Math.pow(eventY - lastAbsTouchUpY, 2)) <= STYLUS_UP_DEAD_ZONE_RADIUS) {
-                        // Enforce a small deadzone between touch up and hover or touch down to allow more precise double-clicking
-                        return;
-                    }
-                    break;
-
-                case MotionEvent.ACTION_MOVE:
-                case MotionEvent.ACTION_UP:
-                    if (event.getEventTime() - lastAbsTouchDownTime <= STYLUS_DOWN_DEAD_ZONE_DELAY &&
-                            Math.sqrt(Math.pow(eventX - lastAbsTouchDownX, 2) + Math.pow(eventY - lastAbsTouchDownY, 2)) <= STYLUS_DOWN_DEAD_ZONE_RADIUS) {
-                        // Enforce a small deadzone between touch down and move or touch up to allow more precise double-clicking
-                        return;
-                    }
-                    break;
-            }
-        }
-
-        // We may get values slightly outside our view region on ACTION_HOVER_ENTER and ACTION_HOVER_EXIT.
-        // Normalize these to the view size. We can't just drop them because we won't always get an event
-        // right at the boundary of the view, so dropping them would result in our cursor never really
-        // reaching the sides of the screen.
-        eventX = Math.min(Math.max(eventX, 0), streamView.getWidth());
-        eventY = Math.min(Math.max(eventY, 0), streamView.getHeight());
-
-        conn.sendMousePosition((short)eventX, (short)eventY, (short)streamView.getWidth(), (short)streamView.getHeight());
     }
 
     @Override
@@ -2343,78 +1755,27 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void mouseMove(int deltaX, int deltaY) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        sendExternalMouseDelta((short) deltaX, (short) deltaY);
-    }
-
-    private void sendExternalMouseDelta(short deltaX, short deltaY) {
-        if (prefConfig.absoluteMouseMode) {
-            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short) streamView.getWidth(), (short) streamView.getHeight());
-        } else {
-            conn.sendMouseMove(deltaX, deltaY);
-        }
+        if (mouseInput != null) mouseInput.mouseMove(deltaX, deltaY);
     }
 
     @Override
     public void mouseButtonEvent(int buttonId, boolean down) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        byte buttonIndex;
-
-        switch (buttonId)
-        {
-        case EvdevListener.BUTTON_LEFT:
-            buttonIndex = MouseButtonPacket.BUTTON_LEFT;
-            break;
-        case EvdevListener.BUTTON_MIDDLE:
-            buttonIndex = MouseButtonPacket.BUTTON_MIDDLE;
-            break;
-        case EvdevListener.BUTTON_RIGHT:
-            buttonIndex = MouseButtonPacket.BUTTON_RIGHT;
-            break;
-        case EvdevListener.BUTTON_X1:
-            buttonIndex = MouseButtonPacket.BUTTON_X1;
-            break;
-        case EvdevListener.BUTTON_X2:
-            buttonIndex = MouseButtonPacket.BUTTON_X2;
-            break;
-        default:
-            LimeLog.warning("Unhandled button: "+buttonId);
-            return;
-        }
-
-        if (down) {
-            conn.sendMouseButtonDown(buttonIndex);
-        }
-        else {
-            conn.sendMouseButtonUp(buttonIndex);
-        }
+        if (mouseInput != null) mouseInput.mouseButtonEvent(buttonId, down);
     }
 
     @Override
     public void mouseVScroll(byte amount) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        conn.sendMouseScroll(amount);
+        if (mouseInput != null) mouseInput.mouseVScroll(amount);
     }
 
     @Override
     public void mouseHScroll(byte amount) {
-        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
-        conn.sendMouseHScroll(amount);
+        if (mouseInput != null) mouseInput.mouseHScroll(amount);
     }
 
     @Override
     public void keyboardEvent(boolean buttonDown, short keyCode) {
-        if (virtualInput.isEditing()) return;
-        short keyMap = keyboardTranslator.translate(keyCode, -1);
-        if (keyMap != 0) {
-            // handleSpecialKeys() takes the Android keycode
-            if (handleSpecialKeys(keyCode, buttonDown)) {
-                return;
-            }
-
-            sendForwardedKey(streamKeyId(keyMap, keyCode),
-                    buttonDown ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, getModifierState(keyCode), (byte) 0);
-        }
+        if (keyboardInput != null) keyboardInput.keyboardEvent(buttonDown, keyCode);
     }
 
     @Override
