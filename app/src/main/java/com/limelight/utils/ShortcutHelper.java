@@ -11,6 +11,8 @@ import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -170,18 +172,22 @@ public class ShortcutHelper {
         sm.disableShortcuts(appShortcutIds, reason);
     }
 
-    public void disableAppShortcut(ComputerDetails computer, NvApp app, CharSequence reason) {
-        tvChannelHelper.deleteProgram(computer, app);
-        String id = getShortcutIdForGame(computer, app);
-        if (getInfoForId(id) != null) {
-            sm.disableShortcuts(Collections.singletonList(id), reason);
+    public void syncAppShortcuts(ComputerDetails computer, List<NvApp> added, List<NvApp> removed) {
+        if (added.isEmpty() && removed.isEmpty()) return;
+        Set<String> existing = new HashSet<>();
+        for (ShortcutInfo shortcut : getAllShortcuts()) existing.add(shortcut.getId());
+        List<String> enable = new LinkedList<>();
+        List<String> disable = new LinkedList<>();
+        for (NvApp app : added) {
+            String id = getShortcutIdForGame(computer, app);
+            if (existing.contains(id)) enable.add(id);
         }
-    }
-
-    public void enableAppShortcut(ComputerDetails computer, NvApp app) {
-        String id = getShortcutIdForGame(computer, app);
-        if (getInfoForId(id) != null) {
-            sm.enableShortcuts(Collections.singletonList(id));
+        for (NvApp app : removed) {
+            tvChannelHelper.deleteProgram(computer, app);
+            String id = getShortcutIdForGame(computer, app);
+            if (existing.contains(id)) disable.add(id);
         }
+        if (!enable.isEmpty()) sm.enableShortcuts(enable);
+        if (!disable.isEmpty()) sm.disableShortcuts(disable, "App removed from PC");
     }
 }

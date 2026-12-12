@@ -75,8 +75,6 @@
     <string name="applist_quit_fail">Nem sikerült kilépni</string>
     <string name="applist_quit_success">Sikeresen kiléptél</string>
     <string name="applist_quit_app">Kilépés</string>
-    <string name="applist_refresh_msg">Alkalmazáslista frissítése…</string>
-    <string name="applist_refresh_title">Alkalmazáslista</string>
     <string name="applist_menu_quit">Kilépés a munkamenetből</string>
     <string name="applist_menu_resume">Munkamenet folytatása</string>
     <string name="applist_menu_hide_app">Alkalmazás elrejtése</string>

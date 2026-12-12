@@ -75,8 +75,6 @@
     <string name="applist_menu_quit_and_start">Închide Jocul Curent si Pornește</string>
     <string name="applist_menu_details">Vezi detalii</string>
     <string name="applist_menu_scut">Creează o scurtătură</string>
-    <string name="applist_refresh_title">Lista de aplicații</string>
-    <string name="applist_refresh_msg">Reîmprospătare aplicații…</string>
     <string name="applist_quit_app">Închidere în curs</string>
     <string name="applist_quit_success">Închis cu succes</string>
     <string name="applist_quit_fail">Nu s-a putut închide lista</string>

@@ -19,7 +19,6 @@
     <string name="poor_connection_msg">Słabe połączenie z komputerem</string>
     <string name="applist_menu_quit_and_start">Zakończ bieżącą grę i uruchom</string>
     <string name="applist_menu_scut">Utwórz skrót</string>
-    <string name="applist_refresh_title">Lista aplikacji</string>
     <string name="applist_quit_app">Rezygnacja</string>
     <string name="applist_quit_success">Zakończono z powodzeniem</string>
     <string name="applist_quit_fail">Nie udało się zakończyć</string>
@@ -146,7 +145,6 @@
 \nUpewnij się, że na komputerze hosta nie masz otwartej żadnej zawartości zabezpieczonej DRM. Możesz także spróbować ponownie uruchomić komputer hosta.</string>
     <string name="conn_error_msg">Nie udało się uruchomić</string>
     <string name="conn_terminated_msg">Połączenie zostało przerwane.</string>
-    <string name="applist_refresh_msg">Odświeżanie aplikacji…</string>
     <string name="category_audio_settings">Ustawienia audio</string>
     <string name="title_frame_pacing">Tempo klatek wideo</string>
     <string name="pacing_balanced">Zrównoważone</string>

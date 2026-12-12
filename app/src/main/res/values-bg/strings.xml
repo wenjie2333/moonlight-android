@@ -28,7 +28,6 @@
     <string name="conn_terminated_title">Връзката е прекратена</string>
     <string name="yes">Да</string>
     <string name="applist_menu_hide_app">Скриване на приложението</string>
-    <string name="applist_refresh_title">Списък с приложения</string>
     <string name="summary_resolution_list">Увеличете, за да подобрите яснотата на изображението. Намалете за по-добра производителност на устройства от по-нисък клас и по-бавни мрежи.</string>
     <string name="title_fps_list">Честота на видео кадрите</string>
     <string name="scut_deleted_pc">Компютърът е изтрит</string>
@@ -64,7 +63,6 @@
     <string name="title_decoding_reset">Нулиране на видео настройките</string>
     <string name="message_decoding_reset">Видео декодерът на устройството продължава да претърпява сривове при избраните от Вас настройки за поточно предаване. Настройките бяха нулирани до стандартните.</string>
     <string name="audioconf_stereo">Стерео</string>
-    <string name="applist_refresh_msg">Приложенията се опресняват…</string>
     <string name="error_usb_prohibited">Достъпът до USB е забранен от администратора на устройството. Проверете настройките на Knox или MDM.</string>
     <string name="audioconf_71surround">7.1 обемен звук</string>
     <string name="audioconf_51surround">5.1 обемен звук</string>

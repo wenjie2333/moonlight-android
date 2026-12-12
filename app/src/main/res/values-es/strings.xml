@@ -52,8 +52,6 @@
     <string name="applist_menu_resume">Reanudar sesión</string>
     <string name="applist_menu_quit">Cerrar sesión</string>
     <string name="applist_menu_quit_and_start">Cerrar juego actual e iniciar</string>
-    <string name="applist_refresh_title">Lista de aplicaciones</string>
-    <string name="applist_refresh_msg">Actualizando lista de aplicaciones…</string>
     <string name="applist_quit_app">Cerrando</string>
     <string name="applist_quit_success">Cerrado satisfactoriamente</string>
     <string name="applist_quit_fail">Error al cerrar</string>

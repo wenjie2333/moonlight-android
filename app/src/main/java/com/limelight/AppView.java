@@ -33,7 +33,6 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.widget.Toast;
@@ -41,17 +40,16 @@ import android.widget.Toast;
 import org.xmlpull.v1.XmlPullParserException;
 
 public class AppView extends LocalizedActivity {
-    private volatile AppGridAdapter appGridAdapter;
+    private AppGridAdapter appGridAdapter;
     private GamesUi gamesUi;
     private String uuidString;
     private ShortcutHelper shortcutHelper;
 
     private ComputerDetails computer;
     private ComputerManagerService.ApplistPoller poller;
-    private SpinnerDialog blockingLoadSpinner;
-    private String lastRawApplist;
+    private volatile String lastRawApplist;
     private int lastRunningAppId;
-    private boolean suspendGridUpdates;
+    private volatile boolean suspendGridUpdates;
     private boolean inForeground;
     private boolean showHiddenApps;
     private HashSet<Integer> hiddenAppIds = new HashSet<>();
@@ -71,68 +69,84 @@ public class AppView extends LocalizedActivity {
     public final static String SHOW_HIDDEN_APPS_EXTRA = "ShowHiddenApps";
 
     private ComputerManagerService.ComputerManagerBinder managerBinder;
+    private boolean serviceBound;
+    private Thread initializer;
+    private volatile int pollGeneration;
+
+    private void cancelInitialization() {
+        if (initializer != null) {
+            initializer.interrupt();
+            initializer = null;
+        }
+    }
+
     private final ServiceConnection serviceConnection = new ServiceConnection() {
-        public void onServiceConnected(ComponentName className, IBinder binder) {
-            final ComputerManagerService.ComputerManagerBinder localBinder =
-                    ((ComputerManagerService.ComputerManagerBinder)binder);
-
-            // Wait in a separate thread to avoid stalling the UI
-            new Thread() {
-                @Override
-                public void run() {
-                    // Wait for the binder to be ready
-                    localBinder.waitForReady();
-
-                    // Get the computer object
-                    computer = localBinder.getComputer(uuidString);
-                    if (computer == null) {
-                        finish();
-                        return;
-                    }
-
-                    // Add a launcher shortcut for this PC (forced, since this is user interaction)
-                    shortcutHelper.createAppViewShortcut(computer, true, getIntent().getBooleanExtra(NEW_PAIR_EXTRA, false));
-                    shortcutHelper.reportComputerShortcutUsed(computer);
-
-                    try {
-                        appGridAdapter = new AppGridAdapter(AppView.this,
-                                PreferenceConfiguration.readPreferences(AppView.this),
-                                computer, localBinder.getUniqueId(),
-                                showHiddenApps);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        finish();
-                        return;
-                    }
-
-                    appGridAdapter.updateHiddenApps(hiddenAppIds, true);
-
-                    // Now make the binder visible. We must do this after appGridAdapter
-                    // is set to prevent us from reaching updateUiWithServerinfo() and
-                    // touching the appGridAdapter prior to initialization.
-                    managerBinder = localBinder;
-
-                    // Load the app grid with cached data (if possible).
-                    // This must be done _before_ startComputerUpdates()
-                    // so the initial serverinfo response can update the running
-                    // icon.
-                    populateAppGridWithCache();
-
-                    // Start updates
-                    startComputerUpdates();
-
-                    runOnUiThread(() -> {
-                        if (!isFinishing() && !isDestroyed()) gamesUi.showApps(appGridAdapter);
-                        else appGridAdapter.close();
-                    });
-                }
-            }.start();
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (!serviceBound || isFinishing() || isDestroyed()) return;
+            cancelInitialization();
+            ComputerManagerService.ComputerManagerBinder local = (ComputerManagerService.ComputerManagerBinder) binder;
+            initializer = new Thread(() -> initializeApps(local), "AppListInit");
+            initializer.start();
         }
 
-        public void onServiceDisconnected(ComponentName className) {
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            cancelInitialization();
             managerBinder = null;
+            stopComputerUpdates();
         }
     };
+
+    private void initializeApps(ComputerManagerService.ComputerManagerBinder local) {
+        Thread worker = Thread.currentThread();
+        local.waitForReady();
+        if (worker.isInterrupted()) return;
+        ComputerDetails host = local.getComputer(uuidString);
+        if (host == null) {
+            runOnUiThread(() -> { if (initializer == worker) finish(); });
+            return;
+        }
+        AppGridAdapter adapter;
+        try {
+            adapter = new AppGridAdapter(this, PreferenceConfiguration.readPreferences(this),
+                    host, local.getUniqueId(), showHiddenApps);
+        } catch (Exception e) {
+            LimeLog.warning("Could not initialize app list: " + e);
+            runOnUiThread(() -> { if (initializer == worker) finish(); });
+            return;
+        }
+        String raw = null;
+        List<NvApp> cached = null;
+        try {
+            raw = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(getCacheDir(), "applist", uuidString));
+            cached = NvHTTP.getAppListByReader(new StringReader(raw));
+        } catch (IOException | XmlPullParserException e) {
+            LimeLog.info("App list cache unavailable, requesting from host");
+        }
+        final String cachedXml = cached == null ? null : raw;
+        final List<NvApp> apps = cached;
+        runOnUiThread(() -> {
+            // Only the current connection may publish its adapter or start polling.
+            if (initializer != worker || !serviceBound || isFinishing() || isDestroyed()) {
+                adapter.close();
+                return;
+            }
+            initializer = null;
+            if (appGridAdapter != null) appGridAdapter.close();
+            appGridAdapter = adapter;
+            computer = host;
+            managerBinder = local;
+            shortcutHelper.createAppViewShortcut(host, true, getIntent().getBooleanExtra(NEW_PAIR_EXTRA, false));
+            shortcutHelper.reportComputerShortcutUsed(host);
+            adapter.updateHiddenApps(hiddenAppIds, true);
+            lastRawApplist = cachedXml;
+            lastRunningAppId = host.runningGameId;
+            if (apps != null) adapter.replaceApps(apps, lastRunningAppId, shortcutHelper);
+            gamesUi.showApps(apps == null ? null : adapter);
+            startComputerUpdates();
+        });
+    }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
@@ -142,22 +156,23 @@ public class AppView extends LocalizedActivity {
         // If not, it will pick it up when it initializes.
         if (appGridAdapter != null) {
             // Update the app grid adapter to create grid items with the correct layout
-            appGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));
+            appGridAdapter.updateLayoutWithPreferences(PreferenceConfiguration.readPreferences(this));
 
         }
     }
 
     private void startComputerUpdates() {
         // Don't start polling if we're not bound or in the foreground
-        if (managerBinder == null || !inForeground) {
+        if (managerBinder == null || !inForeground || poller != null || isFinishing() || isDestroyed()) {
             return;
         }
 
+        final int generation = ++pollGeneration;
         managerBinder.startPolling(new ComputerManagerListener() {
             @Override
             public void notifyComputerUpdated(final ComputerDetails details) {
                 // Do nothing if updates are suspended
-                if (suspendGridUpdates) {
+                if (generation != pollGeneration || suspendGridUpdates) {
                     return;
                 }
 
@@ -171,6 +186,7 @@ public class AppView extends LocalizedActivity {
                     AppView.this.runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (generation != pollGeneration || isFinishing() || isDestroyed()) return;
                             // Display a toast to the user and quit the activity
                             Toast.makeText(AppView.this, getResources().getText(R.string.lost_connection), Toast.LENGTH_SHORT).show();
                             finish();
@@ -185,6 +201,7 @@ public class AppView extends LocalizedActivity {
                     AppView.this.runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (generation != pollGeneration || isFinishing() || isDestroyed()) return;
                             // Disable shortcuts referencing this PC for now
                             shortcutHelper.disableComputerShortcut(details,
                                     getResources().getString(R.string.scut_not_paired));
@@ -198,45 +215,41 @@ public class AppView extends LocalizedActivity {
                     return;
                 }
 
-                // App list is the same or empty
-                if (details.rawAppList == null || details.rawAppList.equals(lastRawApplist)) {
-
-                    // Let's check if the running app ID changed
-                    if (details.runningGameId != lastRunningAppId) {
-                        // Update the currently running game using the app ID
+                String xml = details.rawAppList;
+                List<NvApp> parsed = null;
+                if (xml != null && !xml.equals(lastRawApplist)) {
+                    try {
+                        parsed = NvHTTP.getAppListByReader(new StringReader(xml));
+                    } catch (XmlPullParserException | IOException e) {
+                        LimeLog.warning("Invalid app list: " + e);
+                        return;
+                    }
+                }
+                List<NvApp> apps = parsed;
+                runOnUiThread(() -> {
+                    if (generation != pollGeneration || isFinishing() || isDestroyed()) return;
+                    if (apps != null) {
+                        lastRawApplist = xml;
                         lastRunningAppId = details.runningGameId;
-                        updateUiWithServerinfo(details);
+                        appGridAdapter.replaceApps(apps, lastRunningAppId, shortcutHelper);
+                        gamesUi.showApps(appGridAdapter);
+                    } else if (details.runningGameId != lastRunningAppId) {
+                        lastRunningAppId = details.runningGameId;
+                        appGridAdapter.updateRunningApp(lastRunningAppId, false);
                     }
-
-                    return;
-                }
-
-                lastRunningAppId = details.runningGameId;
-                lastRawApplist = details.rawAppList;
-
-                try {
-                    updateUiWithAppList(NvHTTP.getAppListByReader(new StringReader(details.rawAppList)));
-                    updateUiWithServerinfo(details);
-
-                    if (blockingLoadSpinner != null) {
-                        blockingLoadSpinner.dismiss();
-                        blockingLoadSpinner = null;
-                    }
-                } catch (XmlPullParserException | IOException e) {
-                    e.printStackTrace();
-                }
+                });
             }
         });
 
-        if (poller == null) {
-            poller = managerBinder.createAppListPoller(computer);
-        }
+        poller = managerBinder.createAppListPoller(computer);
         poller.start();
     }
 
     private void stopComputerUpdates() {
+        pollGeneration++;
         if (poller != null) {
             poller.stop();
+            poller = null;
         }
 
         if (managerBinder != null) {
@@ -251,10 +264,6 @@ public class AppView extends LocalizedActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Assume we're in the foreground when created to avoid a race
-        // between binding to CMS and onResume()
-        inForeground = true;
 
         shortcutHelper = new ShortcutHelper(this);
 
@@ -274,8 +283,9 @@ public class AppView extends LocalizedActivity {
                 (app, bitmap) -> { openApp(app, bitmap); return Unit.INSTANCE; });
 
         // Bind to the computer manager service
-        bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
+        serviceBound = bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
+        if (!serviceBound) finish();
     }
 
     private void updateHiddenApps(boolean hideImmediately) {
@@ -293,40 +303,20 @@ public class AppView extends LocalizedActivity {
         appGridAdapter.updateHiddenApps(hiddenAppIds, hideImmediately);
     }
 
-    private void populateAppGridWithCache() {
-        try {
-            // Try to load from cache
-            lastRawApplist = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(getCacheDir(), "applist", uuidString));
-            List<NvApp> applist = NvHTTP.getAppListByReader(new StringReader(lastRawApplist));
-            updateUiWithAppList(applist);
-            LimeLog.info("Loaded applist from cache");
-        } catch (IOException | XmlPullParserException e) {
-            if (lastRawApplist != null) {
-                LimeLog.warning("Saved applist corrupted: "+lastRawApplist);
-                e.printStackTrace();
-            }
-            LimeLog.info("Loading applist from the network");
-            // We'll need to load from the network
-            loadAppsBlocking();
-        }
-    }
-
-    private void loadAppsBlocking() {
-        blockingLoadSpinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.applist_refresh_title),
-                getResources().getString(R.string.applist_refresh_msg), true);
-    }
-
     @Override
     protected void onDestroy() {
+        cancelInitialization();
+        if (poller != null) stopComputerUpdates();
+        if (serviceBound) {
+            serviceBound = false;
+            unbindService(serviceConnection);
+        }
+        managerBinder = null;
         if (appGridAdapter != null) appGridAdapter.close();
         super.onDestroy();
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
-
-        if (managerBinder != null) {
-            unbindService(serviceConnection);
-        }
     }
 
     @Override
@@ -440,118 +430,6 @@ public class AppView extends LocalizedActivity {
             default:
                 return false;
         }
-    }
-
-    private void updateUiWithServerinfo(final ComputerDetails details) {
-        AppView.this.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                boolean updated = false;
-
-                    // Look through our current app list to tag the running app
-                for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-
-                    // There can only be one or zero apps running.
-                    if (existingApp.isRunning &&
-                            existingApp.app.getAppId() == details.runningGameId) {
-                        // This app was running and still is, so we're done now
-                        return;
-                    }
-                    else if (existingApp.app.getAppId() == details.runningGameId) {
-                        // This app wasn't running but now is
-                        existingApp.isRunning = true;
-                        updated = true;
-                    }
-                    else if (existingApp.isRunning) {
-                        // This app was running but now isn't
-                        existingApp.isRunning = false;
-                        updated = true;
-                    }
-                    else {
-                        // This app wasn't running and still isn't
-                    }
-                }
-
-                if (updated) {
-                    appGridAdapter.notifyDataSetChanged();
-                }
-            }
-        });
-    }
-
-    private void updateUiWithAppList(final List<NvApp> appList) {
-        AppView.this.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                boolean updated = false;
-
-                // First handle app updates and additions
-                for (NvApp app : appList) {
-                    boolean foundExistingApp = false;
-
-                    // Try to update an existing app in the list first
-                    for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                        AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-                        if (existingApp.app.getAppId() == app.getAppId()) {
-                            // Found the app; update its properties
-                            if (!existingApp.app.getAppName().equals(app.getAppName())) {
-                                existingApp.app.setAppName(app.getAppName());
-                                updated = true;
-                            }
-
-                            foundExistingApp = true;
-                            break;
-                        }
-                    }
-
-                    if (!foundExistingApp) {
-                        // This app must be new
-                        appGridAdapter.addApp(new AppObject(app));
-
-                        // We could have a leftover shortcut from last time this PC was paired
-                        // or if this app was removed then added again. Enable those shortcuts
-                        // again if present.
-                        shortcutHelper.enableAppShortcut(computer, app);
-
-                        updated = true;
-                    }
-                }
-
-                // Next handle app removals
-                int i = 0;
-                while (i < appGridAdapter.getCount()) {
-                    boolean foundExistingApp = false;
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-
-                    // Check if this app is in the latest list
-                    for (NvApp app : appList) {
-                        if (existingApp.app.getAppId() == app.getAppId()) {
-                            foundExistingApp = true;
-                            break;
-                        }
-                    }
-
-                    // This app was removed in the latest app list
-                    if (!foundExistingApp) {
-                        shortcutHelper.disableAppShortcut(computer, existingApp.app, "App removed from PC");
-                        appGridAdapter.removeApp(existingApp);
-                        updated = true;
-
-                        // Check this same index again because the item at i+1 is now at i after
-                        // the removal
-                        continue;
-                    }
-
-                    // Move on to the next item
-                    i++;
-                }
-
-                if (updated) {
-                    appGridAdapter.notifyDataSetChanged();
-                }
-            }
-        });
     }
 
     public static class AppObject {

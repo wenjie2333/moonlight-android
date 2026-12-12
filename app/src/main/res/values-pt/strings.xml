@@ -55,7 +55,6 @@
     <string name="conn_terminated_title">Conexão Encerrada</string>
     <string name="conn_terminated_msg">A conexão foi encerrada</string>
     <string name="applist_menu_scut">Criar Atalho</string>
-    <string name="applist_refresh_msg">A recarregar apps…</string>
     <string name="applist_quit_app">Saindo</string>
     <string name="applist_quit_success">Saiu com sucesso</string>
     <string name="applist_quit_fail">Falha ao sair</string>
@@ -140,7 +139,6 @@
     <string name="applist_menu_quit_and_start">Sair do Jogo Atual e Iniciar</string>
     <string name="applist_menu_details">Ver Detalhes</string>
     <string name="applist_menu_hide_app">Esconder app</string>
-    <string name="applist_refresh_title">Lista de apps</string>
     <string name="applist_quit_confirmation">Tem certeza de que deseja sair da app em execução\? Todos os dados não salvos serão perdidos.</string>
     <string name="title_add_pc">Adicionar PC Manualmente</string>
     <string name="msg_add_pc">Conectando ao PC…</string>

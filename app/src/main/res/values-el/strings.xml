@@ -35,7 +35,6 @@
 \nΟι ακόλουθες θύρες δικτύου αποκλείστηκαν:
 \n</string>
     <string name="applist_menu_hide_app">Απόκρυψη εφαρμογής</string>
-    <string name="applist_refresh_title">Λίστα εφαρμογών</string>
     <string name="applist_quit_fail">Αποτυχία διακοπής</string>
     <string name="applist_quit_confirmation">Είστε σίγουροι ότι θέλετε να τερματίσετε την τρέχουσα εφαρμογή; Όλα τα μη αποθηκευμένα δεδομένα θα χαθούν.</string>
     <string name="dialog_text_reset_osc">Είστε βέβαιοι ότι θέλετε να διαγράψετε την αποθηκευμένη διάταξη στοιχείων ελέγχου στην οθόνη;</string>
@@ -59,7 +58,6 @@
     <string name="conn_starting">Εκκίνηση</string>
     <string name="conn_terminated_msg">Η σύνδεση τερματίστηκε</string>
     <string name="yes">Ναί</string>
-    <string name="applist_refresh_msg">Ανανέωση εφαρμογών…</string>
     <string name="addpc_success">Ο υπολογιστής προστέθηκε με επιτυχία</string>
     <string name="addpc_unknown_host">Αδυναμία επίλυσης διεύθυνσης υπολογιστή. Βεβαιωθείτε ότι δεν κάνατε τυπογραφικό λάθος στη διεύθυνση.</string>
     <string name="title_fps_list">Ρυθμός καρέ βίντεο</string>

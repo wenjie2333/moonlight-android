@@ -93,8 +93,6 @@
     <string name="applist_menu_details">Details anzeigen</string>
     <string name="applist_menu_scut">Shortcut erstellen</string>
     <string name="applist_menu_hide_app">App ausblenden</string>
-    <string name="applist_refresh_title">App Liste</string>
-    <string name="applist_refresh_msg">Apps aktualisieren…</string>
     <string name="applist_quit_app">Beenden</string>
     <string name="applist_quit_success">Erfolgreich beendet</string>
     <string name="applist_quit_fail">Beenden fehlgeschlagen</string>

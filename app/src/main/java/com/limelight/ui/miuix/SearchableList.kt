@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +48,10 @@ internal fun SearchableList(
         }
     }
     val listState = rememberLazyListState()
-    BackHandler(enabled = expanded && listState.firstVisibleItemIndex > 0) {
+    val searchScrolledAway by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    }
+    BackHandler(enabled = expanded && searchScrolledAway) {
         setExpanded(false)
     }
     LazyColumn(

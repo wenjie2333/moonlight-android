@@ -93,7 +93,6 @@
     <string name="applist_menu_details">Ayrıntıları Göster</string>
     <string name="applist_menu_scut">Kısayol Oluştur</string>
     <string name="applist_menu_hide_app">Uygulamayı Gizle</string>
-    <string name="applist_refresh_title">Uygulama Listesi</string>
     <string name="applist_quit_success">Başarıyla çıkıldı</string>
     <string name="applist_quit_app">Çıkılıyor</string>
     <string name="applist_quit_fail">Çıkılamadı</string>
@@ -111,7 +110,6 @@
     <string name="conn_client_latency">Ortalama kare kod çözme gecikmesi:</string>
     <string name="conn_client_latency_hw">donanım kod çözücü gecikmesi:</string>
     <string name="pcview_menu_send_wol">Yerel ağdan uyandırma isteği gönder</string>
-    <string name="applist_refresh_msg">Uygulamalar yenileniyor…</string>
     <string name="title_add_pc">Bilgisayarı manuel olarak Ekle</string>
     <string name="title_resolution_list">Video çözünürlüğü</string>
     <string name="summary_fps_list">Daha akıcı bir video akışı için artırın. Düşük uçlu cihazlarda daha iyi performans için azaltın.</string>

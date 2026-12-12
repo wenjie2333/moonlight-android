@@ -73,8 +73,6 @@
     <string name="applist_menu_details">Visa detaljer</string>
     <string name="applist_menu_scut">Skapa genväg</string>
     <string name="applist_menu_hide_app">Dölj appen</string>
-    <string name="applist_refresh_title">Applista</string>
-    <string name="applist_refresh_msg">Friskar upp appar…</string>
     <string name="applist_quit_app">Avslutar</string>
     <string name="applist_quit_success">Framgångsrikt avslutad</string>
     <string name="applist_quit_confirmation">Är du säker på att du vill avsluta den pågående appen\? Alla osparade datamatrial kommer att gå förlorade.</string>

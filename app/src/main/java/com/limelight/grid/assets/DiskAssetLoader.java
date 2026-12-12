@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 public class DiskAssetLoader {
     // 5 MB
@@ -48,6 +50,10 @@ public class DiskAssetLoader {
             return null;
         }
 
+        return decode(file);
+    }
+
+    private ScaledBitmap decode(File file) {
         final ScaledBitmap scaledBitmap = new ScaledBitmap();
         try {
             scaledBitmap.bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), new ImageDecoder.OnHeaderDecodedListener() {
@@ -88,20 +94,20 @@ public class DiskAssetLoader {
         }
     }
 
-    public void populateCacheWithStream(CachedAppAssetLoader.LoaderTuple tuple, InputStream input) {
-        boolean success = false;
-        try (final OutputStream out = CacheHelper.openCacheFileForOutput(
-                cacheDir, "boxart", tuple.computer.uuid, tuple.app.getAppId() + ".png")
-        ) {
-            CacheHelper.writeInputStreamToOutputStream(input, out, MAX_ASSET_SIZE);
-            success = true;
-        } catch (IOException e) {
-            e.printStackTrace();
-        } finally {
-            if (!success) {
-                LimeLog.warning("Unable to populate cache with tuple: "+tuple);
-                CacheHelper.deleteCacheFile(cacheDir, "boxart", tuple.computer.uuid, tuple.app.getAppId() + ".png");
+    public ScaledBitmap populateCacheWithStream(CachedAppAssetLoader.LoaderTuple tuple, InputStream input) throws IOException {
+        File target = CacheHelper.openPath(true, cacheDir, "boxart", tuple.computer.uuid, tuple.app.getAppId() + ".png");
+        File pending = File.createTempFile("cover-", ".tmp", target.getParentFile());
+        try {
+            try (OutputStream out = Files.newOutputStream(pending.toPath())) {
+                CacheHelper.writeInputStreamToOutputStream(input, out, MAX_ASSET_SIZE);
             }
+            if (pending.length() == 0) throw new IOException("Empty box art");
+            ScaledBitmap decoded = decode(pending);
+            if (decoded == null) throw new IOException("Invalid box art");
+            Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return decoded;
+        } finally {
+            Files.deleteIfExists(pending.toPath());
         }
     }
 }

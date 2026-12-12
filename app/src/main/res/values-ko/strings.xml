@@ -58,8 +58,6 @@
     <string name="applist_menu_resume">세션 계속</string>
     <string name="applist_menu_quit">세션 종료</string>
     <string name="applist_menu_quit_and_start">현재 게임 종료 후 시작</string>
-    <string name="applist_refresh_title">앱 리스트</string>
-    <string name="applist_refresh_msg">앱 로드 중…</string>
     <string name="applist_quit_app">종료중</string>
     <string name="applist_quit_success">종료됨</string>
     <string name="applist_quit_fail">종료 실패</string>

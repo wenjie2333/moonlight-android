@@ -52,8 +52,6 @@
     <string name="applist_menu_resume">Sessie hervatten</string>
     <string name="applist_menu_quit">Sessie afsluiten</string>
     <string name="applist_menu_quit_and_start">Stop Huidige Spel en Start</string>
-    <string name="applist_refresh_title">App-lijst</string>
-    <string name="applist_refresh_msg">Apps verversen…</string>
     <string name="applist_quit_app">Stoppen</string>
     <string name="applist_quit_success">Succesvol afgesloten</string>
     <string name="applist_quit_fail">Stoppen mislukt</string>

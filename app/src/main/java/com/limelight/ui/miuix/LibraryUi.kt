@@ -182,7 +182,7 @@ class GamesUi(
         }
     }
 
-    fun showApps(adapter: AppGridAdapter) {
+    fun showApps(adapter: AppGridAdapter?) {
         this.adapter = adapter
     }
 }
