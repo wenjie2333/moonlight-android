@@ -16,7 +16,18 @@
 | [ShieldControllerExtensions](https://github.com/cgutman/ShieldControllerExtensions) | SHIELD 手柄扩展支持。 |
 | [desugar_jdk_libs](https://github.com/google/desugar_jdk_libs) | Android 构建时的 Java 标准库兼容支持。 |
 
-Gradle 依赖和版本见 `app/build.gradle`。原生子模块地址见根目录及 Moonlight Common C 的 `.gitmodules`。
+Gradle 依赖和版本见 [app/build.gradle](../app/build.gradle)。原生子模块地址见根目录及 Moonlight Common C 的 `.gitmodules`。
+
+## 测试依赖
+
+| 项目 | 声明版本 | 用途 |
+| --- | --- | --- |
+| [JUnit 4](https://github.com/junit-team/junit4) | 4.13.2 | 本地回归测试和断言 |
+| [Mockito](https://github.com/mockito/mockito) | 5.18.0 | 在 JVM 中模拟 Android 事件、串流连接、音视频渲染器和回调 |
+| [JSON-java](https://github.com/stleary/JSON-java) | 20240303 | 在 JVM 中解析和验证虚拟按键布局 JSON |
+| [AndroidX Test](https://github.com/android/android-test) | runner 1.7.0 | 在模拟器和实体机上运行 AndroidJUnitRunner 测试 |
+
+以上依赖分别声明在 `testImplementation` 和 `androidTestImplementation` 中。运行方式见 [构建与验证](build-and-preview.md)。
 
 ## 已使用的外部资源
 
