@@ -3,6 +3,8 @@ package com.limelight;
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.audio.AndroidAudioRenderer;
 import com.limelight.binding.input.ControllerHandler;
+import com.limelight.display.ImmersiveModeController;
+import com.limelight.display.StreamDisplayController;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.binding.input.capture.AndroidNativePointerCaptureProvider;
 import com.limelight.binding.input.capture.InputCaptureProvider;
@@ -61,8 +63,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
-import android.content.pm.ActivityInfo;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.hardware.input.InputManager;
 import android.media.AudioManager;
@@ -185,7 +185,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private String pcName;
     private String appName;
     private NvApp app;
-    private float desiredRefreshRate;
+    private StreamDisplayController streamDisplay;
+    private final ImmersiveModeController immersiveMode = new ImmersiveModeController(this);
 
     private InputCaptureProvider inputCaptureProvider;
     private int modifierFlags = 0;
@@ -264,20 +265,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         // We don't want a title bar
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        // Full-screen
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-
-        // If we're going to use immersive mode, we want to have
-        // the entire screen
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                        View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
-                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
-
-        // Listen for UI visibility events
-        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(this);
+        immersiveMode.install(this);
 
         // Change volume button behavior
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -300,15 +288,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
-        // Enter landscape unless we're on a square screen
-        setPreferredOrientationForCurrentDisplay();
-
-        if (prefConfig.stretchVideo || shouldIgnoreInsetsForResolution(prefConfig.width, prefConfig.height)) {
-            // Allow the activity to layout under notches if the fill-screen option
-            // was turned on by the user or it's a full-screen native resolution
-            getWindow().getAttributes().layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        }
+        streamDisplay = new StreamDisplayController(this, prefConfig);
+        streamDisplay.configureWindow();
 
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
@@ -500,7 +481,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
 
         // Set to the optimal mode for streaming
-        float displayRefreshRate = prepareDisplayForRendering();
+        float displayRefreshRate = streamDisplay.prepareDisplayForRendering(streamView);
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
 
         // If the user requested frame pacing using a capped FPS, we will need to change our
@@ -589,51 +570,12 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         streamView.getHolder().addCallback(this);
     }
 
-    private void setPreferredOrientationForCurrentDisplay() {
-        Display display = getWindowManager().getDefaultDisplay();
-
-        // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
-        if (PreferenceConfiguration.isSquarishScreen(display)) {
-            int desiredOrientation = Configuration.ORIENTATION_UNDEFINED;
-
-            // OSC doesn't properly support portrait displays, so don't use it in portrait mode by default
-            if (prefConfig.onscreenController) {
-                desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
-            }
-
-            // For native resolution, we will lock the orientation to the one that matches the specified resolution
-            if (prefConfig.isNativeResolution()) {
-                if (prefConfig.width > prefConfig.height) {
-                    desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
-                }
-                else {
-                    desiredOrientation = Configuration.ORIENTATION_PORTRAIT;
-                }
-            }
-
-            if (desiredOrientation == Configuration.ORIENTATION_LANDSCAPE) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
-            }
-            else if (desiredOrientation == Configuration.ORIENTATION_PORTRAIT) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
-            }
-            else {
-                // If we don't have a reason to lock to portrait or landscape, allow any orientation
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
-            }
-        }
-        else {
-            // For regular displays, we always request landscape
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
-        }
-    }
-
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
         // Set requested orientation for possible new screen size
-        setPreferredOrientationForCurrentDisplay();
+        if (streamDisplay != null) streamDisplay.setPreferredOrientationForCurrentDisplay();
 
         if (virtualController != null) {
             // Refresh layout of OSC for possible new screen size
@@ -697,236 +639,18 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
     }
 
-    private boolean isRefreshRateEqualMatch(float refreshRate) {
-        return refreshRate >= prefConfig.fps &&
-                refreshRate <= prefConfig.fps + 3;
-    }
-
-    private boolean isRefreshRateGoodMatch(float refreshRate) {
-        return refreshRate >= prefConfig.fps &&
-                Math.round(refreshRate) % prefConfig.fps <= 3;
-    }
-
-    private boolean shouldIgnoreInsetsForResolution(int width, int height) {
-        // Never ignore insets for non-native resolutions
-        if (!prefConfig.isNativeResolution()) {
-            return false;
-        }
-
-        Display display = getWindowManager().getDefaultDisplay();
-        for (Display.Mode candidate : display.getSupportedModes()) {
-            // Ignore insets if this is an exact match for the display resolution
-            if ((width == candidate.getPhysicalWidth() && height == candidate.getPhysicalHeight()) ||
-                    (height == candidate.getPhysicalWidth() && width == candidate.getPhysicalHeight())) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private boolean mayReduceRefreshRate() {
-        return prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS ||
-                prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
-                (prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && prefConfig.reduceRefreshRate);
-    }
-
-    private float prepareDisplayForRendering() {
-        Display display = getWindowManager().getDefaultDisplay();
-        WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
-        float displayRefreshRate;
-
-        // On M, we can explicitly set the optimal display mode
-        Display.Mode bestMode = display.getMode();
-        boolean isNativeResolutionStream = prefConfig.isNativeResolution();
-        boolean refreshRateIsGood = isRefreshRateGoodMatch(bestMode.getRefreshRate());
-        boolean refreshRateIsEqual = isRefreshRateEqualMatch(bestMode.getRefreshRate());
-
-        LimeLog.info("Current display mode: "+bestMode.getPhysicalWidth()+"x"+
-                bestMode.getPhysicalHeight()+"x"+bestMode.getRefreshRate());
-
-        for (Display.Mode candidate : display.getSupportedModes()) {
-            boolean refreshRateReduced = candidate.getRefreshRate() < bestMode.getRefreshRate();
-            boolean resolutionReduced = candidate.getPhysicalWidth() < bestMode.getPhysicalWidth() ||
-                    candidate.getPhysicalHeight() < bestMode.getPhysicalHeight();
-            boolean resolutionFitsStream = candidate.getPhysicalWidth() >= prefConfig.width &&
-                    candidate.getPhysicalHeight() >= prefConfig.height;
-
-            LimeLog.info("Examining display mode: "+candidate.getPhysicalWidth()+"x"+
-                    candidate.getPhysicalHeight()+"x"+candidate.getRefreshRate());
-
-            if (candidate.getPhysicalWidth() > 4096 && prefConfig.width <= 4096) {
-                // Avoid resolutions options above 4K to be safe
-                continue;
-            }
-
-            // On non-4K streams, we force the resolution to never change unless it's above
-            // 60 FPS, which may require a resolution reduction due to HDMI bandwidth limitations,
-            // or it's a native resolution stream.
-            if (prefConfig.width < 3840 && prefConfig.fps <= 60 && !isNativeResolutionStream) {
-                if (display.getMode().getPhysicalWidth() != candidate.getPhysicalWidth() ||
-                        display.getMode().getPhysicalHeight() != candidate.getPhysicalHeight()) {
-                    continue;
-                }
-            }
-
-            // Make sure the resolution doesn't regress unless if it's over 60 FPS
-            // where we may need to reduce resolution to achieve the desired refresh rate.
-            if (resolutionReduced && !(prefConfig.fps > 60 && resolutionFitsStream)) {
-                continue;
-            }
-
-            if (mayReduceRefreshRate() && refreshRateIsEqual && !isRefreshRateEqualMatch(candidate.getRefreshRate())) {
-                // If we had an equal refresh rate and this one is not, skip it. In min latency
-                // mode, we want to always prefer the highest frame rate even though it may cause
-                // microstuttering.
-                continue;
-            }
-            else if (refreshRateIsGood) {
-                // We've already got a good match, so if this one isn't also good, it's not
-                // worth considering at all.
-                if (!isRefreshRateGoodMatch(candidate.getRefreshRate())) {
-                    continue;
-                }
-
-                if (mayReduceRefreshRate()) {
-                    // User asked for the lowest possible refresh rate, so don't raise it if we
-                    // have a good match already
-                    if (candidate.getRefreshRate() > bestMode.getRefreshRate()) {
-                        continue;
-                    }
-                }
-                else {
-                    // User asked for the highest possible refresh rate, so don't reduce it if we
-                    // have a good match already
-                    if (refreshRateReduced) {
-                        continue;
-                    }
-                }
-            }
-            else if (!isRefreshRateGoodMatch(candidate.getRefreshRate())) {
-                // We didn't have a good match and this match isn't good either, so just don't
-                // reduce the refresh rate.
-                if (refreshRateReduced) {
-                    continue;
-                }
-            } else {
-                // We didn't have a good match and this match is good. Prefer this refresh rate
-                // even if it reduces the refresh rate. Lowering the refresh rate can be beneficial
-                // when streaming a 60 FPS stream on a 90 Hz device. We want to select 60 Hz to
-                // match the frame rate even if the active display mode is 90 Hz.
-            }
-
-            bestMode = candidate;
-            refreshRateIsGood = isRefreshRateGoodMatch(candidate.getRefreshRate());
-            refreshRateIsEqual = isRefreshRateEqualMatch(candidate.getRefreshRate());
-        }
-
-        LimeLog.info("Best display mode: "+bestMode.getPhysicalWidth()+"x"+
-                bestMode.getPhysicalHeight()+"x"+bestMode.getRefreshRate());
-
-        // Only apply new window layout parameters if we've actually changed the display mode
-        if (display.getMode().getModeId() != bestMode.getModeId()) {
-            // If we only changed refresh rate and we're on an OS that supports Surface.setFrameRate()
-            // use that instead of using preferredDisplayModeId to avoid the possibility of triggering
-            // bugs that can cause the system to switch from 4K60 to 4K24 on Chromecast 4K.
-            if (display.getMode().getPhysicalWidth() != bestMode.getPhysicalWidth() ||
-                    display.getMode().getPhysicalHeight() != bestMode.getPhysicalHeight()) {
-                // Apply the display mode change
-                windowLayoutParams.preferredDisplayModeId = bestMode.getModeId();
-                getWindow().setAttributes(windowLayoutParams);
-            }
-            else {
-                LimeLog.info("Using setFrameRate() instead of preferredDisplayModeId due to matching resolution");
-            }
-        }
-        else {
-            LimeLog.info("Current display mode is already the best display mode");
-        }
-
-        displayRefreshRate = bestMode.getRefreshRate();
-        boolean aspectRatioMatch = false;
-        if (prefConfig.stretchVideo || aspectRatioMatch) {
-            // Set the surface to the size of the video
-            streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
-        }
-        else {
-            // Set the surface to scale based on the aspect ratio of the stream
-            streamView.setDesiredAspectRatio((double)prefConfig.width / (double)prefConfig.height);
-        }
-
-        // Set the desired refresh rate that will get passed into setFrameRate() later
-        desiredRefreshRate = displayRefreshRate;
-
-        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
-                getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
-            // TVs may take a few moments to switch refresh rates, and we can probably assume
-            // it will be eventually activated.
-            // TODO: Improve this
-            return displayRefreshRate;
-        }
-        else {
-            // Use the lower of the current refresh rate and the selected refresh rate.
-            // The preferred refresh rate may not actually be applied (ex: Battery Saver mode).
-            return Math.min(getWindowManager().getDefaultDisplay().getRefreshRate(), displayRefreshRate);
-        }
-    }
-
-    @SuppressLint("InlinedApi")
-    private final Runnable hideSystemUi = new Runnable() {
-            @Override
-            public void run() {
-                // TODO: Do we want to use WindowInsetsController here on R+ instead of
-                // SYSTEM_UI_FLAG_IMMERSIVE_STICKY? They seem to do the same thing as of S...
-
-                // In multi-window mode on N+, we need to drop our layout flags or we'll
-                // be drawing underneath the system UI.
-                if (isInMultiWindowMode()) {
-                    Game.this.getWindow().getDecorView().setSystemUiVisibility(
-                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-                }
-                else {
-                    // Use immersive mode
-                    Game.this.getWindow().getDecorView().setSystemUiVisibility(
-                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
-                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-                            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-                            View.SYSTEM_UI_FLAG_FULLSCREEN |
-                            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-                }
-            }
-    };
-
-    private void hideSystemUi(int delay) {
-        Handler h = getWindow().getDecorView().getHandler();
-        if (h != null) {
-            h.removeCallbacks(hideSystemUi);
-            h.postDelayed(hideSystemUi, delay);
-        }
-    }
-
     @Override
     public void onMultiWindowModeChanged(boolean isInMultiWindowMode) {
         super.onMultiWindowModeChanged(isInMultiWindowMode);
 
-        // In multi-window, we don't want to use the full-screen layout
-        // flag. It will cause us to collide with the system UI.
-        if (isInMultiWindowMode) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            decoderRenderer.notifyVideoBackground();
-        }
-        else {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            decoderRenderer.notifyVideoForeground();
-        }
-
-        // Correct the system UI visibility flags
-        hideSystemUi(50);
+        immersiveMode.setMultiWindow(isInMultiWindowMode);
+        if (isInMultiWindowMode) decoderRenderer.notifyVideoBackground();
+        else decoderRenderer.notifyVideoForeground();
     }
 
     @Override
     protected void onDestroy() {
+        immersiveMode.dispose();
         reconnectHandler.removeCallbacks(reconnect);
         stopConnection();
         super.onDestroy();
@@ -3005,7 +2729,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 // Update GameManager state to indicate we're in game
                 UiHelper.notifyStreamConnected(Game.this);
 
-                hideSystemUi(1000);
+                immersiveMode.hideSystemUi(1000);
             }
         });
 
@@ -3107,32 +2831,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        float desiredFrameRate;
-
         surfaceCreated = true;
-
-        // Android will pick the lowest matching refresh rate for a given frame rate value, so we want
-        // to report the true FPS value if refresh rate reduction is enabled. We also report the true
-        // FPS value if there's no suitable matching refresh rate. In that case, Android could try to
-        // select a lower refresh rate that avoids uneven pull-down (ex: 30 Hz for a 60 FPS stream on
-        // a display that maxes out at 50 Hz).
-        if (mayReduceRefreshRate() || desiredRefreshRate < prefConfig.fps) {
-            desiredFrameRate = prefConfig.fps;
-        }
-        else {
-            // Otherwise, we will pretend that our frame rate matches the refresh rate we picked in
-            // prepareDisplayForRendering(). This will usually be the highest refresh rate that our
-            // frame rate evenly divides into, which ensures the lowest possible display latency.
-            desiredFrameRate = desiredRefreshRate;
-        }
-
-        // Tell the OS about our frame rate to allow it to adapt the display refresh rate appropriately
-        // We want to change frame rate even if it's not seamless, since prepareDisplayForRendering()
-        // will not set the display mode on S+ if it only differs by the refresh rate. It depends
-        // on us to trigger the frame rate switch here.
-        holder.getSurface().setFrameRate(desiredFrameRate,
-                Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                Surface.CHANGE_FRAME_RATE_ALWAYS);
+        streamDisplay.applyFrameRate(holder.getSurface());
 
         // Disable producer throttling on the underlying surface for reduced latency
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
@@ -3248,18 +2948,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onSystemUiVisibilityChange(int visibility) {
-        // Don't do anything if we're not connected
-        if (!connected) {
-            return;
-        }
-
-        // This flag is set for all devices
-        if ((visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
-            hideSystemUi(2000);
-        }
-        else if ((visibility & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0) {
-            hideSystemUi(2000);
-        }
+        if (connected) immersiveMode.onVisibilityChanged(visibility);
     }
 
     @Override
