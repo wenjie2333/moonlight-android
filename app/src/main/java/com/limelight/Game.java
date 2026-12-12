@@ -40,13 +40,13 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.PreferenceConfiguration.BackgroundStreamBehavior;
-import com.limelight.preferences.StreamPerformanceBarOptions;
 import com.limelight.preferences.StreamDisplaySettings;
 import com.limelight.preferences.StreamHdrMode;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
 import com.limelight.streaming.StreamConfigFactory;
-import com.limelight.ui.StreamPerformanceOverlay;
+import com.limelight.streaming.StreamMenuController;
+import com.limelight.streaming.StreamPerformanceController;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
 import com.limelight.ui.miuix.StreamMenu;
@@ -77,7 +77,6 @@ import android.os.Bundle;
 import androidx.core.os.BundleCompat;
 import android.os.Handler;
 import android.os.IBinder;
-import android.os.BatteryManager;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.system.OsConstants;
@@ -96,7 +95,6 @@ import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
 import android.view.Window;
-import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.view.inputmethod.InputMethodManager;
@@ -109,7 +107,6 @@ import java.lang.reflect.Method;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
@@ -200,11 +197,11 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private final SparseIntArray forwardedKeys = new SparseIntArray();
     private int forwardedMouseButtons;
     private int overlayMouseButtons;
-    private android.app.Dialog streamMenuDialog;
+    private StreamMenuController menu;
     private StreamFullKeyboard streamFullKeyboard;
     private volatile StreamKeyboardEditor streamKeyboardEditor;
     private boolean restoreInputAfterStreamMenu;
-    private boolean openKeyboardOnFocus;
+
     private boolean onScreenControlsVisible;
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
@@ -216,8 +213,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private float lastAbsTouchDownX, lastAbsTouchDownY;
 
     private TextView notificationOverlayView;
-    private StreamPerformanceOverlay performanceOverlayView;
-    private StreamPerformanceBarOptions performanceBar;
+    private StreamPerformanceController performance;
     private long streamStartedAt;
     private boolean usingMobileBitrate;
 
@@ -302,6 +298,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
         streamZoomGestures = findViewById(R.id.streamZoomGestures);
         streamZoomGestures.bind(streamView);
+        menu = new StreamMenuController(this, streamView, streamZoomGestures,
+                () -> connected && !isFinishing() && streamKeyboardEditor == null);
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
@@ -332,8 +330,6 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         );
 
         notificationOverlayView = findViewById(R.id.notificationOverlay);
-
-        performanceOverlayView = findViewById(R.id.performanceOverlay);
 
         inputCaptureProvider = new AndroidNativePointerCaptureProvider(this, findViewById(R.id.surfaceView));
 
@@ -405,9 +401,6 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             Toast.makeText(this, R.string.miuix_stream_hdr_unavailable, Toast.LENGTH_LONG).show();
         }
 
-        performanceBar = StreamPerformanceBarOptions.read(this);
-        performanceOverlayView.configure(prefConfig.enablePerfOverlay, performanceBar);
-
         decoderRenderer = new MediaCodecDecoderRenderer(
                 this,
                 prefConfig,
@@ -427,7 +420,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 willStreamHdr,
                 glPrefs.glRenderer,
                 this);
-        decoderRenderer.setPerformanceOverlayEnabled(performanceOverlayView.getVisibility() == View.VISIBLE);
+        performance = new StreamPerformanceController(this, prefConfig, decoderRenderer);
 
         // Don't stream HDR if the decoder can't support it
         if (willStreamHdr && requestedHdrMode.isDolbyVision() &&
@@ -569,7 +562,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         // so it must be requested again when focus is regained.
         inputCaptureProvider.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            openStreamKeyboardIfFocused();
+            if (menu != null) menu.openStreamKeyboardIfFocused();
         } else {
             if (virtualKeyboard != null) virtualKeyboard.releaseAll();
             if (nativeTouch != null) nativeTouch.cancelNativeTouch();
@@ -692,7 +685,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             return;
         }
         if (canKeepStreamConnected()) {
-            restoreInputAfterBackground = streamMenuDialog == null ? grabbedInput : restoreInputAfterStreamMenu;
+            restoreInputAfterBackground = !isMenuOpen() ? grabbedInput : restoreInputAfterStreamMenu;
             dismissStreamMenu();
             releaseStreamInput();
             controllerHandler.setStreamInputSuspended(true);
@@ -813,7 +806,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private final Runnable toggleGrab = new Runnable() {
         @Override
         public void run() {
-            if (streamMenuDialog == null && streamKeyboardEditor == null) {
+            if (!isMenuOpen() && streamKeyboardEditor == null) {
                 setInputGrabState(!grabbedInput);
             }
         }
@@ -1196,8 +1189,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             super.onBackPressed();
         } else if (streamFullKeyboard != null) {
             streamFullKeyboard.dismiss();
-        } else if (streamMenuDialog != null) {
-            streamMenuDialog.onBackPressed();
+        } else if (isMenuOpen()) {
+            menu.onBackPressed();
         } else if (connected) {
             showStreamMenu();
         } else {
@@ -1205,9 +1198,13 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private boolean isMenuOpen() {
+        return menu != null && menu.isOpen();
+    }
+
     private void showStreamMenu() {
         if (!connected || isFinishing() || isDestroyed() ||
-                streamMenuDialog != null || streamKeyboardEditor != null || streamFullKeyboard != null || !hasWindowFocus()) {
+                isMenuOpen() || streamKeyboardEditor != null || streamFullKeyboard != null || !hasWindowFocus()) {
             return;
         }
 
@@ -1222,19 +1219,10 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 ? virtualController.getControllerMode() : VirtualController.ControllerMode.Active;
         TouchscreenMode activeTouchMode = prefConfig.touchscreenMode == TouchscreenMode.NATIVE_TOUCH && !nativeTouchEnabled
                 ? TouchscreenMode.DIRECT_MOUSE : prefConfig.touchscreenMode;
-        StreamDisplaySettings displaySettings = new StreamDisplaySettings(prefConfig, streamBitrateKbps);
-        streamMenuDialog = StreamMenu.show(this, streamZoomGestures.isZoomModeEnabled(), appName,
-                prefConfig.enablePerfOverlay, onScreenControlsVisible,
-                controlsMode, virtualKeyboardVisible, activeTouchMode, nativeTouchSupported,
-                prefConfig.absoluteMouseMode, prefConfig,
-                displaySettings, conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings,
-                performanceBar, this::onPerformanceBarChanged,
+        menu.show(appName, prefConfig, performance, onScreenControlsVisible, controlsMode,
+                virtualKeyboardVisible, activeTouchMode, nativeTouchSupported, streamBitrateKbps,
+                conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings, this::configureTouchscreenMode,
                 this::onStreamMenuAction, this::onStreamMenuClosed);
-    }
-
-    private void onPerformanceBarChanged(StreamPerformanceBarOptions options) {
-        performanceBar = options;
-        refreshPerformanceDisplay();
     }
 
     private void applyStreamDisplaySettings(StreamDisplaySettings settings) {
@@ -1247,57 +1235,32 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         recreateForReconnect();
     }
 
-    private void refreshPerformanceDisplay() {
-        performanceOverlayView.configure(prefConfig.enablePerfOverlay, performanceBar);
-        decoderRenderer.setPerformanceOverlayEnabled(performanceOverlayView.getVisibility() == View.VISIBLE);
-    }
-
-    private boolean onStreamMenuAction(StreamMenu.Action action) {
-        if (action.getTouchscreenMode() != null) {
-            configureTouchscreenMode(action.getTouchscreenMode());
-            return false;
-        }
+    private void onStreamMenuAction(StreamMenu.Action action) {
         switch (action) {
             case Disconnect:
                 disconnectRequested = true;
-                return true;
-            case Statistics:
-                prefConfig.enablePerfOverlay = !prefConfig.enablePerfOverlay;
-                refreshPerformanceDisplay();
-                return false;
+                break;
             case VirtualKeyboard:
                 setVirtualKeyboardVisible(!virtualKeyboardVisible);
-                return false;
+                break;
             case Controls:
                 setOnScreenControlsVisible(!onScreenControlsVisible);
-                return false;
+                break;
             case MoveControls:
                 virtualController.setControllerMode(VirtualController.ControllerMode.MoveButtons);
-                return false;
+                break;
             case ResizeControls:
                 virtualController.setControllerMode(VirtualController.ControllerMode.ResizeButtons);
-                return false;
+                break;
             case SaveControls:
                 virtualController.setControllerMode(VirtualController.ControllerMode.Active);
                 VirtualControllerConfigurationLoader.saveProfile(virtualController, this);
-                return false;
-            case RelativeMouse:
-                prefConfig.absoluteMouseMode = false;
-                return false;
-            case AbsoluteMouse:
-                prefConfig.absoluteMouseMode = true;
-                return false;
-            default:
-                // Close the menu before opening another input surface.
-                return true;
+                break;
         }
     }
 
     private void onStreamMenuClosed(StreamMenu.Action action) {
-        if (streamMenuDialog == null) {
-            return;
-        }
-        streamMenuDialog = null;
+
         if (!connected || isFinishing() || isDestroyed()) {
             return;
         }
@@ -1331,15 +1294,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             return;
         }
         restoreStreamInputAfterMenu();
-        if (action == StreamMenu.Action.Zoom) {
-            boolean enabled = !streamZoomGestures.isZoomModeEnabled();
-            streamZoomGestures.setZoomModeEnabled(enabled);
-            if (enabled) Toast.makeText(this, R.string.miuix_stream_zoom_hint, Toast.LENGTH_SHORT).show();
-        }
-        if (action == StreamMenu.Action.Keyboard) {
-            openKeyboardOnFocus = true;
-            openStreamKeyboardIfFocused();
-        }
+        menu.afterInputRestored(action);
     }
 
     private void onStreamKeyboardEditorClosed(boolean saved) {
@@ -1357,32 +1312,15 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         setInputGrabState(restoreInputAfterStreamMenu);
     }
 
-    private void openStreamKeyboardIfFocused() {
-        if (openKeyboardOnFocus && hasWindowFocus() && connected && !isFinishing()) {
-            openKeyboardOnFocus = false;
-            streamView.requestFocus();
-            streamView.post(() -> {
-                if (connected && streamMenuDialog == null && streamKeyboardEditor == null &&
-                        hasWindowFocus() && !isFinishing()) {
-                    getWindow().getInsetsController().show(WindowInsets.Type.ime());
-                }
-            });
-        }
-    }
-
     private void dismissStreamMenu() {
-        openKeyboardOnFocus = false;
+
         dismissFullKeyboard();
         if (streamKeyboardEditor != null) {
             StreamKeyboardEditor editor = streamKeyboardEditor;
             streamKeyboardEditor = null;
             editor.suspendEditing();
         }
-        if (streamMenuDialog != null) {
-            android.app.Dialog dialog = streamMenuDialog;
-            streamMenuDialog = null;
-            dialog.dismiss();
-        }
+        if (menu != null) menu.dismiss();
     }
 
     private void dismissFullKeyboard() {
@@ -1492,7 +1430,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     }
 
     private void sendVirtualBinding(int code, boolean down) {
-        if (!connected || (down && (streamMenuDialog != null || streamKeyboardEditor != null || streamFullKeyboard != null ||
+        if (!connected || (down && (isMenuOpen() || streamKeyboardEditor != null || streamFullKeyboard != null ||
                 !hasWindowFocus()))) return;
         VirtualMouseBinding mouse = VirtualMouseBinding.fromCode(code);
         if (mouse != null) {
@@ -2363,7 +2301,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 h.postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        if (resumed && connected && streamMenuDialog == null && streamKeyboardEditor == null &&
+                        if (resumed && connected && !isMenuOpen() && streamKeyboardEditor == null &&
                                 streamFullKeyboard == null && !isFinishing()) {
                             setInputGrabState(true);
                         }
@@ -2601,37 +2539,9 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     @Override
     public void onPerfUpdate(List<PerformanceMetric> picture, List<PerformanceMetric> connection) {
         runOnUiThread(() -> {
-            if (performanceOverlayView.getVisibility() != View.VISIBLE || streamStopped || isFinishing()) {
-                return;
+            if (!streamStopped && !isFinishing()) {
+                performance.update(picture, connection, conn, usingMobileBitrate, streamStartedAt);
             }
-
-            int automaticKbps = conn.getActiveAutomaticBitrateKbps();
-            int requestedLabel = automaticKbps > 0
-                    ? R.string.miuix_stream_bitrate_limit_label : R.string.miuix_perf_requested_bitrate;
-            int profile = usingMobileBitrate ? R.string.miuix_perf_mobile_profile : R.string.miuix_perf_default_profile;
-            List<PerformanceMetric> connectionMetrics = new ArrayList<>();
-            connectionMetrics.add(new PerformanceMetric(R.string.miuix_perf_profile, getString(profile)));
-            connectionMetrics.add(PerformanceMetric.bitrate(this, requestedLabel, conn.getRequestedBitrateKbps() / 1000.0));
-            if (automaticKbps > 0) {
-                connectionMetrics.add(PerformanceMetric.bitrate(this, R.string.miuix_perf_automatic_bitrate, automaticKbps / 1000.0));
-            }
-            connectionMetrics.addAll(connection);
-            if (streamStartedAt != 0) {
-                long seconds = (SystemClock.elapsedRealtime() - streamStartedAt) / 1000;
-                connectionMetrics.add(PerformanceMetric.formatted(this, R.string.miuix_perf_duration, R.string.miuix_perf_duration_value,
-                        seconds / 3600, seconds / 60 % 60, seconds % 60));
-            }
-
-            float refreshRate = getWindowManager().getDefaultDisplay().getRefreshRate();
-            picture.add(PerformanceMetric.formatted(this, R.string.miuix_perf_screen_refresh, R.string.miuix_perf_hz, refreshRate));
-            BatteryManager battery = getSystemService(BatteryManager.class);
-            if (battery != null) {
-                int charge = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-                if (charge >= 0 && charge <= 100) {
-                    picture.add(PerformanceMetric.formatted(this, R.string.miuix_perf_battery, R.string.miuix_perf_percent, charge));
-                }
-            }
-            performanceOverlayView.update(picture, connectionMetrics, false);
         });
     }
 
