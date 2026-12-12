@@ -17,10 +17,7 @@ import com.limelight.binding.input.touch.TouchContext;
 import com.limelight.binding.input.touch.NativeTouchHandler;
 import com.limelight.binding.input.touch.StylusHandler;
 import com.limelight.binding.input.touch.TouchEventMapper;
-import com.limelight.binding.input.virtual_controller.VirtualController;
-import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader;
 import com.limelight.binding.input.virtual_keyboard.KeyboardInputSource;
-import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay;
 import com.limelight.binding.input.virtual_keyboard.VirtualMouseBinding;
 import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
@@ -45,13 +42,12 @@ import com.limelight.preferences.StreamHdrMode;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
 import com.limelight.streaming.StreamConfigFactory;
+import com.limelight.streaming.VirtualInputController;
 import com.limelight.streaming.StreamMenuController;
 import com.limelight.streaming.StreamPerformanceController;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
 import com.limelight.ui.miuix.StreamMenu;
-import com.limelight.ui.miuix.StreamKeyboardEditor;
-import com.limelight.ui.miuix.StreamFullKeyboard;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -146,9 +142,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
-    private VirtualController virtualController;
-    private VirtualKeyboardOverlay virtualKeyboard;
-    private boolean virtualKeyboardVisible;
+    private final VirtualInputController virtualInput = new VirtualInputController(this, this::sendVirtualBinding);
     private final SparseBooleanArray virtualAndroidKeys = new SparseBooleanArray();
     private final SparseBooleanArray physicalStreamKeys = new SparseBooleanArray();
     private final SparseBooleanArray virtualStreamKeys = new SparseBooleanArray();
@@ -198,11 +192,9 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private int forwardedMouseButtons;
     private int overlayMouseButtons;
     private StreamMenuController menu;
-    private StreamFullKeyboard streamFullKeyboard;
-    private volatile StreamKeyboardEditor streamKeyboardEditor;
+
     private boolean restoreInputAfterStreamMenu;
 
-    private boolean onScreenControlsVisible;
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private StreamView streamView;
@@ -299,7 +291,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         streamZoomGestures = findViewById(R.id.streamZoomGestures);
         streamZoomGestures.bind(streamView);
         menu = new StreamMenuController(this, streamView, streamZoomGestures,
-                () -> connected && !isFinishing() && streamKeyboardEditor == null);
+                () -> connected && !isFinishing() && !virtualInput.isEditing());
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
@@ -477,7 +469,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
         configureTouchscreenMode(prefConfig.touchscreenMode);
 
-        setOnScreenControlsVisible(prefConfig.onscreenController);
+        virtualInput.attach((FrameLayout) streamView.getParent(), controllerHandler, prefConfig.onscreenController);
 
         if (prefConfig.usbDriver) {
             // Start the USB driver
@@ -508,10 +500,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         // Set requested orientation for possible new screen size
         if (streamDisplay != null) streamDisplay.setPreferredOrientationForCurrentDisplay();
 
-        if (virtualController != null) {
-            // Refresh layout of OSC for possible new screen size
-            refreshOnScreenControlsLayout();
-        }
+        virtualInput.refreshOnScreenControlsLayout();
     }
 
     public void setMetaKeyCaptureState(boolean enabled) {
@@ -564,7 +553,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         if (hasFocus) {
             if (menu != null) menu.openStreamKeyboardIfFocused();
         } else {
-            if (virtualKeyboard != null) virtualKeyboard.releaseAll();
+            virtualInput.releaseBindings();
             if (nativeTouch != null) nativeTouch.cancelNativeTouch();
             cancelMultiGestureTouchpad();
         }
@@ -648,9 +637,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 controllerHandler.setStreamInputSuspended(false);
                 controllerHandler.enableSensors();
                 setInputGrabState(restoreInputAfterBackground);
-                if (virtualController != null) {
-                    refreshOnScreenControlsLayout();
-                }
+                virtualInput.refreshOnScreenControlsLayout();
             }
         }
         scheduleReconnect();
@@ -660,8 +647,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     protected void onPause() {
         resumed = false;
         reconnectHandler.removeCallbacks(reconnect);
-        if (streamFullKeyboard != null) streamFullKeyboard.releaseKeys();
-        if (virtualKeyboard != null) virtualKeyboard.releaseAll();
+        virtualInput.releaseFullKeyboardKeys();
+        virtualInput.releaseBindings();
         if (nativeTouch != null) nativeTouch.cancelNativeTouch();
         cancelMultiGestureTouchpad();
         if (isFinishing()) {
@@ -708,9 +695,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         spinner = null;
         Dialog.closeDialogs();
 
-        if (virtualController != null) {
-            virtualController.hide();
-        }
+        virtualInput.hideControls();
 
         if (nextReconnectAttempt != 0 || replacingStream) {
             stopConnection();
@@ -790,7 +775,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             }
         }
         else {
-            if (virtualKeyboard != null) virtualKeyboard.releaseAll();
+            virtualInput.releaseBindings();
             if (nativeTouch != null) nativeTouch.cancelNativeTouch();
             cancelMultiGestureTouchpad();
             inputCaptureProvider.disableCapture();
@@ -800,13 +785,13 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         setMetaKeyCaptureState(grab);
 
         grabbedInput = grab;
-        updateVirtualKeyboardCapture();
+        virtualInput.setCaptured(grabbedInput && !cursorVisible);
     }
 
     private final Runnable toggleGrab = new Runnable() {
         @Override
         public void run() {
-            if (!isMenuOpen() && streamKeyboardEditor == null) {
+            if (!isMenuOpen() && !virtualInput.isEditing()) {
                 setInputGrabState(!grabbedInput);
             }
         }
@@ -882,7 +867,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                             grabbedInput = true;
                         }
                         cursorVisible = !cursorVisible;
-                        updateVirtualKeyboardCapture();
+                        virtualInput.setCaptured(grabbedInput && !cursorVisible);
                         if (cursorVisible) {
                             inputCaptureProvider.showCursor();
                         } else {
@@ -970,7 +955,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyDown(KeyEvent event) {
-        if (streamKeyboardEditor != null) return false;
+        if (virtualInput.isEditing()) return false;
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -1002,7 +987,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             // Always try the controller handler first, unless it's an alphanumeric keyboard device.
             // Otherwise, controller handler will eat keyboard d-pad events.
             handled = controllerHandler.handleButtonDown(event);
-            if (handled) setVirtualKeyboardSource(KeyboardInputSource.Gamepad);
+            if (handled) virtualInput.setSource(KeyboardInputSource.Gamepad);
         }
 
         // Try the keyboard handler if it wasn't handled as a game controller
@@ -1054,7 +1039,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
-        if (streamKeyboardEditor != null) return false;
+        if (virtualInput.isEditing()) return false;
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -1118,7 +1103,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     }
 
     private boolean handleKeyMultiple(KeyEvent event) {
-        if (streamKeyboardEditor != null) return false;
+        if (virtualInput.isEditing()) return false;
         // We can receive keys from a software keyboard that don't correspond to any existing
         // KEYCODE value. Android will give those to us as an ACTION_MULTIPLE KeyEvent.
         //
@@ -1185,10 +1170,10 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onBackPressed() {
-        if (streamKeyboardEditor != null) {
+        if (virtualInput.isEditing()) {
             super.onBackPressed();
-        } else if (streamFullKeyboard != null) {
-            streamFullKeyboard.dismiss();
+        } else if (virtualInput.hasFullKeyboard()) {
+            virtualInput.closeFullKeyboard();
         } else if (isMenuOpen()) {
             menu.onBackPressed();
         } else if (connected) {
@@ -1204,7 +1189,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     private void showStreamMenu() {
         if (!connected || isFinishing() || isDestroyed() ||
-                isMenuOpen() || streamKeyboardEditor != null || streamFullKeyboard != null || !hasWindowFocus()) {
+                isMenuOpen() || virtualInput.hasInputSurface() || !hasWindowFocus()) {
             return;
         }
 
@@ -1215,14 +1200,11 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         restoreInputAfterStreamMenu = grabbedInput;
         setInputGrabState(false);
 
-        VirtualController.ControllerMode controlsMode = virtualController != null
-                ? virtualController.getControllerMode() : VirtualController.ControllerMode.Active;
         TouchscreenMode activeTouchMode = prefConfig.touchscreenMode == TouchscreenMode.NATIVE_TOUCH && !nativeTouchEnabled
                 ? TouchscreenMode.DIRECT_MOUSE : prefConfig.touchscreenMode;
-        menu.show(appName, prefConfig, performance, onScreenControlsVisible, controlsMode,
-                virtualKeyboardVisible, activeTouchMode, nativeTouchSupported, streamBitrateKbps,
-                conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings, this::configureTouchscreenMode,
-                this::onStreamMenuAction, this::onStreamMenuClosed);
+        menu.show(appName, prefConfig, performance, virtualInput, activeTouchMode, nativeTouchSupported,
+                streamBitrateKbps, conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings,
+                this::configureTouchscreenMode, () -> disconnectRequested = true, this::onStreamMenuClosed);
     }
 
     private void applyStreamDisplaySettings(StreamDisplaySettings settings) {
@@ -1235,32 +1217,11 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         recreateForReconnect();
     }
 
-    private void onStreamMenuAction(StreamMenu.Action action) {
-        switch (action) {
-            case Disconnect:
-                disconnectRequested = true;
-                break;
-            case VirtualKeyboard:
-                setVirtualKeyboardVisible(!virtualKeyboardVisible);
-                break;
-            case Controls:
-                setOnScreenControlsVisible(!onScreenControlsVisible);
-                break;
-            case MoveControls:
-                virtualController.setControllerMode(VirtualController.ControllerMode.MoveButtons);
-                break;
-            case ResizeControls:
-                virtualController.setControllerMode(VirtualController.ControllerMode.ResizeButtons);
-                break;
-            case SaveControls:
-                virtualController.setControllerMode(VirtualController.ControllerMode.Active);
-                VirtualControllerConfigurationLoader.saveProfile(virtualController, this);
-                break;
-        }
+    private boolean canRestoreStreamInput() {
+        return connected && !isFinishing() && !isDestroyed();
     }
 
     private void onStreamMenuClosed(StreamMenu.Action action) {
-
         if (!connected || isFinishing() || isDestroyed()) {
             return;
         }
@@ -1275,35 +1236,20 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         }
 
         if (action == StreamMenu.Action.EditVirtualKeyboard) {
-            FrameLayout frame = (FrameLayout) streamView.getParent();
-            ensureVirtualKeyboard(frame);
-            virtualKeyboard.setCursorCaptured(restoreInputAfterStreamMenu && !cursorVisible);
-            virtualKeyboard.setShown(true);
-            streamKeyboardEditor = new StreamKeyboardEditor(frame, virtualKeyboard, this::onStreamKeyboardEditorClosed);
+            virtualInput.editBindings(restoreInputAfterStreamMenu && !cursorVisible,
+                    this::canRestoreStreamInput, this::restoreStreamInputAfterMenu);
             return;
         }
         if (action == StreamMenu.Action.FullKeyboard) {
-            streamFullKeyboard = new StreamFullKeyboard(this, (code, down) -> {
+            virtualInput.openFullKeyboard((code, down) -> {
                 if (connected) sendVirtualKey(code, down);
-                return kotlin.Unit.INSTANCE;
             }, () -> {
-                if (streamFullKeyboard == null) return;
-                streamFullKeyboard = null;
-                if (connected && !isFinishing() && !isDestroyed()) restoreStreamInputAfterMenu();
+                if (canRestoreStreamInput()) restoreStreamInputAfterMenu();
             });
             return;
         }
         restoreStreamInputAfterMenu();
         menu.afterInputRestored(action);
-    }
-
-    private void onStreamKeyboardEditorClosed(boolean saved) {
-        if (streamKeyboardEditor == null) return;
-        streamKeyboardEditor = null;
-        if (!connected || isFinishing() || isDestroyed()) return;
-        if (saved) virtualKeyboardVisible = true;
-        setVirtualKeyboardVisible(virtualKeyboardVisible);
-        restoreStreamInputAfterMenu();
     }
 
     private void restoreStreamInputAfterMenu() {
@@ -1313,26 +1259,12 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     }
 
     private void dismissStreamMenu() {
-
-        dismissFullKeyboard();
-        if (streamKeyboardEditor != null) {
-            StreamKeyboardEditor editor = streamKeyboardEditor;
-            streamKeyboardEditor = null;
-            editor.suspendEditing();
-        }
+        virtualInput.suspendInputSurfaces();
         if (menu != null) menu.dismiss();
     }
 
-    private void dismissFullKeyboard() {
-        if (streamFullKeyboard != null) {
-            StreamFullKeyboard keyboard = streamFullKeyboard;
-            streamFullKeyboard = null;
-            keyboard.dismiss();
-        }
-    }
-
     private void releaseStreamInput() {
-        if (virtualKeyboard != null) virtualKeyboard.releaseAll();
+        virtualInput.releaseBindings();
         if (nativeTouch != null) nativeTouch.cancelNativeTouch();
         cancelMultiGestureTouchpad();
         for (TouchContext touchContext : touchContextMap) {
@@ -1361,53 +1293,10 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         lastButtonState = 0;
     }
 
-    private void setOnScreenControlsVisible(boolean visible) {
-        onScreenControlsVisible = visible;
-        if (visible && virtualController == null) {
-            virtualController = new VirtualController(controllerHandler, (FrameLayout) streamView.getParent(), this);
-            refreshOnScreenControlsLayout();
-            controllerHandler.enableOnScreenController();
-        } else if (virtualController != null) {
-            if (visible) virtualController.show();
-            else virtualController.hide();
-        }
-    }
-
-    private void refreshOnScreenControlsLayout() {
-        virtualController.refreshLayout();
-        if (!onScreenControlsVisible) virtualController.hide();
-        if (virtualKeyboard != null) virtualKeyboard.bringToFront();
-    }
-
-    private void setVirtualKeyboardVisible(boolean visible) {
-        virtualKeyboardVisible = visible;
-        if (visible) ensureVirtualKeyboard((FrameLayout) streamView.getParent());
-        if (virtualKeyboard != null) virtualKeyboard.setShown(visible);
-    }
-
-    private void ensureVirtualKeyboard(FrameLayout frame) {
-        if (virtualKeyboard != null) return;
-        frame.setMotionEventSplittingEnabled(true);
-        virtualKeyboard = new VirtualKeyboardOverlay(this, this::sendVirtualBinding);
-        frame.addView(virtualKeyboard, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        updateVirtualKeyboardCapture();
-    }
-
-    private void updateVirtualKeyboardCapture() {
-        if (virtualKeyboard != null) {
-            virtualKeyboard.setCursorCaptured(grabbedInput && !cursorVisible);
-        }
-    }
-
-    private void setVirtualKeyboardSource(KeyboardInputSource source) {
-        if (virtualKeyboardVisible) virtualKeyboard.setInputSource(source);
-    }
-
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
-            setVirtualKeyboardSource(KeyboardInputSource.Touch);
+            virtualInput.setSource(KeyboardInputSource.Touch);
         }
         return super.dispatchTouchEvent(event);
     }
@@ -1430,7 +1319,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     }
 
     private void sendVirtualBinding(int code, boolean down) {
-        if (!connected || (down && (isMenuOpen() || streamKeyboardEditor != null || streamFullKeyboard != null ||
+        if (!connected || (down && (isMenuOpen() || virtualInput.hasInputSurface() ||
                 !hasWindowFocus()))) return;
         VirtualMouseBinding mouse = VirtualMouseBinding.fromCode(code);
         if (mouse != null) {
@@ -1533,12 +1422,12 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         int deviceSources = event.getDevice() != null ? event.getDevice().getSources() : 0;
         if ((eventSource & InputDevice.SOURCE_CLASS_JOYSTICK) != 0) {
             if (controllerHandler.handleMotionEvent(event)) {
-                setVirtualKeyboardSource(KeyboardInputSource.Gamepad);
+                virtualInput.setSource(KeyboardInputSource.Gamepad);
                 return true;
             }
         }
         else if ((deviceSources & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 && controllerHandler.tryHandleTouchpadEvent(event)) {
-            setVirtualKeyboardSource(KeyboardInputSource.Gamepad);
+            virtualInput.setSource(KeyboardInputSource.Gamepad);
             return true;
         }
         else if ((eventSource & InputDevice.SOURCE_CLASS_POINTER) != 0 ||
@@ -1558,7 +1447,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                                     event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) ||
                     eventSource == 12290) // 12290 = Samsung DeX mode desktop mouse
             {
-                setVirtualKeyboardSource(KeyboardInputSource.Mouse);
+                virtualInput.setSource(KeyboardInputSource.Mouse);
                 int buttonState = event.getButtonState();
                 int changedButtons = buttonState ^ lastButtonState;
 
@@ -1733,9 +1622,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             // This case is for fingers
             else
             {
-                if (virtualController != null &&
-                        (virtualController.getControllerMode() == VirtualController.ControllerMode.MoveButtons ||
-                         virtualController.getControllerMode() == VirtualController.ControllerMode.ResizeButtons)) {
+                if (virtualInput.isConfiguringControls()) {
                     // Ignore presses when the virtual controller is being configured
                     return true;
                 }
@@ -1967,7 +1854,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             releaseStreamInput();
             setInputGrabState(false);
         }
-        if (virtualKeyboard != null) virtualKeyboard.setShown(false);
+        virtualInput.hideBindings();
         if (nativeTouch != null) nativeTouch.cancelNativeTouch();
         cancelMultiGestureTouchpad();
         nativeTouchEnabled = false;
@@ -2301,8 +2188,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 h.postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        if (resumed && connected && !isMenuOpen() && streamKeyboardEditor == null &&
-                                streamFullKeyboard == null && !isFinishing()) {
+                        if (resumed && connected && !isMenuOpen() && !virtualInput.hasInputSurface() && !isFinishing()) {
                             setInputGrabState(true);
                         }
                     }
@@ -2457,7 +2343,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void mouseMove(int deltaX, int deltaY) {
-        if (streamKeyboardEditor != null || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
+        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
         sendExternalMouseDelta((short) deltaX, (short) deltaY);
     }
 
@@ -2471,7 +2357,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void mouseButtonEvent(int buttonId, boolean down) {
-        if (streamKeyboardEditor != null || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
+        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
         byte buttonIndex;
 
         switch (buttonId)
@@ -2506,19 +2392,19 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     @Override
     public void mouseVScroll(byte amount) {
-        if (streamKeyboardEditor != null || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
+        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
         conn.sendMouseScroll(amount);
     }
 
     @Override
     public void mouseHScroll(byte amount) {
-        if (streamKeyboardEditor != null || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
+        if (virtualInput.isEditing() || prefConfig.touchscreenMode == TouchscreenMode.DISABLED) return;
         conn.sendMouseHScroll(amount);
     }
 
     @Override
     public void keyboardEvent(boolean buttonDown, short keyCode) {
-        if (streamKeyboardEditor != null) return;
+        if (virtualInput.isEditing()) return;
         short keyMap = keyboardTranslator.translate(keyCode, -1);
         if (keyMap != 0) {
             // handleSpecialKeys() takes the Android keycode

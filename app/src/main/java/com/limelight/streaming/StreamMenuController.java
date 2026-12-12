@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.view.WindowInsets;
 import android.widget.Toast;
 import com.limelight.R;
-import com.limelight.binding.input.virtual_controller.VirtualController.ControllerMode;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.preferences.StreamDisplaySettings;
@@ -40,12 +39,13 @@ public final class StreamMenuController {
     }
 
     public void show(String appName, PreferenceConfiguration prefs, StreamPerformanceController performance,
-                     boolean controlsVisible, ControllerMode controlsMode, boolean keyboardVisible,
+                     VirtualInputController input,
                      TouchscreenMode touchMode, boolean nativeTouchSupported, int bitrate, boolean adaptive,
                      Consumer<StreamDisplaySettings> applyDisplay, Consumer<TouchscreenMode> changeTouchMode,
-                     Consumer<StreamMenu.Action> handleAction, Consumer<StreamMenu.Action> onClosed) {
+                     Runnable requestDisconnect, Consumer<StreamMenu.Action> onClosed) {
         dialog = StreamMenu.show(activity, zoom.isZoomModeEnabled(), appName, prefs.enablePerfOverlay,
-                controlsVisible, controlsMode, keyboardVisible, touchMode, nativeTouchSupported,
+                input.controlsVisible(), input.controlsMode(), input.bindingsVisible(),
+                touchMode, nativeTouchSupported,
                 prefs.absoluteMouseMode, prefs, new StreamDisplaySettings(prefs, bitrate), adaptive,
                 applyDisplay, performance.getOptions(), performance::setOptions, action -> {
                     if (action.getTouchscreenMode() != null) {
@@ -65,10 +65,10 @@ public final class StreamMenuController {
                         case MoveControls:
                         case ResizeControls:
                         case SaveControls:
-                            handleAction.accept(action);
+                            input.handleAction(action);
                             return false;
                         case Disconnect:
-                            handleAction.accept(action);
+                            requestDisconnect.run();
                             return true;
                         default:
                             return true;
