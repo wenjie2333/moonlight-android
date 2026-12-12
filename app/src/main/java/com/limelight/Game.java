@@ -40,6 +40,8 @@ import com.limelight.preferences.StreamHdrMode;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
 import com.limelight.streaming.StreamConfigFactory;
+import com.limelight.streaming.BackgroundStreamController;
+import com.limelight.streaming.StreamNetworkMonitor;
 import com.limelight.streaming.StreamMouseHandler;
 import com.limelight.streaming.StreamKeyboardHandler;
 import com.limelight.streaming.StreamInputState;
@@ -67,8 +69,6 @@ import android.content.res.Configuration;
 import android.hardware.input.InputManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.core.os.BundleCompat;
@@ -149,9 +149,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private boolean attemptedConnection = false;
     private boolean streamStopped;
     private boolean resumed;
-    private boolean streamInBackground;
-    private boolean restoreInputAfterBackground;
-    private boolean backgroundServiceStarted;
+    private final BackgroundStreamController background = new BackgroundStreamController(this);
+    private final StreamNetworkMonitor networkMonitor = new StreamNetworkMonitor(this);
     private boolean replacingStream;
     private boolean recreatingStream;
     private StreamDisplaySettings displayOverride;
@@ -162,7 +161,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     private int nextReconnectAttempt;
     private long reconnectAt;
     private long waitForNetworkUntil;
-    private ConnectivityManager.NetworkCallback streamNetworkCallback;
+
     private final Handler reconnectHandler = new Handler(Looper.getMainLooper());
     private final Runnable reconnect = this::reconnectWhenReady;
 
@@ -191,9 +190,6 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
 
     private MediaCodecDecoderRenderer decoderRenderer;
     private boolean reportedCrash;
-
-    private WifiManager.WifiLock highPerfWifiLock;
-    private WifiManager.WifiLock lowLatencyWifiLock;
 
     private boolean usbDriverBound;
     private ServiceConnection usbDriverServiceConnection = new ServiceConnection() {
@@ -318,21 +314,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             displayTransientMessage(getResources().getString(R.string.conn_metered));
         }
 
-        // Make sure Wi-Fi is fully powered up
-        WifiManager wifiMgr = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        try {
-            highPerfWifiLock = wifiMgr.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Moonlight High Perf Lock");
-            highPerfWifiLock.setReferenceCounted(false);
-            highPerfWifiLock.acquire();
-
-            lowLatencyWifiLock = wifiMgr.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Moonlight Low Latency Lock");
-            lowLatencyWifiLock.setReferenceCounted(false);
-            lowLatencyWifiLock.acquire();
-        } catch (SecurityException e) {
-            // Some Samsung Galaxy S10+/S10e devices throw a SecurityException from
-            // WifiLock.acquire() even though we have android.permission.WAKE_LOCK in our manifest.
-            e.printStackTrace();
-        }
+        networkMonitor.acquireWifiLocks();
 
         appName = Game.this.getIntent().getStringExtra(EXTRA_APP_NAME);
         pcName = Game.this.getIntent().getStringExtra(EXTRA_PC_NAME);
@@ -568,7 +550,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             inputManager.unregisterInputDeviceListener(keyboardTranslator);
         }
 
-        releaseStreamWifiLocks();
+        networkMonitor.releaseWifiLocks();
 
         if (usbDriverBound) {
             // Unbind from the discovery service
@@ -613,18 +595,12 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (streamInBackground) {
-            streamInBackground = false;
-            if (connected) {
-                audioRenderer.setMuted(false);
-                decoderRenderer.setVideoOutputHidden(!surfaceCreated);
-                decoderRenderer.notifyVideoForeground();
-                controllerHandler.setStreamInputSuspended(false);
-                controllerHandler.enableSensors();
-                setInputGrabState(restoreInputAfterBackground);
-                virtualInput.refreshOnScreenControlsLayout();
-            }
-        }
+        background.resume(connected, surfaceCreated, audioRenderer, decoderRenderer, restoreInput -> {
+            controllerHandler.setStreamInputSuspended(false);
+            controllerHandler.enableSensors();
+            setInputGrabState(restoreInput);
+            virtualInput.refreshOnScreenControlsLayout();
+        });
         scheduleReconnect();
     }
 
@@ -657,16 +633,13 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             return;
         }
         if (canKeepStreamConnected()) {
-            restoreInputAfterBackground = !isMenuOpen() ? grabbedInput : restoreInputAfterStreamMenu;
+            boolean restoreInput = !isMenuOpen() ? grabbedInput : restoreInputAfterStreamMenu;
             dismissStreamMenu();
             releaseStreamInput();
             controllerHandler.setStreamInputSuspended(true);
             controllerHandler.disableSensors();
             setInputGrabState(false);
-            streamInBackground = true;
-            decoderRenderer.setVideoOutputHidden(true);
-            decoderRenderer.notifyVideoBackground();
-            audioRenderer.setMuted(prefConfig.backgroundStreamBehavior != BackgroundStreamBehavior.KEEP_AUDIO);
+            background.enter(restoreInput, prefConfig.backgroundStreamBehavior, audioRenderer, decoderRenderer);
             return;
         }
         if (prefConfig.backgroundStreamBehavior == BackgroundStreamBehavior.DISCONNECT && !replacingStream) {
@@ -1254,14 +1227,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             return;
         }
         streamStopped = true;
-        if (backgroundServiceStarted) {
-            stopService(new Intent(this, StreamNotificationService.class));
-            backgroundServiceStarted = false;
-        }
-        if (streamNetworkCallback != null) {
-            getSystemService(ConnectivityManager.class).unregisterNetworkCallback(streamNetworkCallback);
-            streamNetworkCallback = null;
-        }
+        background.stopService();
+        networkMonitor.stopWatching();
         if (connected) {
             releaseStreamInput();
             setInputGrabState(false);
@@ -1274,17 +1241,8 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         connected = false;
         conn.stop();
         controllerHandler.stop();
-        releaseStreamWifiLocks();
+        networkMonitor.releaseWifiLocks();
         UiHelper.notifyStreamEnded(this);
-    }
-
-    private void releaseStreamWifiLocks() {
-        if (lowLatencyWifiLock != null && lowLatencyWifiLock.isHeld()) {
-            lowLatencyWifiLock.release();
-        }
-        if (highPerfWifiLock != null && highPerfWifiLock.isHeld()) {
-            highPerfWifiLock.release();
-        }
     }
 
     private void retainStreamForReturn() {
@@ -1371,46 +1329,14 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
         return true;
     }
 
-    private void watchStreamNetwork() {
-        ConnectivityManager manager = getSystemService(ConnectivityManager.class);
-        streamNetworkCallback = new ConnectivityManager.NetworkCallback() {
-            @Override
-            public void onLost(Network network) {
-                if (streamNetworkCallback == this && connected && !ignoreConnectionFailure()) {
-                    connectionTerminated(OsConstants.ENETDOWN);
-                }
-            }
-        };
-        manager.registerDefaultNetworkCallback(streamNetworkCallback, reconnectHandler);
-    }
-
     private boolean canKeepStreamConnected() {
         return connected && !ignoreConnectionFailure() &&
                 prefConfig.backgroundStreamBehavior.keepsConnection();
     }
 
-    private void startBackgroundStreamService() {
-        try {
-            startService(new Intent(this, StreamNotificationService.class));
-            backgroundServiceStarted = true;
-        } catch (IllegalStateException | SecurityException e) {
-            LimeLog.warning("Could not start the background stream service: " + e);
-        }
-    }
-
     private boolean ignoreConnectionFailure() {
         return streamStopped || displayedFailureDialog || disconnectRequested || replacingStream ||
                 isFinishing() || isDestroyed();
-    }
-
-    private static boolean isNetworkTermination(int errorCode) {
-        return errorCode == MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC ||
-                errorCode == MoonBridge.ML_ERROR_NO_VIDEO_FRAME ||
-                errorCode == -1 || errorCode == OsConstants.ECONNRESET ||
-                errorCode == OsConstants.ECONNABORTED || errorCode == OsConstants.ETIMEDOUT ||
-                errorCode == OsConstants.ENETDOWN || errorCode == OsConstants.ENETUNREACH ||
-                errorCode == OsConstants.EHOSTUNREACH || errorCode == OsConstants.EPIPE ||
-                errorCode == OsConstants.ENOTCONN || errorCode == OsConstants.ECONNREFUSED;
     }
 
     private void checkConnectionPorts(int portFlags, IntConsumer onResult) {
@@ -1435,7 +1361,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 return;
             }
             if (reconnectAttempt != 0 && (errorCode == NvConnection.RESUME_NETWORK_ERROR ||
-                    (portFlags != 0 && isNetworkTermination(errorCode))) && retryConnection()) {
+                    (portFlags != 0 && StreamNetworkMonitor.isNetworkTermination(errorCode))) && retryConnection()) {
                 return;
             }
             displayedFailureDialog = true;
@@ -1475,7 +1401,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             if (ignoreConnectionFailure()) {
                 return;
             }
-            if ((connected || reconnectAttempt != 0) && isNetworkTermination(errorCode) && retryConnection()) {
+            if ((connected || reconnectAttempt != 0) && StreamNetworkMonitor.isNetworkTermination(errorCode) && retryConnection()) {
                 return;
             }
             // Let the display go to sleep now
@@ -1579,10 +1505,12 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
                 connected = true;
                 streamStartedAt = SystemClock.elapsedRealtime();
                 if (prefConfig.autoReconnect) {
-                    watchStreamNetwork();
+                    networkMonitor.watch(() -> {
+                        if (connected && !ignoreConnectionFailure()) connectionTerminated(OsConstants.ENETDOWN);
+                    });
                 }
                 if (canKeepStreamConnected()) {
-                    startBackgroundStreamService();
+                    background.startService();
                 }
                 nativeTouchSupported = MoonBridge.isNativeTouchSupported();
                 nativeTouchEnabled = prefConfig.touchscreenMode == TouchscreenMode.NATIVE_TOUCH && nativeTouchSupported;
@@ -1703,7 +1631,7 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             conn.start(audioRenderer, decoderRenderer, this);
         } else if (canKeepStreamConnected()) {
             if (decoderRenderer.switchRenderTarget(holder.getSurface())) {
-                decoderRenderer.setVideoOutputHidden(streamInBackground);
+                decoderRenderer.setVideoOutputHidden(background.isInBackground());
             } else {
                 retainStreamForReturn();
                 stopConnection();
