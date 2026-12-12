@@ -43,9 +43,9 @@ import com.limelight.preferences.PreferenceConfiguration.BackgroundStreamBehavio
 import com.limelight.preferences.StreamPerformanceBarOptions;
 import com.limelight.preferences.StreamDisplaySettings;
 import com.limelight.preferences.StreamHdrMode;
-import com.limelight.preferences.HdrLuminance;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.ui.GameGestures;
+import com.limelight.streaming.StreamConfigFactory;
 import com.limelight.ui.StreamPerformanceOverlay;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
@@ -456,85 +456,17 @@ public class Game extends LocalizedActivity implements SurfaceHolder.Callback,
             Toast.makeText(this, "No AV1 decoder found", Toast.LENGTH_LONG).show();
         }
 
-        // H.264 is always supported
-        int supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264;
-        if (decoderRenderer.isHevcSupported() && (!willStreamHdr || hevcHdr || !av1Hdr)) {
-            supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265;
-            if (hevcHdr) {
-                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_MAIN10;
-            }
-        }
-        if (decoderRenderer.isAv1Supported() && (!willStreamHdr || av1Hdr || !hevcHdr)) {
-            supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN8;
-            if (av1Hdr) {
-                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN10;
-            }
-        }
-
-        int gamepadMask = ControllerHandler.getAttachedControllerMask(this);
-        if (!prefConfig.multiController) {
-            // Always set gamepad 1 present for when multi-controller is
-            // disabled for games that don't properly support detection
-            // of gamepads removed and replugged at runtime.
-            gamepadMask = 1;
-        }
-        if (prefConfig.onscreenController) {
-            // If we're using OSC, always set at least gamepad 1.
-            gamepadMask |= 1;
-        }
+        StreamConfigFactory configFactory = new StreamConfigFactory(this, prefConfig, decoderRenderer,
+                willStreamHdr ? requestedHdrMode : StreamHdrMode.SDR, hevcHdr, av1Hdr);
 
         // Set to the optimal mode for streaming
         float displayRefreshRate = streamDisplay.prepareDisplayForRendering(streamView);
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
 
-        // If the user requested frame pacing using a capped FPS, we will need to change our
-        // desired FPS setting here in accordance with the active display refresh rate.
-        int roundedRefreshRate = Math.round(displayRefreshRate);
-        int chosenFrameRate = prefConfig.fps;
-        if (prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS) {
-            if (prefConfig.fps >= roundedRefreshRate) {
-                if (prefConfig.fps > roundedRefreshRate + 3) {
-                    // Use frame drops when rendering above the screen frame rate
-                    prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                    LimeLog.info("Using drop mode for FPS > Hz");
-                } else if (roundedRefreshRate <= 49) {
-                    // Let's avoid clearly bogus refresh rates and fall back to legacy rendering
-                    prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                    LimeLog.info("Bogus refresh rate: " + roundedRefreshRate);
-                }
-                else {
-                    chosenFrameRate = roundedRefreshRate - 1;
-                    LimeLog.info("Adjusting FPS target for screen to " + chosenFrameRate);
-                }
-            }
-        }
-
         usingMobileBitrate = prefConfig.usesMobileBitrate(this);
-        streamBitrateKbps = displayOverride != null && displayMobileBitrate == usingMobileBitrate
-                ? displayOverride.getBitrateKbps()
-                : usingMobileBitrate ? prefConfig.mobileBitrate : prefConfig.bitrate;
-        StreamConfiguration config = new StreamConfiguration.Builder()
-                .setResolution(prefConfig.width, prefConfig.height)
-                .setLaunchRefreshRate(prefConfig.fps)
-                .setRefreshRate(chosenFrameRate)
-                .setApp(app)
-                .setBitrate(streamBitrateKbps)
-                .setAdaptiveBitrate(prefConfig.adaptiveBitrate)
-                .setHdr(willStreamHdr ? requestedHdrMode : StreamHdrMode.SDR,
-                        prefConfig.hdrLuminance != null
-                                ? prefConfig.hdrLuminance : HdrLuminance.fromDisplay(getDisplay()))
-                .setEnableSops(prefConfig.enableSops)
-                .enableLocalAudioPlayback(prefConfig.playHostAudio)
-                .setMaxPacketSize(1392)
-                .setRemoteConfiguration(StreamConfiguration.STREAM_CFG_AUTO) // NvConnection will perform LAN and VPN detection
-                .setSupportedVideoFormats(supportedVideoFormats)
-                .setAttachedGamepadMask(gamepadMask)
-                .setClientRefreshRateX100((int)(displayRefreshRate * 100))
-                .setAudioConfiguration(prefConfig.audioConfiguration)
-                .setColorSpace(decoderRenderer.getPreferredColorSpace())
-                .setColorRange(decoderRenderer.getPreferredColorRange())
-                .setPersistGamepadsAfterDisconnect(!prefConfig.multiController)
-                .build();
+        StreamConfiguration config = configFactory.create(app, displayRefreshRate, usingMobileBitrate,
+                displayMobileBitrate == usingMobileBitrate ? displayOverride : null);
+        streamBitrateKbps = config.getBitrate();
 
         // Initialize the connection
         conn = new NvConnection(getApplicationContext(),
