@@ -40,12 +40,33 @@ public final class StreamInputCaptureController {
         return grabbedInput;
     }
 
-    public void cancelToggle() {
+    private boolean initialCapturePending;
+    private final Runnable initialCapture = this::captureIfReady;
+
+    public void onConnected() {
+        initialCapturePending = true;
+        scheduleInitialCapture();
+    }
+
+    // Wait for the connection spinner to dismiss. Focus or resume can reschedule a missed capture.
+    public void scheduleInitialCapture() {
+        if (!initialCapturePending || !canToggle.getAsBoolean()) return;
+        streamView.removeCallbacks(initialCapture);
+        streamView.postDelayed(initialCapture, 500);
+    }
+
+    private void captureIfReady() {
+        if (initialCapturePending && canToggle.getAsBoolean()) setGrabbed(true);
+    }
+
+    public void cancelPendingTasks() {
+        streamView.removeCallbacks(initialCapture);
         streamView.removeCallbacks(toggleGrab);
     }
 
     public void scheduleToggle() {
-        cancelToggle();
+        initialCapturePending = false;
+        cancelPendingTasks();
         streamView.postDelayed(toggleGrab, 250);
     }
 
@@ -54,6 +75,8 @@ public final class StreamInputCaptureController {
     }
 
     public void toggleCursor() {
+        initialCapturePending = false;
+        cancelPendingTasks();
         if (!grabbedInput) {
             inputCaptureProvider.enableCapture();
             grabbedInput = true;
@@ -68,6 +91,8 @@ public final class StreamInputCaptureController {
     }
 
     public void setGrabbed(boolean grab) {
+        initialCapturePending = false;
+        cancelPendingTasks();
         // Grab/ungrab the mouse cursor
         if (grab) {
             inputCaptureProvider.enableCapture();

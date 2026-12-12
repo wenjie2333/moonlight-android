@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import java.util.function.IntConsumer;
 import com.limelight.LimeLog;
+import com.limelight.nvstream.NvConnection;
 import android.app.Activity;
 import java.util.function.BooleanSupplier;
 
@@ -66,6 +67,13 @@ public final class StreamReconnectController {
         nextReconnectAttempt = connected ? 1 : reconnectAttempt;
         reconnectAt = SystemClock.uptimeMillis();
         waitForNetworkUntil = reconnectAt + WAIT_FOR_NETWORK_MS;
+    }
+
+    public static boolean canRetryStage(int attempt, String stage, int portFlags, int errorCode) {
+        // At the RTSP stage the host has already launched the app. Retry by resuming it.
+        if (attempt == 0 && !"RTSP handshake".equals(stage)) return false;
+        return (attempt > 0 && errorCode == NvConnection.RESUME_NETWORK_ERROR) ||
+                (portFlags != 0 && StreamNetworkMonitor.isNetworkTermination(errorCode));
     }
 
     static int nextAttempt(int current, boolean connected, long elapsedMs) {

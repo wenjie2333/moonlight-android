@@ -91,7 +91,7 @@ public final class StreamTouchDispatcher {
         }
     }
 
-    public void cancelGestures() {
+    private void cancelGestures() {
         threeFingerDownTime = 0;
         nativeTouch.cancelNativeTouch();
         if (multiGestureTouchpad != null) multiGestureTouchpad.cancel();
@@ -124,6 +124,10 @@ public final class StreamTouchDispatcher {
         float xOffset = relativeTouch || fromVideo ? 0f : -streamView.getX() * xScale;
         float yOffset = relativeTouch || fromVideo ? 0f : -streamView.getY() * yScale;
         int actionIndex = event.getActionIndex();
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN || event.getPointerCount() > 3 ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0)) {
+            threeFingerDownTime = 0;
+        }
 
         int eventX = (int)(event.getX(actionIndex) * xScale + xOffset);
         int eventY = (int)(event.getY(actionIndex) * yScale + yOffset);
@@ -159,11 +163,11 @@ public final class StreamTouchDispatcher {
             break;
         case MotionEvent.ACTION_POINTER_UP:
         case MotionEvent.ACTION_UP:
-            if (event.getPointerCount() == 1 &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)) {
-                // All fingers up
-                if (threeFingerDownTime != 0 && event.getEventTime() - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD) {
-                    // This is a 3 finger tap to bring up the keyboard
+            if (event.getPointerCount() == 1 && threeFingerDownTime != 0) {
+                long elapsed = event.getEventTime() - threeFingerDownTime;
+                threeFingerDownTime = 0;
+                if (elapsed >= 0 && elapsed < THREE_FINGER_TAP_THRESHOLD) {
+                    for (TouchContext touch : touchContextMap) touch.setPointerCount(0);
                     toggleKeyboard.run();
                     return true;
                 }

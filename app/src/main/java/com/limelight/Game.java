@@ -67,7 +67,6 @@ import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.core.os.BundleCompat;
-import android.os.Handler;
 import android.os.IBinder;
 import android.os.SystemClock;
 import android.system.OsConstants;
@@ -406,6 +405,7 @@ public class Game extends LocalizedActivity implements
         // so it must be requested again when focus is regained.
         inputCaptureProvider.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            if (capture != null) capture.scheduleInitialCapture();
             if (menu != null) menu.openStreamKeyboardIfFocused();
         } else {
             releaseCapturedInput();
@@ -482,6 +482,7 @@ public class Game extends LocalizedActivity implements
             capture.setGrabbed(restoreInput);
             virtualInput.refreshOnScreenControlsLayout();
         });
+        if (capture != null) capture.scheduleInitialCapture();
         scheduleReconnect();
     }
 
@@ -716,7 +717,7 @@ public class Game extends LocalizedActivity implements
     }
 
     private void resetForwardedInput() {
-        if (capture != null) capture.cancelToggle();
+        if (capture != null) capture.cancelPendingTasks();
         if (keyboardInput != null) keyboardInput.resetModifiers();
         if (inputState != null) inputState.releaseAll();
         if (mouseInput != null) mouseInput.resetButtons();
@@ -725,7 +726,7 @@ public class Game extends LocalizedActivity implements
     private void releaseCapturedInput() {
         virtualInput.releaseBindings();
         resetForwardedInput();
-        if (touchInput != null) touchInput.cancelGestures();
+        if (touchInput != null) touchInput.cancelAll();
     }
 
     private void releaseStreamInput() {
@@ -850,7 +851,7 @@ public class Game extends LocalizedActivity implements
 
     private void stopConnection() {
         dismissStreamMenu();
-        if (capture != null) capture.cancelToggle();
+        if (capture != null) capture.cancelPendingTasks();
         session.stop(this::releaseConnectionInput, () -> controllerHandler.stop());
     }
 
@@ -861,7 +862,7 @@ public class Game extends LocalizedActivity implements
         }
         virtualInput.hideBindings();
         if (touchInput != null) {
-            touchInput.cancelGestures();
+            touchInput.cancelAll();
             touchInput.setNativeSupported(false);
         }
     }
@@ -935,8 +936,8 @@ public class Game extends LocalizedActivity implements
             if (ignoreConnectionFailure()) {
                 return;
             }
-            if (retry.attempt() != 0 && (errorCode == NvConnection.RESUME_NETWORK_ERROR ||
-                    (portFlags != 0 && StreamNetworkMonitor.isNetworkTermination(errorCode))) && retryConnection()) {
+            if (StreamReconnectController.canRetryStage(retry.attempt(), stage, portFlags, errorCode)
+                    && retryConnection()) {
                 return;
             }
             displayedFailureDialog = true;
@@ -998,20 +999,7 @@ public class Game extends LocalizedActivity implements
                 }
                 conn.startAdaptiveBitrate(decoderRenderer::getAdaptiveBitrateFeedback);
 
-                // Hide the mouse cursor now after a short delay.
-                // Doing it before dismissing the spinner seems to be undone
-                // when the spinner gets displayed. On Android Q, even now
-                // is too early to capture. We will delay a second to allow
-                // the spinner to dismiss before capturing.
-                Handler h = new Handler();
-                h.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (resumed && session.isConnected() && !isMenuOpen() && !virtualInput.hasInputSurface() && !isFinishing()) {
-                            capture.setGrabbed(true);
-                        }
-                    }
-                }, 500);
+                capture.onConnected();
 
                 // Keep the display on
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
