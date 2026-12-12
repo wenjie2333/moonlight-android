@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
-import androidx.activity.ComponentActivity
+import com.limelight.utils.LocalizedActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.limelight.R
 import com.limelight.preferences.LanguagePreference
+import com.limelight.preferences.PreferenceConfiguration
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -50,18 +51,30 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-class InterfaceSettingsActivity : ComponentActivity() {
+class InterfaceSettingsActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val systemLanguage = LanguagePreference(this)
-        val localeManager = getSystemService(LocaleManager::class.java)
         showPage(onBackWithoutPreview = ::finish, previewPreviousPage = true) {
             val prefs = rememberDefaultPreferences()
             InterfaceSettingsPage(
                 onBack = ::finish,
                 openLanguage = systemLanguage::openSystemLanguageSettings,
-                languageTag = localeManager.applicationLocales.toLanguageTags(),
-                onLanguageSelected = { localeManager.applicationLocales = LocaleList.forLanguageTags(it) },
+                languageTag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
+                } else {
+                    prefs.getString(PreferenceConfiguration.LANGUAGE_PREF_STRING, null).orEmpty()
+                },
+                onLanguageSelected = { tag ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag)
+                    } else {
+                        prefs.edit {
+                            putString(PreferenceConfiguration.LANGUAGE_PREF_STRING, tag.ifEmpty { PreferenceConfiguration.DEFAULT_LANGUAGE })
+                        }
+                        recreate()
+                    }
+                },
                 updatePreferences = { change -> prefs.edit(action = change) },
             )
         }
@@ -139,29 +152,31 @@ internal fun InterfaceSettingsPage(
                     }
                 }
             }
-            item {
-                InterfaceSection(R.string.miuix_appearance_interaction) {
-                    SwitchPreference(
-                        title = stringResource(R.string.miuix_enable_blur),
-                        summary = stringResource(R.string.miuix_enable_blur_summary),
-                        checked = options.blur,
-                        onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
-                    )
-                    SwitchPreference(
-                        title = stringResource(R.string.miuix_predictive_back),
-                        checked = options.predictiveBack,
-                        onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
-                    )
-                    if (options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            items = listOf("Miuix", "AOSP"),
-                            selectedIndex = options.backStyle.ordinal,
-                            title = stringResource(R.string.miuix_back_style),
-                            onSelectedIndexChange = { index ->
-                                updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
-                            },
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                item {
+                    InterfaceSection(R.string.miuix_appearance_interaction) {
+                        SwitchPreference(
+                            title = stringResource(R.string.miuix_enable_blur),
+                            summary = stringResource(R.string.miuix_enable_blur_summary),
+                            checked = options.blur,
+                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
                         )
+                        SwitchPreference(
+                            title = stringResource(R.string.miuix_predictive_back),
+                            checked = options.predictiveBack,
+                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
+                        )
+                        if (options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            GlassDropdownPreference(
+                                backdrop = LocalPageBackdrop.current,
+                                items = listOf("Miuix", "AOSP"),
+                                selectedIndex = options.backStyle.ordinal,
+                                title = stringResource(R.string.miuix_back_style),
+                                onSelectedIndexChange = { index ->
+                                    updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -275,13 +275,14 @@
     <string name="miuix_keys_import">Import JSON</string>
     <string name="miuix_keys_export">Export JSON</string>
     <string name="miuix_keys_save">Save and apply</string>
+    <string name="miuix_keys_store_unreadable">Cannot read saved layouts. Original data preserved.</string>
     <string name="miuix_keys_saved">Button layout applied</string>
     <string name="miuix_keys_remove_layout">Delete layout</string>
+    <string name="miuix_keys_import_partial">Layout applied. Unsupported or excess bindings were skipped.</string>
     <string name="miuix_keys_imported">Layout imported and applied</string>
     <string name="miuix_keys_import_failed">Unable to import this JSON button layout</string>
     <string name="miuix_keys_exported">Button layout exported</string>
     <string name="miuix_keys_export_failed">Unable to save the layout file</string>
-    <string name="miuix_keys_layers">Layers</string>
     <string name="miuix_keys_layer">Layer</string>
     <string name="miuix_keys_layer_visible">Visible at startup</string>
     <string name="miuix_keys_hide_mouse">Hide when using a mouse</string>
@@ -296,8 +297,6 @@
         <item quantity="one">Delete %d layer</item>
         <item quantity="other">Delete %d layers</item>
     </plurals>
-    <string name="miuix_keys_numbered_layer">Layer %1$d</string>
-    <string name="miuix_keys_controls">Controls</string>
     <string name="miuix_keys_selected_control">Selected control</string>
     <string name="miuix_keys_no_selection">None selected</string>
     <string name="miuix_keys_add_button">Add key</string>

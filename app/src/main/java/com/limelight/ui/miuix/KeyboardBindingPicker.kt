@@ -27,7 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -204,9 +204,9 @@ private fun KeyPickerRow(
 
 @Composable
 private fun bindingText(codes: List<Int>): String {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     return codes.joinToString(" + ") { code ->
-        VirtualMouseBinding.fromCode(code)?.let { context.getString(it.label) }
+        VirtualMouseBinding.fromCode(code)?.let { resources.getString(it.label) }
             ?: if (code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) {
                 "Num ${code - KeyEvent.KEYCODE_NUMPAD_0}"
             } else {

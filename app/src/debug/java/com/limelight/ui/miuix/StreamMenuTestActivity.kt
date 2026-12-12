@@ -4,11 +4,12 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Bundle
+import androidx.core.os.BundleCompat
 import android.view.SurfaceHolder
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import com.limelight.utils.LocalizedActivity
 import androidx.activity.addCallback
 import androidx.core.view.isVisible
 import androidx.compose.foundation.layout.Box
@@ -34,10 +35,9 @@ import com.limelight.preferences.StreamPerformanceBarOptions
 import com.limelight.ui.StreamPerformanceOverlay
 import com.limelight.ui.StreamView
 import com.limelight.ui.StreamZoomGestureView
-import com.limelight.utils.UiHelper
 import top.yukonga.miuix.kmp.basic.TextButton
 
-class StreamMenuTestActivity : ComponentActivity() {
+class StreamMenuTestActivity : LocalizedActivity() {
     private var dialog: Dialog? = null
     private var editor: StreamKeyboardEditor? = null
     private var fullKeyboard: StreamFullKeyboard? = null
@@ -56,9 +56,10 @@ class StreamMenuTestActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        UiHelper.setLocale(this)
         preferences = PreferenceConfiguration.readPreferences(this)
-        val displaySettings = savedInstanceState?.getSerializable("displaySettings", StreamDisplaySettings::class.java)
+        val displaySettings = savedInstanceState?.let {
+            BundleCompat.getSerializable(it, "displaySettings", StreamDisplaySettings::class.java)
+        }
         displaySettings?.applyTo(preferences)
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -286,7 +287,7 @@ class StreamMenuTestActivity : ComponentActivity() {
 
     override fun onStop() {
         dialog?.dismiss()
-        editor?.discard()
+        editor?.suspendEditing()
         fullKeyboard?.dismiss()
         virtualKeyboard.releaseAll()
         super.onStop()

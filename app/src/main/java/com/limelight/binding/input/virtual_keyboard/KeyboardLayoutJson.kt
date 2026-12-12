@@ -12,7 +12,7 @@ internal object KeyboardLayoutJson {
     private const val Version = 2
     private const val MaxBytes = 2 * 1024 * 1024
 
-    fun read(input: InputStream): KeyboardLayout {
+    fun read(input: InputStream, onSkipped: () -> Unit = {}): KeyboardLayout {
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         var count = input.read(buffer)
@@ -23,7 +23,7 @@ internal object KeyboardLayoutJson {
         }
         val json = JSONObject(bytes.toByteArray().toString(Charsets.UTF_8).removePrefix("\uFEFF"))
         if (json.optString("format") == Format) return decodeMoonlight(json)
-        return decodeZalith(json).also { layout ->
+        return decodeZalith(json, onSkipped).also { layout ->
             require(layout.layers.any { layer -> layer.keys.any(VirtualKey::hasInput) })
         }
     }
@@ -145,7 +145,7 @@ internal object KeyboardLayoutJson {
     }
 
     // File format reference: https://github.com/ZalithLauncher/ZalithLauncher2/tree/main/LayerController
-    private fun decodeZalith(json: JSONObject): KeyboardLayout {
+    private fun decodeZalith(json: JSONObject, onSkipped: () -> Unit): KeyboardLayout {
         require(json.optInt("editorVersion") in 10..12)
         val buttonStyles = json.optJSONArray("styles").objects().associateBy { it.getString("uuid") }
         val stickStyles = json.optJSONArray("joystickStyles").objects().associateBy { it.getString("uuid") }
@@ -163,7 +163,7 @@ internal object KeyboardLayoutJson {
                             zalithKey(button).copy(
                                 label = button.optJSONObject("text")?.optString("default").orEmpty().take(42),
                                 size = zalithSize(button.getJSONObject("buttonSize")),
-                                keys = events.toKeyCodes(),
+                                keys = events.toKeyCodes(onSkipped),
                                 layerBindings = events.mapNotNull { event ->
                                     val action = when (event.optString("type")) {
                                         "switch_layer" -> LayerAction.Toggle
@@ -199,10 +199,10 @@ internal object KeyboardLayoutJson {
                                     corners = List(4) { style?.number("backgroundShape", 50f, 0f..50f) ?: 50f },
                                 ),
                                 stick = KeyStick(
-                                    directions?.optJSONArray("north")?.objects()?.toKeyCodes() ?: defaults.up,
-                                    directions?.optJSONArray("south")?.objects()?.toKeyCodes() ?: defaults.down,
-                                    directions?.optJSONArray("west")?.objects()?.toKeyCodes() ?: defaults.left,
-                                    directions?.optJSONArray("east")?.objects()?.toKeyCodes() ?: defaults.right,
+                                    directions?.optJSONArray("north")?.objects()?.toKeyCodes(onSkipped) ?: defaults.up,
+                                    directions?.optJSONArray("south")?.objects()?.toKeyCodes(onSkipped) ?: defaults.down,
+                                    directions?.optJSONArray("west")?.objects()?.toKeyCodes(onSkipped) ?: defaults.left,
+                                    directions?.optJSONArray("east")?.objects()?.toKeyCodes(onSkipped) ?: defaults.right,
                                     stick.number("deadZoneRatio", .24f, 0f..0.9f),
                                     style?.number("joystickSize", .42f, .1f..0.9f) ?: .42f,
                                     knobShape = zalithStickShape(style, "joystickShape"),
@@ -212,7 +212,7 @@ internal object KeyboardLayoutJson {
                                         StickDiagonal.UpLeft to "north_west", StickDiagonal.UpRight to "north_east",
                                         StickDiagonal.DownLeft to "south_west", StickDiagonal.DownRight to "south_east",
                                     ).mapNotNull { (direction, name) ->
-                                        directions?.optJSONArray(name)?.objects()?.toKeyCodes()?.let { direction to it }
+                                        directions?.optJSONArray(name)?.objects()?.toKeyCodes(onSkipped)?.let { direction to it }
                                     }.toMap(),
                                 ),
                             )
@@ -279,9 +279,9 @@ internal object KeyboardLayoutJson {
         else -> KeyVisibility.Always
     }
 
-    private fun List<JSONObject>.toKeyCodes(): List<Int> = mapNotNull { event ->
+    private fun List<JSONObject>.toKeyCodes(onSkipped: () -> Unit): List<Int> = mapNotNull { event ->
         val id = event.optString("key")
-        when (event.optString("type")) {
+        val code = when (event.optString("type")) {
             "key" -> parseKeyboardCode(id.removePrefix("GLFW_KEY_"))
             "launcher_event" -> when (id) {
                 "GLFW_MOUSE_BUTTON_LEFT" -> VirtualMouseBinding.Left.code
@@ -293,7 +293,9 @@ internal object KeyboardLayoutJson {
             }
             else -> null
         }
-    }.distinct().take(MaxKeysPerBinding)
+        if (code == null && event.optString("type") !in listOf("switch_layer", "show_layer", "hide_layer")) onSkipped()
+        code
+    }.distinct().also { if (it.size > MaxKeysPerBinding) onSkipped() }.take(MaxKeysPerBinding)
 
     private fun validLayout(layout: KeyboardLayout): KeyboardLayout {
         val keys = layout.layers.flatMap { it.keys }
@@ -309,11 +311,16 @@ internal object KeyboardLayoutJson {
 
 internal fun parseKeyboardCode(raw: String): Int? {
     val label = raw.trim().uppercase(java.util.Locale.ROOT).removePrefix("KEYCODE_")
+    // Older Android versions cannot resolve the extended function keys by name.
+    if (label.startsWith("F")) {
+        val number = label.drop(1).toIntOrNull()
+        if (number != null && number in 13..24) return KeyEvent.KEYCODE_F13 + (number - 13)
+    }
     val androidName = when (label) {
         "ESC" -> "ESCAPE"
         "UP", "DOWN", "LEFT", "RIGHT" -> "DPAD_$label"
         "BACKSPACE" -> "DEL"
-        "DELETE" -> "FORWARD_DEL"
+        "DELETE", "DEL_FORWARD" -> "FORWARD_DEL"
         "LEFT_CONTROL", "CTRL" -> "CTRL_LEFT"
         "RIGHT_CONTROL" -> "CTRL_RIGHT"
         "LEFT_SHIFT", "SHIFT" -> "SHIFT_LEFT"
@@ -324,11 +331,11 @@ internal fun parseKeyboardCode(raw: String): Int? {
         "RIGHT_SUPER" -> "META_RIGHT"
         "HOME" -> "MOVE_HOME"
         "END" -> "MOVE_END"
-        "KP_ENTER" -> "ENTER"
-        "KP_EQUAL" -> "EQUALS"
-        "GRAVE_ACCENT" -> "GRAVE"
-        "PRINT_SCREEN" -> "SYSRQ"
-        "PAUSE" -> "BREAK"
+        "KP_ENTER", "NUMPAD_ENTER" -> "NUMPAD_ENTER"
+        "EQUAL", "KP_EQUAL", "NUMPAD_EQUAL" -> "EQUALS"
+        "GRAVE_ACCENT", "BACKTICK" -> "GRAVE"
+        "PRINT_SCREEN", "PRTSC", "PRINT" -> "SYSRQ"
+        "PAUSE", "PAUSE_BREAK" -> "BREAK"
         else -> if (label.startsWith("KP_")) "NUMPAD_" + label.removePrefix("KP_").replace("DECIMAL", "DOT") else label
     }
     return KeyEvent.keyCodeFromString("KEYCODE_$androidName").takeIf(::isVirtualKeyboardCode)
@@ -337,7 +344,10 @@ internal fun parseKeyboardCode(raw: String): Int? {
 private val virtualKeyTranslator by lazy { KeyboardTranslator() }
 internal fun isVirtualKeyboardCode(code: Int) = virtualKeyTranslator.translate(code, -1).toInt() != 0
 
-internal fun keyboardCodeName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
+internal fun keyboardCodeName(code: Int) = when (code) {
+    in KeyEvent.KEYCODE_F13..KeyEvent.KEYCODE_F24 -> "F${code - KeyEvent.KEYCODE_F13 + 13}"
+    else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
+}
 
 private inline fun <reified T : Enum<T>> JSONObject.enum(name: String, default: T): T =
     enumValues<T>().find { it.name.equals(optString(name), ignoreCase = true) } ?: default

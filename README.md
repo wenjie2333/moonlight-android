@@ -2,7 +2,7 @@
 
 Moonlight Miuix 是基于 Moonlight Android 的社区分支，可将电脑上的游戏和桌面串流到 Android 设备。主机列表、游戏库、设置和串流菜单使用 Jetpack Compose 与 Miuix 组件。
 
-**运行要求**　Android 13（API 33）或更新版本，`arm64-v8a` 或 `x86_64`。普通安装包无需 Root。
+**运行要求**　Android 12（API 31）或更新版本，`arm64-v8a` 或 `x86_64`。普通安装包无需 Root。
 
 ## 主要功能
 

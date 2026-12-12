@@ -2,6 +2,7 @@
 package com.limelight.preferences
 
 import android.os.Bundle
+import androidx.core.os.BundleCompat
 import com.limelight.nvstream.jni.MoonBridge
 
 internal enum class PyrowaveProbeFailure {
@@ -13,7 +14,8 @@ internal class PyrowaveCapabilities(private val raw: Bundle) {
     val androidSurface = raw.getBoolean("androidSurface")
     val swapchainColorspace = raw.getBoolean("swapchainColorspace")
     val vkResult = raw.getInt("vkResult").takeIf { raw.containsKey("vkResult") }
-    val devices = raw.getParcelableArray("devices", Bundle::class.java).orEmpty()
+    val devices = BundleCompat.getParcelableArray(raw, "devices", Bundle::class.java).orEmpty()
+        .filterIsInstance<Bundle>()
         .map(::PyrowaveGpuCapabilities)
     val failure = when (raw.getString("error")) {
         null -> null

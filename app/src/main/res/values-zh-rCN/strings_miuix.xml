@@ -273,13 +273,14 @@
     <string name="miuix_keys_import">导入 JSON</string>
     <string name="miuix_keys_export">导出 JSON</string>
     <string name="miuix_keys_save">保存并应用</string>
+    <string name="miuix_keys_store_unreadable">无法读取已保存的布局，已保留原始数据</string>
     <string name="miuix_keys_saved">已应用按键布局</string>
     <string name="miuix_keys_remove_layout">删除布局</string>
+    <string name="miuix_keys_import_partial">已应用布局，部分绑定不支持或超出数量限制，已跳过</string>
     <string name="miuix_keys_imported">已导入并应用布局</string>
     <string name="miuix_keys_import_failed">无法导入此 JSON 按键布局</string>
     <string name="miuix_keys_exported">已导出按键布局</string>
     <string name="miuix_keys_export_failed">无法保存布局文件</string>
-    <string name="miuix_keys_layers">图层</string>
     <string name="miuix_keys_layer">图层</string>
     <string name="miuix_keys_layer_visible">启动时显示</string>
     <string name="miuix_keys_hide_mouse">使用鼠标时隐藏</string>
@@ -293,8 +294,6 @@
     <plurals name="miuix_keys_delete_selected_layers">
         <item quantity="other">删除 %d 个图层</item>
     </plurals>
-    <string name="miuix_keys_numbered_layer">图层 %1$d</string>
-    <string name="miuix_keys_controls">控件</string>
     <string name="miuix_keys_selected_control">选中的控件</string>
     <string name="miuix_keys_no_selection">未选择</string>
     <string name="miuix_keys_add_button">添加按键</string>

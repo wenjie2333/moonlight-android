@@ -21,7 +21,6 @@ import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.preferences.PreferenceConfiguration;
 
-import java.io.File;
 import java.util.ArrayList;
 
 public class UsbDriverService extends Service implements UsbDriverListener {
@@ -134,10 +133,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 // Let's ask for permission
                 try {
                     int intentFlags = 0;
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        // This PendingIntent must be mutable to allow the framework to populate EXTRA_DEVICE and EXTRA_PERMISSION_GRANTED.
-                        intentFlags |= PendingIntent.FLAG_MUTABLE;
-                    }
+                    // This PendingIntent must be mutable to allow the framework to populate EXTRA_DEVICE and EXTRA_PERMISSION_GRANTED.
+                    intentFlags |= PendingIntent.FLAG_MUTABLE;
 
                     // This function is not documented as throwing any exceptions (denying access
                     // is indicated by calling the PendingIntent with a false result). However,
@@ -163,7 +160,6 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 LimeLog.warning("Unable to open USB device: "+device.getDeviceName());
                 return;
             }
-
 
             AbstractController controller;
 

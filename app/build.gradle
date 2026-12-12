@@ -13,7 +13,7 @@ android {
     namespace 'com.limelight'
 
     defaultConfig {
-        minSdk 33
+        minSdk 31
         targetSdk 36
 
         versionName "12.2"

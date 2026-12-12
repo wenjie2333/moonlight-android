@@ -4,7 +4,8 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.os.AsyncTask;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
@@ -50,18 +51,16 @@ public class CachedAppAssetLoader {
             new ThreadPoolExecutor.DiscardOldestPolicy());
 
     private final ComputerDetails computer;
-    private final double scalingDivider;
     private final NetworkAssetLoader networkLoader;
     private final MemoryAssetLoader memoryLoader;
     private final DiskAssetLoader diskLoader;
     private final Bitmap placeholderBitmap;
     private final Bitmap noAppImageBitmap;
 
-    public CachedAppAssetLoader(ComputerDetails computer, double scalingDivider,
+    public CachedAppAssetLoader(ComputerDetails computer,
                                 NetworkAssetLoader networkLoader, MemoryAssetLoader memoryLoader,
                                 DiskAssetLoader diskLoader, Bitmap noAppImageBitmap) {
         this.computer = computer;
-        this.scalingDivider = scalingDivider;
         this.networkLoader = networkLoader;
         this.memoryLoader = memoryLoader;
         this.diskLoader = diskLoader;
@@ -69,67 +68,52 @@ public class CachedAppAssetLoader {
         this.placeholderBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
     }
 
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile boolean closed;
+
     public void cancelBackgroundLoads() {
-        Runnable r;
-        while ((r = cacheExecutor.getQueue().poll()) != null) {
-            cacheExecutor.remove(r);
-        }
+        cacheExecutor.getQueue().clear();
     }
 
-    public void cancelForegroundLoads() {
-        Runnable r;
-
-        while ((r = foregroundExecutor.getQueue().poll()) != null) {
-            foregroundExecutor.remove(r);
-        }
-
-        while ((r = networkExecutor.getQueue().poll()) != null) {
-            networkExecutor.remove(r);
-        }
-    }
-
-    public void freeCacheMemory() {
+    public void close() {
+        closed = true;
+        cacheExecutor.shutdownNow();
+        foregroundExecutor.shutdownNow();
+        networkExecutor.shutdownNow();
+        main.removeCallbacksAndMessages(null);
         memoryLoader.clearCache();
+    }
+
+    public static void releaseImage(ImageView image) {
+        LoaderTask task = getLoaderTask(image);
+        if (task != null) task.cancel();
+        image.clearAnimation();
+        image.setImageDrawable(null);
     }
 
     private ScaledBitmap doNetworkAssetLoad(LoaderTuple tuple, LoaderTask task) {
         // Try 3 times
         for (int i = 0; i < 3; i++) {
             // Check again whether we've been cancelled or the image view is gone
-            if (task != null && (task.isCancelled() || task.imageViewRef.get() == null)) {
+            if (closed || (task != null && task.isCancelled())) {
                 return null;
             }
 
-            InputStream in = networkLoader.getBitmapStream(tuple);
-            if (in != null) {
-                // Write the stream straight to disk
-                diskLoader.populateCacheWithStream(tuple, in);
-
-                // Close the network input stream
-                try {
-                    in.close();
-                } catch (IOException ignored) {}
-
-                // If there's a task associated with this load, we should return the bitmap
-                if (task != null) {
-                    // If the cached bitmap is valid, return it. Otherwise, we'll try the load again
-                    ScaledBitmap bmp = diskLoader.loadBitmapFromCache(tuple, (int) scalingDivider);
-                    if (bmp != null) {
-                        return bmp;
-                    }
+            try (InputStream in = networkLoader.getBitmapStream(tuple)) {
+                if (closed || (task != null && task.isCancelled())) return null;
+                if (in != null) {
+                    diskLoader.populateCacheWithStream(tuple, in);
+                    if (task == null || task.isCancelled()) return null;
+                    ScaledBitmap bmp = diskLoader.loadBitmapFromCache(tuple);
+                    if (bmp != null) return bmp;
                 }
-                else {
-                    // Otherwise it's a background load and we return nothing
-                    return null;
-                }
-            }
+            } catch (IOException ignored) {}
+            if (i == 2 || closed || (task != null && task.isCancelled())) return null;
 
             // Wait 1 second with a bit of fuzz
             try {
                 Thread.sleep((int) (1000 + (Math.random() * 500)));
             } catch (InterruptedException e) {
-                e.printStackTrace();
-
                 // InterruptedException clears the thread's interrupt status. Since we can't
                 // handle that here, we will re-interrupt the thread to set the interrupt
                 // status back to true.
@@ -142,50 +126,48 @@ public class CachedAppAssetLoader {
         return null;
     }
 
-    private class LoaderTask extends AsyncTask<LoaderTuple, Void, ScaledBitmap> {
+    private class LoaderTask implements Runnable {
         private final WeakReference<ImageView> imageViewRef;
         private final WeakReference<TextView> textViewRef;
         private final boolean diskOnly;
+        private final LoaderTuple tuple;
+        private volatile boolean cancelled;
 
-        private LoaderTuple tuple;
-
-        public LoaderTask(ImageView imageView, TextView textView, boolean diskOnly) {
-            this.imageViewRef = new WeakReference<>(imageView);
-            this.textViewRef = new WeakReference<>(textView);
+        LoaderTask(ImageView imageView, TextView textView, boolean diskOnly, LoaderTuple tuple) {
+            imageViewRef = new WeakReference<>(imageView);
+            textViewRef = new WeakReference<>(textView);
             this.diskOnly = diskOnly;
+            this.tuple = tuple;
+        }
+
+        CachedAppAssetLoader owner() { return CachedAppAssetLoader.this; }
+
+        void cancel() {
+            cancelled = true;
+            (diskOnly ? foregroundExecutor : networkExecutor).remove(this);
+        }
+
+        boolean isCancelled() {
+            return closed || cancelled || imageViewRef.get() == null || textViewRef.get() == null;
         }
 
         @Override
-        protected ScaledBitmap doInBackground(LoaderTuple... params) {
-            tuple = params[0];
-
-            // Check whether it has been cancelled or the views are gone
-            if (isCancelled() || imageViewRef.get() == null || textViewRef.get() == null) {
-                return null;
+        public void run() {
+            if (isCancelled()) return;
+            ScaledBitmap bmp = diskLoader.loadBitmapFromCache(tuple);
+            if (isCancelled()) return;
+            if (bmp == null && diskOnly) {
+                main.post(this::startNetworkLoad);
+                return;
             }
-
-            ScaledBitmap bmp = diskLoader.loadBitmapFromCache(tuple, (int) scalingDivider);
-            if (bmp == null) {
-                if (!diskOnly) {
-                    // Try to load the asset from the network
-                    bmp = doNetworkAssetLoad(tuple, this);
-                } else {
-                    // Report progress to display the placeholder and spin
-                    // off the network-capable task
-                    publishProgress();
-                }
+            ScaledBitmap result = bmp != null ? bmp : doNetworkAssetLoad(tuple, this);
+            if (result != null && !isCancelled()) {
+                memoryLoader.populateCache(tuple, result);
+                main.post(() -> showBitmap(result));
             }
-
-            // Cache the bitmap
-            if (bmp != null) {
-                memoryLoader.populateCache(tuple, bmp);
-            }
-
-            return bmp;
         }
 
-        @Override
-        protected void onProgressUpdate(Void... nothing) {
+        private void startNetworkLoad() {
             // Do nothing if cancelled
             if (isCancelled()) {
                 return;
@@ -194,21 +176,20 @@ public class CachedAppAssetLoader {
             // If the current loader task for this view isn't us, do nothing
             final ImageView imageView = imageViewRef.get();
             final TextView textView = textViewRef.get();
-            if (getLoaderTask(imageView) == this) {
+            if (imageView != null && textView != null && getLoaderTask(imageView) == this) {
                 // Set off another loader task on the network executor. This time our AsyncDrawable
                 // will use the app image placeholder bitmap, rather than an empty bitmap.
-                LoaderTask task = new LoaderTask(imageView, textView, false);
+                LoaderTask task = new LoaderTask(imageView, textView, false, tuple);
                 AsyncDrawable asyncDrawable = new AsyncDrawable(imageView.getResources(), noAppImageBitmap, task);
                 imageView.setImageDrawable(asyncDrawable);
                 imageView.startAnimation(AnimationUtils.loadAnimation(imageView.getContext(), R.anim.boxart_fadein));
                 imageView.setVisibility(View.VISIBLE);
                 textView.setVisibility(View.VISIBLE);
-                task.executeOnExecutor(networkExecutor, tuple);
+                networkExecutor.execute(task);
             }
         }
 
-        @Override
-        protected void onPostExecute(final ScaledBitmap bitmap) {
+        private void showBitmap(final ScaledBitmap bitmap) {
             // Do nothing if cancelled
             if (isCancelled()) {
                 return;
@@ -216,7 +197,7 @@ public class CachedAppAssetLoader {
 
             final ImageView imageView = imageViewRef.get();
             final TextView textView = textViewRef.get();
-            if (getLoaderTask(imageView) == this) {
+            if (imageView != null && textView != null && getLoaderTask(imageView) == this) {
                 // Fade in the box art
                 if (bitmap != null) {
                     // Show the text if it's a placeholder
@@ -231,6 +212,7 @@ public class CachedAppAssetLoader {
 
                             @Override
                             public void onAnimationEnd(Animation animation) {
+                                if (isCancelled() || getLoaderTask(imageView) != LoaderTask.this) return;
                                 // Fade in the new box art
                                 imageView.setImageBitmap(bitmap.bitmap);
                                 imageView.startAnimation(AnimationUtils.loadAnimation(imageView.getContext(), R.anim.boxart_fadein));
@@ -282,7 +264,7 @@ public class CachedAppAssetLoader {
         return null;
     }
 
-    private static boolean cancelPendingLoad(LoaderTuple tuple, ImageView imageView) {
+    private boolean cancelPendingLoad(LoaderTuple tuple, ImageView imageView) {
         final LoaderTask loaderTask = getLoaderTask(imageView);
 
         // Check if any task was pending for this image view
@@ -290,8 +272,8 @@ public class CachedAppAssetLoader {
             final LoaderTuple taskTuple = loaderTask.tuple;
 
             // Cancel the task if it's not already loading the same data
-            if (taskTuple == null || !taskTuple.equals(tuple)) {
-                loaderTask.cancel(true);
+            if (loaderTask.owner() != this || !taskTuple.equals(tuple)) {
+                loaderTask.cancel();
             } else {
                 // It's already loading what we want
                 return false;
@@ -332,6 +314,7 @@ public class CachedAppAssetLoader {
     }
 
     public boolean populateImageView(NvApp app, ImageView imgView, TextView textView) {
+        if (closed) return false;
         LoaderTuple tuple = new LoaderTuple(computer, app);
 
         // If there's already a task in progress for this view,
@@ -358,14 +341,14 @@ public class CachedAppAssetLoader {
 
         // If it's not in memory, create an async task to load it. This task will be attached
         // via AsyncDrawable to this view.
-        final LoaderTask task = new LoaderTask(imgView, textView, true);
+        final LoaderTask task = new LoaderTask(imgView, textView, true, tuple);
         final AsyncDrawable asyncDrawable = new AsyncDrawable(imgView.getResources(), placeholderBitmap, task);
         textView.setVisibility(View.INVISIBLE);
         imgView.setVisibility(View.INVISIBLE);
         imgView.setImageDrawable(asyncDrawable);
 
         // Run the task on our foreground executor
-        task.executeOnExecutor(foregroundExecutor, tuple);
+        foregroundExecutor.execute(task);
         return false;
     }
 

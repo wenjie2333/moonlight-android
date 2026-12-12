@@ -31,7 +31,7 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
 
-import androidx.activity.ComponentActivity;
+import com.limelight.utils.LocalizedActivity;
 import android.app.ActivityManager;
 import android.app.Service;
 import android.content.ComponentName;
@@ -51,7 +51,7 @@ import org.xmlpull.v1.XmlPullParserException;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends ComponentActivity {
+public class PcView extends LocalizedActivity {
     private android.app.Dialog hostActions;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
@@ -166,7 +166,6 @@ public class PcView extends ComponentActivity {
 
         shortcutHelper = new ShortcutHelper(this);
 
-        UiHelper.setLocale(this);
 
         // Bind to the computer manager service
         bindService(new Intent(PcView.this, ComputerManagerService.class), serviceConnection,

@@ -21,6 +21,7 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -460,7 +461,7 @@ private fun rememberBatteryStatus(context: Context): BatteryStatus? {
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
             addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }
-        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         val modeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 refreshPowerMode()

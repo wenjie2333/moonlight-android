@@ -25,7 +25,7 @@ import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
-import androidx.activity.ComponentActivity;
+import com.limelight.utils.LocalizedActivity;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -40,8 +40,8 @@ import android.widget.Toast;
 
 import org.xmlpull.v1.XmlPullParserException;
 
-public class AppView extends ComponentActivity {
-    private AppGridAdapter appGridAdapter;
+public class AppView extends LocalizedActivity {
+    private volatile AppGridAdapter appGridAdapter;
     private GamesUi gamesUi;
     private String uuidString;
     private ShortcutHelper shortcutHelper;
@@ -123,6 +123,7 @@ public class AppView extends ComponentActivity {
 
                     runOnUiThread(() -> {
                         if (!isFinishing() && !isDestroyed()) gamesUi.showApps(appGridAdapter);
+                        else appGridAdapter.close();
                     });
                 }
             }.start();
@@ -243,7 +244,7 @@ public class AppView extends ComponentActivity {
         }
 
         if (appGridAdapter != null) {
-            appGridAdapter.cancelQueuedOperations();
+            appGridAdapter.cancelBackgroundLoads();
         }
     }
 
@@ -257,7 +258,6 @@ public class AppView extends ComponentActivity {
 
         shortcutHelper = new ShortcutHelper(this);
 
-        UiHelper.setLocale(this);
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
@@ -318,6 +318,7 @@ public class AppView extends ComponentActivity {
 
     @Override
     protected void onDestroy() {
+        if (appGridAdapter != null) appGridAdapter.close();
         super.onDestroy();
 
         SpinnerDialog.closeDialogs(this);

@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -65,19 +66,28 @@ internal fun ColumnScope.StreamMenuOrderEditor(
     val density = LocalDensity.current
     val edge = with(density) { 32.dp.toPx() }
     var drag by remember { mutableStateOf<OrderDrag?>(null) }
+    var pointerPosition by remember { mutableStateOf(Offset.Zero) }
+    val hovered by remember(grid) {
+        derivedStateOf {
+            if (drag == null) null else grid.layoutInfo.visibleItemsInfo.firstOrNull { it.contains(pointerPosition) }?.key
+        }
+    }
 
     fun move(from: Int, to: Int) {
         if (from == to || from !in order.indices || to !in order.indices) return
         order = order.toMutableList().apply { add(to, removeAt(from)) }
     }
 
-    val scrollDirection = drag?.let {
-        when {
-            it.pointer.y < edge -> -1
-            it.pointer.y > grid.layoutInfo.viewportSize.height - edge -> 1
-            else -> 0
+    val scrollDirection by remember(grid, edge) {
+        derivedStateOf {
+            when {
+                drag == null -> 0
+                pointerPosition.y < edge -> -1
+                pointerPosition.y > grid.layoutInfo.viewportSize.height - edge -> 1
+                else -> 0
+            }
         }
-    } ?: 0
+    }
     LaunchedEffect(scrollDirection) {
         if (scrollDirection == 0) return@LaunchedEffect
         while (true) {
@@ -122,8 +132,8 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                         ?: return@awaitEachGesture
                     val tile = order.firstOrNull { it.action.name == item.key } ?: return@awaitEachGesture
                     val topLeft = Offset(item.offset.x.toFloat(), item.offset.y.toFloat())
-                    val initial = OrderDrag(tile, pressed.position, pressed.position - topLeft, item.size.width)
-                    drag = initial
+                    pointerPosition = pressed.position
+                    drag = OrderDrag(tile, pressed.position - topLeft, item.size.width)
                     try {
                         while (true) {
                             // Once held, take the drag before LazyVerticalGrid handles it as scrolling.
@@ -139,7 +149,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                             }
                             pointer.consume()
                             if (!pointer.pressed) break
-                            drag = initial.copy(pointer = pointer.position)
+                            pointerPosition = pointer.position
                         }
                     } finally {
                         drag = null
@@ -152,9 +162,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                 val later = stringResource(R.string.miuix_stream_move_later)
                 val name = tile.action.name
                 val hidden = name in hiddenActions
-                val highlighted = drag?.let { active ->
-                    grid.layoutInfo.visibleItemsInfo.any { it.key == name && it.contains(active.pointer) }
-                } == true
+                val highlighted = hovered == name
                 val visibilityLabel = stringResource(
                     if (hidden) R.string.miuix_stream_show_item else R.string.miuix_stream_hide_item,
                     stringResource(tile.label),
@@ -191,15 +199,17 @@ internal fun ColumnScope.StreamMenuOrderEditor(
             }
         }
         drag?.let {
-            val topLeft = it.pointer - it.grabOffset
             StreamActionCard(it.tile.copy(active = true),
-                Modifier.offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
+                Modifier.offset {
+                    val topLeft = pointerPosition - it.grabOffset
+                    IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt())
+                }
                     .width(with(density) { it.width.toDp() }).height(58.dp))
         }
     }
 }
 
-private data class OrderDrag(val tile: StreamMenuTile, val pointer: Offset, val grabOffset: Offset, val width: Int)
+private data class OrderDrag(val tile: StreamMenuTile, val grabOffset: Offset, val width: Int)
 
 private fun LazyGridItemInfo.contains(point: Offset): Boolean =
     point.x >= offset.x && point.x < offset.x + size.width &&

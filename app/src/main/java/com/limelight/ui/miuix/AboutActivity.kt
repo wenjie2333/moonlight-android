@@ -1,7 +1,7 @@
 package com.limelight.ui.miuix
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.limelight.utils.LocalizedActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -54,7 +54,7 @@ private const val GITHUB = "https://github.com"
 private const val PROJECT = "$GITHUB/wenjie2333/moonlight-android"
 private const val UPSTREAM = "$GITHUB/moonlight-stream/moonlight-android"
 
-class AboutActivity : ComponentActivity() {
+class AboutActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showPage(onBackWithoutPreview = ::finish, previewPreviousPage = true) {

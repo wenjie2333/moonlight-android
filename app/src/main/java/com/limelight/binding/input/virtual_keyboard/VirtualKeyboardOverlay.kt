@@ -253,6 +253,7 @@ class VirtualKeyboardOverlay(
 
     private inner class KeyView(var layer: KeyboardLayer, var key: VirtualKey) : View(context) {
         private val artwork = KeyboardKeyArtwork()
+        private val bounds = RectF()
         private val hitRegion = Region()
         private val hitPath = Path()
 
@@ -261,7 +262,7 @@ class VirtualKeyboardOverlay(
         }
 
         private fun updateHitRegion(w: Int, h: Int) {
-            val bounds = RectF(0f, 0f, w.toFloat(), h.toFloat())
+            bounds.set(0f, 0f, w.toFloat(), h.toFloat())
             key.style.setOutline(hitPath, bounds, resources.displayMetrics.density)
             hitRegion.setPath(hitPath, Region(0, 0, w, h))
         }
@@ -320,7 +321,7 @@ class VirtualKeyboardOverlay(
         }
 
         override fun onDraw(canvas: Canvas) {
-            artwork.draw(canvas, key, RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            artwork.draw(canvas, key, bounds,
                 resources.displayMetrics.density, isPressed || toggled, knobX, knobY)
         }
 
@@ -470,6 +471,9 @@ internal class KeyboardKeyArtwork {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val textBounds = Rect()
+    private val drawBounds = RectF()
+    private val knob = RectF()
+    private val radii = FloatArray(8)
 
     fun draw(
         canvas: Canvas, key: VirtualKey, bounds: RectF, density: Float,
@@ -477,9 +481,10 @@ internal class KeyboardKeyArtwork {
     ) {
         val style = key.style
         val border = style.borderWidth * density
-        val drawBounds = RectF(bounds).apply { inset(border / 2, border / 2) }
+        drawBounds.set(bounds)
+        drawBounds.inset(border / 2, border / 2)
         if (drawBounds.isEmpty) return
-        style.setOutline(path, drawBounds, density)
+        style.setOutline(path, drawBounds, density, radii = radii)
         paint.style = Paint.Style.FILL
         paint.color = if (pressed && key.stick == null) style.pressed else style.background
         canvas.drawPath(path, paint)
@@ -495,8 +500,8 @@ internal class KeyboardKeyArtwork {
             val half = min(drawBounds.width(), drawBounds.height()) * stick.knobSize / 2f
             val x = drawBounds.centerX() + knobX
             val y = drawBounds.centerY() + knobY
-            val knob = RectF(x - half, y - half, x + half, y + half)
-            style.setOutline(path, knob, density, stick.knobShape, stick.knobRadiusPercent ?: 16f)
+            knob.set(x - half, y - half, x + half, y + half)
+            style.setOutline(path, knob, density, stick.knobShape, stick.knobRadiusPercent ?: 16f, radii)
             paint.color = style.pressed
             canvas.drawPath(path, paint)
             return
@@ -535,7 +540,7 @@ internal class KeyboardKeyArtwork {
 }
 
 private fun KeyStyle.setOutline(
-    path: Path, rect: RectF, density: Float, outline: KeyShape = shape, cornerPercent: Float? = null,
+    path: Path, rect: RectF, density: Float, outline: KeyShape = shape, cornerPercent: Float? = null, radii: FloatArray = FloatArray(8),
 ) {
     path.rewind()
     when (outline) {
@@ -544,7 +549,7 @@ private fun KeyStyle.setOutline(
         KeyShape.Rounded -> {
             val limit = min(rect.width(), rect.height())
             val scale = if (relativeCorners || cornerPercent != null) limit / 100f else density
-            val radii = FloatArray(8) { ((cornerPercent ?: corners[it / 2]) * scale).coerceIn(0f, limit) }
+            for (i in radii.indices) radii[i] = ((cornerPercent ?: corners[i / 2]) * scale).coerceIn(0f, limit)
             path.addRoundRect(rect, radii, Path.Direction.CW)
         }
     }

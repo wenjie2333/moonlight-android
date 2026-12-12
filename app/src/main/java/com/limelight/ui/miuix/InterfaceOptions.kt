@@ -4,6 +4,7 @@ package com.limelight.ui.miuix
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.preference.PreferenceManager
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -90,8 +91,8 @@ private fun readInterfaceOptions(context: Context, prefs: SharedPreferences): In
         themeColor = ThemeColor.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.Color, null) }
             ?: ThemeColor.System,
         dynamicColors = prefs.getBoolean(InterfaceOptionKeys.DynamicColors, false),
-        blur = prefs.getBoolean(InterfaceOptionKeys.Blur, true),
-        predictiveBack = prefs.getBoolean(InterfaceOptionKeys.PredictiveBack, true),
+        blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && prefs.getBoolean(InterfaceOptionKeys.Blur, true),
+        predictiveBack = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && prefs.getBoolean(InterfaceOptionKeys.PredictiveBack, true),
         backStyle = BackStyle.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.BackStyle, null) }
             ?: BackStyle.Aosp,
         smallIcons = prefs.getBoolean(InterfaceOptionKeys.SmallIcons, PreferenceConfiguration.getDefaultSmallMode(context)),

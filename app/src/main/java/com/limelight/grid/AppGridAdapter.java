@@ -8,7 +8,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.limelight.AppView;
-import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.grid.assets.CachedAppAssetLoader;
 import com.limelight.grid.assets.DiskAssetLoader;
@@ -26,9 +25,6 @@ import java.util.Set;
 
 @SuppressWarnings("unchecked")
 public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
-    private static final int ART_WIDTH_PX = 300;
-    private static final int SMALL_WIDTH_DP = 100;
-    private static final int LARGE_WIDTH_DP = 150;
 
     private final ComputerDetails computer;
     private final String uniqueId;
@@ -83,29 +79,12 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     }
 
     public void updateLayoutWithPreferences(Context context, PreferenceConfiguration prefs) {
-        int dpi = context.getResources().getDisplayMetrics().densityDpi;
-        int dp;
-
-        if (prefs.smallIconMode) {
-            dp = SMALL_WIDTH_DP;
-        }
-        else {
-            dp = LARGE_WIDTH_DP;
-        }
-
-        double scalingDivisor = ART_WIDTH_PX / (dp * (dpi / 160.0));
-        if (scalingDivisor < 1.0) {
-            // We don't want to make them bigger before draw-time
-            scalingDivisor = 1.0;
-        }
-        LimeLog.info("Art scaling divisor: " + scalingDivisor);
-
         if (loader != null) {
             // Cancel operations on the old loader
-            cancelQueuedOperations();
+            close();
         }
 
-        this.loader = new CachedAppAssetLoader(computer, scalingDivisor,
+        this.loader = new CachedAppAssetLoader(computer,
                 new NetworkAssetLoader(context, uniqueId),
                 new MemoryAssetLoader(),
                 new DiskAssetLoader(context),
@@ -115,10 +94,12 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         setLayoutId(getLayoutIdForPreferences(prefs));
     }
 
-    public void cancelQueuedOperations() {
-        loader.cancelForegroundLoads();
+    public void cancelBackgroundLoads() {
         loader.cancelBackgroundLoads();
-        loader.freeCacheMemory();
+    }
+
+    public void close() {
+        loader.close();
     }
 
     private static void sortList(List<AppView.AppObject> list) {

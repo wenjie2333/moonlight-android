@@ -2,10 +2,7 @@ package com.limelight.grid.assets;
 
 import android.app.ActivityManager;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
-import android.os.Build;
 
 import com.limelight.LimeLog;
 import com.limelight.utils.CacheHelper;
@@ -36,29 +33,7 @@ public class DiskAssetLoader {
         return CacheHelper.cacheFileExists(cacheDir, "boxart", tuple.computer.uuid, tuple.app.getAppId() + ".png");
     }
 
-    // https://developer.android.com/topic/performance/graphics/load-bitmap.html
-    public static int calculateInSampleSize(BitmapFactory.Options options, int reqWidth, int reqHeight) {
-        // Raw height and width of image
-        final int height = options.outHeight;
-        final int width = options.outWidth;
-        int inSampleSize = 1;
-
-        if (height > reqHeight || width > reqWidth) {
-
-            final int halfHeight = height / 2;
-            final int halfWidth = width / 2;
-
-            // Calculates the largest inSampleSize value that is a power of 2 and keeps both
-            // height and width larger than the requested height and width.
-            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
-                inSampleSize *= 2;
-            }
-        }
-
-        return inSampleSize;
-    }
-
-    public ScaledBitmap loadBitmapFromCache(CachedAppAssetLoader.LoaderTuple tuple, int sampleSize) {
+    public ScaledBitmap loadBitmapFromCache(CachedAppAssetLoader.LoaderTuple tuple) {
         File file = getFile(tuple.computer.uuid, tuple.app.getAppId());
 
         // Don't bother with anything if it doesn't exist
@@ -73,69 +48,30 @@ public class DiskAssetLoader {
             return null;
         }
 
-        Bitmap bmp;
+        final ScaledBitmap scaledBitmap = new ScaledBitmap();
+        try {
+            scaledBitmap.bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), new ImageDecoder.OnHeaderDecodedListener() {
+                @Override
+                public void onHeaderDecoded(ImageDecoder imageDecoder, ImageDecoder.ImageInfo imageInfo, ImageDecoder.Source source) {
+                    scaledBitmap.originalWidth = imageInfo.getSize().getWidth();
+                    scaledBitmap.originalHeight = imageInfo.getSize().getHeight();
 
-        // For OSes prior to P, we have to use the ugly BitmapFactory API
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            // Lookup bounds of the downloaded image
-            BitmapFactory.Options decodeOnlyOptions = new BitmapFactory.Options();
-            decodeOnlyOptions.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getAbsolutePath(), decodeOnlyOptions);
-            if (decodeOnlyOptions.outWidth <= 0 || decodeOnlyOptions.outHeight <= 0) {
-                // Dimensions set to -1 on error. Return value always null.
-                return null;
-            }
-
-            LimeLog.info("Tuple "+tuple+" has cached art of size: "+decodeOnlyOptions.outWidth+"x"+decodeOnlyOptions.outHeight);
-
-            // Load the image scaled to the appropriate size
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = calculateInSampleSize(decodeOnlyOptions,
-                    STANDARD_ASSET_WIDTH / sampleSize,
-                    STANDARD_ASSET_HEIGHT / sampleSize);
-            if (isLowRamDevice) {
-                options.inPreferredConfig = Bitmap.Config.RGB_565;
-                options.inDither = true;
-            }
-            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                options.inPreferredConfig = Bitmap.Config.HARDWARE;
-            }
-
-            bmp = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-            if (bmp != null) {
-                LimeLog.info("Tuple "+tuple+" decoded from disk cache with sample size: "+options.inSampleSize);
-                return new ScaledBitmap(decodeOnlyOptions.outWidth, decodeOnlyOptions.outHeight, bmp);
-            }
-        }
-        else {
-            // On P, we can get a bitmap back in one step with ImageDecoder
-            final ScaledBitmap scaledBitmap = new ScaledBitmap();
-            try {
-                scaledBitmap.bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), new ImageDecoder.OnHeaderDecodedListener() {
-                    @Override
-                    public void onHeaderDecoded(ImageDecoder imageDecoder, ImageDecoder.ImageInfo imageInfo, ImageDecoder.Source source) {
-                        scaledBitmap.originalWidth = imageInfo.getSize().getWidth();
-                        scaledBitmap.originalHeight = imageInfo.getSize().getHeight();
-
-                        float scale = Math.min((float) STANDARD_ASSET_WIDTH / scaledBitmap.originalWidth,
-                                (float) STANDARD_ASSET_HEIGHT / scaledBitmap.originalHeight);
-                        if (scale < 1f) {
-                            imageDecoder.setTargetSize(Math.max(1, Math.round(scaledBitmap.originalWidth * scale)),
-                                    Math.max(1, Math.round(scaledBitmap.originalHeight * scale)));
-                        }
-                        if (isLowRamDevice) {
-                            imageDecoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_LOW_RAM);
-                        }
+                    float scale = Math.min((float) STANDARD_ASSET_WIDTH / scaledBitmap.originalWidth,
+                            (float) STANDARD_ASSET_HEIGHT / scaledBitmap.originalHeight);
+                    if (scale < 1f) {
+                        imageDecoder.setTargetSize(Math.max(1, Math.round(scaledBitmap.originalWidth * scale)),
+                                Math.max(1, Math.round(scaledBitmap.originalHeight * scale)));
                     }
-                });
-                return scaledBitmap;
-            } catch (IOException e) {
-                e.printStackTrace();
-                return null;
-            }
+                    if (isLowRamDevice) {
+                        imageDecoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_LOW_RAM);
+                    }
+                }
+            });
+            return scaledBitmap;
+        } catch (IOException e) {
+            e.printStackTrace();
+            return null;
         }
-
-        return null;
     }
 
     public File getFile(String computerUuid, int appId) {

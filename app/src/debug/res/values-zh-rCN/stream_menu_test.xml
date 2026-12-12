@@ -3,5 +3,4 @@
     <string name="miuix_stream_menu_test">串流菜单测试</string>
     <string name="miuix_stream_menu_open">打开串流菜单</string>
     <string name="miuix_stream_menu_simulated">模拟操作：%1$s</string>
-    <string name="miuix_stream_simulated_statistics">模拟性能信息</string>
 </resources>

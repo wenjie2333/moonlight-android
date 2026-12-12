@@ -26,10 +26,10 @@ class StreamBitrateSession(
 ) {
     data class Feedback(
         val sampledAtMs: Long,
-        val frameLossPercent: Float,
+        val packetLossPercent: Float,
         val roundTripMs: Int,
-        val receivedFps: Float,
-        val lostFrames: Int,
+        val decodedFps: Float,
+        val totalDrops: Long,
     )
 
     private var job: Job? = null
@@ -38,7 +38,7 @@ class StreamBitrateSession(
     @Volatile private var configured = false
 
     val activeAutomaticBitrateKbps: Int
-        get() = if (configured) currentKbps else 0
+        get() = if (configured && !stopped) currentKbps else 0
 
     fun isSupported(): Boolean =
         request("api/abr/capabilities")?.optBoolean("supported") == true
@@ -46,34 +46,46 @@ class StreamBitrateSession(
     fun start(initialKbps: Int, feedbackSource: Supplier<Feedback?>, onUnavailable: Runnable) {
         if (!automatic || stopped) return
         job = CoroutineScope(Dispatchers.IO).launch {
-            var enabled = false
-            for (attempt in 1..4) {
-                delay(1000)
-                enabled = configure(settingKbps, initialKbps)
-                if (enabled) break
-            }
-            if (!isActive) return@launch
-            if (!enabled) {
-                LimeLog.warning("Adaptive bitrate could not be enabled for the current stream")
-                onUnavailable.run()
-                return@launch
-            }
-
             var lastSampleMs = 0L
+            var reportedDrops = 0L
             var failures = 0
+            var interrupted = false
+            var enabled = false
             while (isActive) {
-                delay(1000)
-                val sample = feedbackSource.get() ?: continue
-                if (sample.sampledAtMs <= lastSampleMs ||
-                    SystemClock.uptimeMillis() - sample.sampledAtMs > 2500
-                ) continue
-                lastSampleMs = sample.sampledAtMs
-                val accepted = sendFeedback(sample)
-                if (!isActive) return@launch
-                if (!accepted) {
-                    if (++failures == 3) onUnavailable.run()
-                } else {
+                delay(if (interrupted) 3000L else 1000L)
+                if (!enabled) {
+                    enabled = configure(settingKbps, initialKbps)
+                    if (!isActive) return@launch
+                    if (!enabled) {
+                        if (++failures >= 4 && !interrupted) {
+                            interrupted = true
+                            onUnavailable.run()
+                        }
+                        continue
+                    }
                     failures = 0
+                }
+
+                val sample = feedbackSource.get() ?: continue
+                if (SystemClock.uptimeMillis() - sample.sampledAtMs > 2500) {
+                    configured = false
+                    continue
+                }
+                if (sample.sampledAtMs <= lastSampleMs) continue
+                lastSampleMs = sample.sampledAtMs
+                val accepted = sendFeedback(sample, sample.totalDrops - reportedDrops)
+                if (!isActive) return@launch
+                if (accepted) {
+                    if (interrupted) LimeLog.info("Adaptive bitrate feedback restored")
+                    reportedDrops = sample.totalDrops
+                    configured = true
+                    interrupted = false
+                    failures = 0
+                } else if (++failures >= 3) {
+                    configured = false
+                    enabled = false
+                    if (!interrupted) onUnavailable.run()
+                    interrupted = true
                 }
             }
         }
@@ -86,23 +98,23 @@ class StreamBitrateSession(
             .put("maxBitrate", maxKbps)
             .put("mode", "balanced")
         val result = request("api/abr", configuration)
-        if (result?.optBoolean("success") != true || !result.optBoolean("bitrateApplied", true)) return false
+        if (result?.optBoolean("success") != true || !result.optBoolean("enabled", true) ||
+            !result.optBoolean("bitrateApplied", true)) return false
         currentKbps = result.optInt("initialBitrate", fallbackKbps.coerceAtMost(maxKbps))
-        configured = true
         LimeLog.info("Adaptive bitrate configured: ${currentKbps} Kbps, ceiling ${result.optInt("maxBitrate", maxKbps)} Kbps")
         return true
     }
 
-    private fun sendFeedback(sample: Feedback): Boolean {
-        // Use loss of complete video frames as the signal available in Moonlight's decoder.
+    private fun sendFeedback(sample: Feedback, droppedFrames: Long): Boolean {
         val feedback = JSONObject()
-            .put("packetLoss", sample.frameLossPercent.toDouble())
+            .put("packetLoss", sample.packetLossPercent.toDouble())
             .put("rttMs", sample.roundTripMs)
-            .put("decodeFps", sample.receivedFps.toDouble())
-            .put("droppedFrames", sample.lostFrames)
+            .put("decodeFps", sample.decodedFps.toDouble())
+            .put("droppedFrames", droppedFrames.coerceIn(0L, Int.MAX_VALUE.toLong()))
             .put("currentBitrate", currentKbps)
         val result = request("api/abr/feedback", feedback)
-        if (result == null || !result.optBoolean("bitrateApplied", true)) return false
+        if (result == null || result.has("error") || !result.optBoolean("success", true) ||
+            !result.optBoolean("bitrateApplied", result.has("newBitrate"))) return false
         // Foundation applies the new bitrate itself before returning the response.
         val next = result.optInt("newBitrate", currentKbps)
         if (next > 0 && next != currentKbps) {

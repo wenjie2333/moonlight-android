@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
+import com.limelight.binding.input.virtual_keyboard.KeyboardDraftStore
 import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutStore
 import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -26,16 +27,19 @@ class StreamKeyboardEditor(
     private val store = KeyboardLayoutStore(context)
     private val original = keys.currentLayout()
     private val originalVisibility = keys.currentLayerVisibility()
-    private var layout by mutableStateOf(original)
+    private val draftStore = KeyboardDraftStore(context, "stream")
+    private var layout by mutableStateOf(draftStore.read(original.id) ?: original)
     private var confirmExit by mutableStateOf(false)
     private val session = KeyboardEditorSession(readLayout = { layout }, writeLayout = {
         keys.editLayout(it)
         layout = it
-    }).apply { selectLayer(keys.editableKeys().firstOrNull()?.first ?: original.layers.first().id) }
+    })
     private val view = ComposeView(context)
 
     init {
         keys.setEditingMode(true)
+        keys.editLayout(layout)
+        session.selectLayer(keys.editableKeys().firstOrNull()?.first ?: layout.layers.first().id)
         view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         view.setContent {
             MoonlightTheme {
@@ -73,10 +77,22 @@ class StreamKeyboardEditor(
         }
     }
 
-    fun discard() = close(saved = false)
+    fun suspendEditing() {
+        if (layout != original) draftStore.write(layout) else draftStore.remove(layout.id)
+        close(saved = false)
+    }
+
+    private fun discard() {
+        draftStore.remove(layout.id)
+        close(saved = false)
+    }
 
     private fun save() {
-        store.save(layout)
+        if (!store.save(layout)) {
+            Toast.makeText(context, R.string.miuix_keys_store_unreadable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        draftStore.remove(layout.id)
         Toast.makeText(context, R.string.miuix_keys_saved, Toast.LENGTH_SHORT).show()
         close(saved = true)
     }

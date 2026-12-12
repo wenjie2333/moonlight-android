@@ -51,6 +51,7 @@ import com.limelight.AppView
 import com.limelight.PcView
 import com.limelight.R
 import com.limelight.grid.AppGridAdapter
+import com.limelight.grid.assets.CachedAppAssetLoader
 import com.limelight.grid.PcGridAdapter
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
@@ -270,7 +271,10 @@ private fun GameCard(
                     view.onArtChanged = { art = it }
                     adapter.bindBoxArt(entry.app, view, view.placeholder)
                 },
-                onRelease = { it.onArtChanged = null },
+                onRelease = {
+                    it.onArtChanged = null
+                    CachedAppAssetLoader.releaseImage(it)
+                },
             )
             if (cover != null) {
                 GameCover(cover, accent, footerHeight, Modifier.matchParentSize())

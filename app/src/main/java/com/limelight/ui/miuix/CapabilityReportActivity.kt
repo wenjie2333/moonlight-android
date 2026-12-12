@@ -11,7 +11,7 @@ import android.media.MediaFormat
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
-import androidx.activity.ComponentActivity
+import com.limelight.utils.LocalizedActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 
-class CapabilityReportActivity : ComponentActivity() {
+class CapabilityReportActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

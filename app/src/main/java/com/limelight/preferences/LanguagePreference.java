@@ -33,6 +33,7 @@ public class LanguagePreference extends ListPreference {
     }
 
     public boolean openSystemLanguageSettings() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return false;
         try {
             Intent intent = new Intent(Settings.ACTION_APP_LOCALE_SETTINGS);
             intent.addCategory(Intent.CATEGORY_DEFAULT);

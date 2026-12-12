@@ -40,6 +40,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
                    moonlight-common-c/enet/protocol.c \
                    moonlight-common-c/enet/unix.c \
                    moonlight-common-c/enet/win32.c \
+                   video_packet_stats.c \
                    simplejni.c \
                    callbacks.c \
                    hdr_sdp.c \
@@ -63,7 +64,7 @@ LOCAL_LDLIBS := -llog -ldl
 
 LOCAL_STATIC_LIBRARIES := libopus libcrypto cpufeatures
 LOCAL_LDFLAGS += -Wl,--exclude-libs,ALL
-LOCAL_LDFLAGS += -Wl,--wrap=getSdpPayloadForStreamConfig -Wl,--wrap=parseRtspMessage
+LOCAL_LDFLAGS += -Wl,--wrap=getSdpPayloadForStreamConfig -Wl,--wrap=parseRtspMessage -Wl,--wrap=RtpvInitializeQueue -Wl,--wrap=RtpvAddPacket
 
 LOCAL_BRANCH_PROTECTION := standard
 

@@ -22,9 +22,8 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.SpinnerDialog;
-import com.limelight.utils.UiHelper;
 
-import androidx.activity.ComponentActivity;
+import com.limelight.utils.LocalizedActivity;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
@@ -34,7 +33,7 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.widget.Toast;
 
-public class AddComputerManually extends ComponentActivity {
+public class AddComputerManually extends LocalizedActivity {
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final LinkedBlockingQueue<String> computersToAdd = new LinkedBlockingQueue<>();
     private Thread addThread;
@@ -263,7 +262,6 @@ public class AddComputerManually extends ComponentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        UiHelper.setLocale(this);
 
         AddHostUi.attach(this, computersToAdd::add);
 

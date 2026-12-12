@@ -108,37 +108,67 @@ internal class KeyboardLayoutStore(context: Context) {
     private val prefs = context.getSharedPreferences("virtual-keyboard", Context.MODE_PRIVATE)
     private val template = defaultKeyboardLayout(context)
 
+    private fun decode(value: JSONObject): KeyboardLayout? =
+        runCatching { KeyboardLayoutJson.decodeMoonlight(value) }.getOrNull()
+
+    private fun records(): JSONArray? = runCatching { JSONArray(prefs.getString("layouts", "[]")) }.getOrNull()
+
     fun layouts(): List<KeyboardLayout> {
-        val values = runCatching { JSONArray(prefs.getString("layouts", "[]")) }.getOrElse { JSONArray() }
-        val imported = (0 until values.length()).mapNotNull { index ->
-            runCatching { KeyboardLayoutJson.decodeMoonlight(values.getJSONObject(index)) }.getOrNull()
+        val values = records() ?: return listOf(template)
+        val saved = (0 until values.length()).mapNotNull { index ->
+            values.optJSONObject(index)?.let(::decode)
         }
-        return if (imported.any { it.id == template.id }) imported else listOf(template) + imported
+        return if (saved.any { it.id == template.id }) saved else listOf(template) + saved
     }
 
     fun active(): KeyboardLayout {
         val selected = prefs.getString("active", template.id)
-        val layouts = layouts()
-        return layouts.firstOrNull { it.id == selected } ?: layouts.first()
+        return layouts().firstOrNull { it.id == selected } ?: template
     }
 
-    fun save(layout: KeyboardLayout, activate: Boolean = true) {
-        val current = layouts()
-        val updated = if (current.any { it.id == layout.id }) current.map { if (it.id == layout.id) layout else it }
-        else current + layout
-        write(updated, if (activate) layout.id else active().id)
+    fun save(layout: KeyboardLayout) = update(layout.id, layout)
+
+    fun remove(id: String) = id != template.id && update(id, null)
+
+    // Keep unrecognized records intact, including layouts from newer versions.
+    // If the container itself is unreadable, refuse to overwrite it.
+    private fun update(id: String, layout: KeyboardLayout?): Boolean = synchronized(prefs) {
+        val values = records() ?: return false
+        val index = (0 until values.length()).firstOrNull { index ->
+            val record = values.optJSONObject(index)
+            record != null && record.optString("id") == id && decode(record) != null
+        }
+        val editor = prefs.edit()
+        if (layout == null) {
+            if (index == null) return false
+            values.remove(index)
+            if (prefs.getString("active", null) == id) editor.putString("active", template.id)
+        } else {
+            values.put(index ?: values.length(), KeyboardLayoutJson.encode(layout))
+            editor.putString("active", id)
+        }
+        editor.putString("layouts", values.toString()).apply()
+        true
+    }
+}
+
+// Store drafts outside the Activity bundle so large layouts cannot overflow Binder.
+internal class KeyboardDraftStore(context: Context, scope: String) {
+    private val prefs = context.getSharedPreferences("virtual-keyboard-drafts-$scope", Context.MODE_PRIVATE)
+
+    fun read(id: String): KeyboardLayout? = runCatching {
+        val json = prefs.getString(id, null) ?: return null
+        KeyboardLayoutJson.decodeMoonlight(JSONObject(json)).takeIf { it.id == id }
+    }.getOrNull()
+
+    fun readAll() = prefs.all.keys.mapNotNull(::read).associateBy { it.id }
+
+    fun write(layout: KeyboardLayout) {
+        prefs.edit().putString(layout.id, KeyboardLayoutJson.encode(layout).toString()).apply()
     }
 
     fun remove(id: String) {
-        if (id == template.id) return
-        val activeId = active().id
-        write(layouts().filterNot { it.id == id }, if (activeId == id) template.id else activeId)
-    }
-
-    private fun write(layouts: List<KeyboardLayout>, activeId: String) {
-        val json = JSONArray()
-        layouts.forEach { json.put(KeyboardLayoutJson.encode(it)) }
-        prefs.edit().putString("layouts", json.toString()).putString("active", activeId).apply()
+        prefs.edit().remove(id).apply()
     }
 }
 

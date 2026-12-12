@@ -4,6 +4,7 @@
 // Adapted from the Miuix Demo's OS3 background for Moonlight's About page.
 package com.limelight.ui.miuix
 
+import android.os.Build
 import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -44,7 +45,7 @@ internal fun rememberAboutBackgroundShader(): RuntimeShader? = remember {
 @Composable
 internal fun AboutBackground(shader: RuntimeShader?, dark: Boolean, modifier: Modifier = Modifier) {
     val surface = MiuixTheme.colorScheme.surface
-    if (shader == null) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || shader == null) {
         Spacer(modifier.drawWithCache { onDrawBehind { drawRect(surface) } })
         return
     }
