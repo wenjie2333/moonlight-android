@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <Limelight.h>
+#include "hdr_sdp.h"
 
 #include <opus_multistream.h>
 #include <android/log.h>
@@ -21,8 +22,6 @@ static pthread_once_t JniEnvKeyInitOnce = PTHREAD_ONCE_INIT;
 static jclass GlobalBridgeClass;
 static jmethodID BridgeDrSetupMethod;
 
-void setStreamHdrRequest(bool foundation, int mode);
-int getNegotiatedDynamicHdrFormat(void);
 static jmethodID BridgeDrStartMethod;
 static jmethodID BridgeDrStopMethod;
 static jmethodID BridgeDrCleanupMethod;
@@ -159,13 +158,8 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
         DecodedFrameBuffer = (*env)->NewGlobalRef(env, (*env)->NewByteArray(env, decodeUnit->fullLength));
     }
 
-    PLENTRY currentEntry;
-    int offset;
-
-    currentEntry = decodeUnit->bufferList;
-    offset = 0;
-    while (currentEntry != NULL) {
-        // Submit parameter set NALUs separately from picture data
+    // Submit parameter sets first so they cannot overwrite prefix SEI in the frame buffer.
+    for (PLENTRY currentEntry = decodeUnit->bufferList; currentEntry != NULL; currentEntry = currentEntry->next) {
         if (currentEntry->bufferType != BUFFER_TYPE_PICDATA) {
             // Use the beginning of the buffer each time since this is a separate
             // invocation of the decoder each time.
@@ -184,12 +178,15 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
                 return ret;
             }
         }
-        else {
+    }
+
+    int offset = 0;
+    for (PLENTRY currentEntry = decodeUnit->bufferList; currentEntry != NULL; currentEntry = currentEntry->next) {
+        if (currentEntry->bufferType == BUFFER_TYPE_PICDATA) {
             (*env)->SetByteArrayRegion(env, DecodedFrameBuffer, offset, currentEntry->length, (jbyte*)currentEntry->data);
             offset += currentEntry->length;
         }
 
-        currentEntry = currentEntry->next;
     }
 
     ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitDecodeUnitMethod,

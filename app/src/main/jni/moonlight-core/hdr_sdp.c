@@ -1,5 +1,6 @@
 #include "Limelight-internal.h"
 #include "Rtsp.h"
+#include "hdr_sdp.h"
 
 enum {
     HDR10_PLUS = 1,
@@ -92,6 +93,10 @@ int __wrap_parseRtspMessage(PRTSP_MESSAGE message, char* bytes, int length) {
         const char* format = getOptionContent(message->options, "X-SS-Dynamic-HDR");
         if (format != NULL) {
             negotiatedFormat = atoi(format);
+            if (request == HDR10_PLUS && negotiatedFormat == HDR10_PLUS &&
+                (NegotiatedVideoFormat & VIDEO_FORMAT_H265_MAIN10) != 0) {
+                VideoCallbacks.capabilities |= CAPABILITY_PRESERVE_HEVC_SEI;
+            }
             Limelog("Dynamic HDR negotiation: requested=%d, host=%d\n", request, negotiatedFormat);
         }
     }

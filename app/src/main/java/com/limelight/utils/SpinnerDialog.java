@@ -11,22 +11,26 @@ public class SpinnerDialog implements Runnable {
     private final String message;
     private final Activity activity;
     private MiuixProgress progress;
-    private final boolean finish;
+    private final Runnable cancelAction;
 
     private static final ArrayList<SpinnerDialog> rundownDialogs = new ArrayList<>();
 
-    private SpinnerDialog(Activity activity, String title, String message, boolean finish)
+    private SpinnerDialog(Activity activity, String title, String message, Runnable cancelAction)
     {
         this.activity = activity;
         this.title = title;
         this.message = message;
         this.progress = null;
-        this.finish = finish;
+        this.cancelAction = cancelAction;
     }
 
     public static SpinnerDialog displayDialog(Activity activity, String title, String message, boolean finish)
     {
-        SpinnerDialog spinner = new SpinnerDialog(activity, title, message, finish);
+        return displayDialog(activity, title, message, finish ? activity::finish : null);
+    }
+
+    public static SpinnerDialog displayDialog(Activity activity, String title, String message, Runnable cancelAction) {
+        SpinnerDialog spinner = new SpinnerDialog(activity, title, message, cancelAction);
         activity.runOnUiThread(spinner);
         return spinner;
     }
@@ -73,7 +77,7 @@ public class SpinnerDialog implements Runnable {
 
         if (progress == null)
         {
-            progress = new MiuixProgress(activity, title, message, finish ? this::onCancel : null);
+            progress = new MiuixProgress(activity, title, message, cancelAction != null ? this::onCancel : null);
 
             synchronized (rundownDialogs) {
                 rundownDialogs.add(this);
@@ -94,7 +98,6 @@ public class SpinnerDialog implements Runnable {
             rundownDialogs.remove(this);
         }
 
-        // This will only be called if finish was true, so we don't need to check again
-        activity.finish();
+        cancelAction.run();
     }
 }

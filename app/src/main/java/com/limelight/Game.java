@@ -173,7 +173,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     private boolean restoreInputAfterBackground;
     private boolean backgroundServiceStarted;
     private boolean replacingStream;
-    private boolean applyingDisplaySettings;
+    private boolean recreatingStream;
     private StreamDisplaySettings displayOverride;
     private int streamBitrateKbps;
     private boolean displayMobileBitrate;
@@ -296,7 +296,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             showReconnectSpinner(reconnectAttempt);
         } else {
             spinner = SpinnerDialog.displayDialog(this, getString(R.string.conn_establishing_title),
-                    getString(R.string.conn_establishing_msg), true);
+                    getString(R.string.conn_establishing_msg), this::cancelConnection);
         }
 
         // Read the stream preferences
@@ -1040,9 +1040,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             state.putSerializable(STATE_DISPLAY_SETTINGS, displayOverride);
             state.putBoolean(STATE_DISPLAY_MOBILE_BITRATE, displayMobileBitrate);
             int attempt = reconnectAttempt;
-            if (applyingDisplaySettings) {
-                attempt = 1;
-            } else if (nextReconnectAttempt != 0) {
+            if (nextReconnectAttempt != 0) {
                 attempt = nextReconnectAttempt;
             } else if (connected && prefConfig.backgroundStreamBehavior != BackgroundStreamBehavior.DISCONNECT) {
                 attempt = 1;
@@ -1096,7 +1094,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     @Override
     protected void onStop() {
         super.onStop();
-        if (applyingDisplaySettings) {
+        if (recreatingStream) {
             stopConnection();
             return;
         }
@@ -1652,10 +1650,8 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
         }
         displayMobileBitrate = usingMobileBitrate;
         displayOverride = settings;
-        applyingDisplaySettings = true;
-        reconnectHandler.removeCallbacks(reconnect);
-        stopConnection();
-        recreate();
+        nextReconnectAttempt = 1;
+        recreateForReconnect();
     }
 
     private void refreshPerformanceDisplay() {
@@ -2765,7 +2761,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
 
     private void showReconnectSpinner(int attempt) {
         spinner = SpinnerDialog.displayDialog(this, getString(R.string.miuix_reconnecting_title),
-                getString(R.string.miuix_reconnect_attempt, attempt, MAX_RECONNECT_ATTEMPTS), true);
+                getString(R.string.miuix_reconnect_attempt, attempt, MAX_RECONNECT_ATTEMPTS), this::cancelConnection);
     }
 
     private void dismissConnectionSpinner() {
@@ -2776,7 +2772,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     }
 
     private void scheduleReconnect() {
-        if (!resumed || nextReconnectAttempt == 0 || disconnectRequested || isFinishing() || isDestroyed()) {
+        if (!resumed || recreatingStream || nextReconnectAttempt == 0 || disconnectRequested || isFinishing() || isDestroyed()) {
             return;
         }
         if (spinner == null) {
@@ -2787,7 +2783,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
     }
 
     private void reconnectWhenReady() {
-        if (!resumed || nextReconnectAttempt == 0 || disconnectRequested || isFinishing() || isDestroyed()) {
+        if (!resumed || recreatingStream || nextReconnectAttempt == 0 || disconnectRequested || isFinishing() || isDestroyed()) {
             return;
         }
         if (SystemClock.uptimeMillis() < waitForNetworkUntil &&
@@ -2796,7 +2792,24 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             return;
         }
         LimeLog.info("Reconnecting to the existing stream, attempt " + nextReconnectAttempt);
+        recreateForReconnect();
+    }
+
+    private void recreateForReconnect() {
+        // The old Activity loses its surface during recreation, even with background disconnect enabled.
+        recreatingStream = true;
+        reconnectHandler.removeCallbacks(reconnect);
+        dismissConnectionSpinner();
+        stopConnection();
         recreate();
+    }
+
+    private void cancelConnection() {
+        disconnectRequested = true;
+        nextReconnectAttempt = 0;
+        reconnectHandler.removeCallbacks(reconnect);
+        stopConnection();
+        finish();
     }
 
     private boolean retryConnection() {
@@ -3138,6 +3151,9 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface changed before creation!");
         }
 
+        if (disconnectRequested || isFinishing() || recreatingStream || replacingStream) {
+            return;
+        }
         if (!attemptedConnection) {
             attemptedConnection = true;
 
@@ -3205,6 +3221,9 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface destroyed before creation!");
         }
         surfaceCreated = false;
+        if (recreatingStream || replacingStream) {
+            return;
+        }
 
         if (attemptedConnection) {
             if (canKeepStreamConnected()) {
@@ -3217,7 +3236,7 @@ public class Game extends ComponentActivity implements SurfaceHolder.Callback,
             decoderRenderer.prepareForStop();
             retainStreamForReturn();
             stopConnection();
-            if (!replacingStream && prefConfig.backgroundStreamBehavior == BackgroundStreamBehavior.DISCONNECT) {
+            if (prefConfig.backgroundStreamBehavior == BackgroundStreamBehavior.DISCONNECT) {
                 // The Surface can be destroyed without onStop() when the task is reopened quickly.
                 finish();
             } else {

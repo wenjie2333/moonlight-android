@@ -416,7 +416,10 @@ public class NvConnection {
     
     private boolean launchNotRunningApp(NvHTTP h, ConnectionContext context)
             throws IOException, XmlPullParserException {
-        // Launch the app since it's not running
+        // Quitting the previous app may have blocked while the user cancelled the connection.
+        if (stopRequested.getCount() == 0) {
+            return false;
+        }
         if (!h.launchApp(context, "launch", context.streamConfig.getApp().getAppId(), context.negotiatedHdr)) {
             context.connListener.displayMessage("Failed to launch application");
             return false;
@@ -449,7 +452,9 @@ public class NvConnection {
 
             try {
                 if (!startApp()) {
-                    context.connListener.stageFailed(appName, 0, 0);
+                    if (stopRequested.getCount() != 0) {
+                        context.connListener.stageFailed(appName, 0, 0);
+                    }
                     return;
                 }
                 context.connListener.stageComplete(appName);
