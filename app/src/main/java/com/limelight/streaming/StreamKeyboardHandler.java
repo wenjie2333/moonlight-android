@@ -27,6 +27,7 @@ public final class StreamKeyboardHandler {
     private final PressedInputs modifierKeys = new PressedInputs();
     private int modifierFlags;
     private boolean waitingForAllModifiersUp = false;
+    private int shortcutDevice;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
 
     public StreamKeyboardHandler(NvConnection conn, KeyboardTranslator keyboardTranslator, StreamInputState state,
@@ -54,6 +55,7 @@ public final class StreamKeyboardHandler {
     }
 
     public void removeDevice(int deviceId) {
+        if (deviceId != shortcutDevice && !modifierKeys.hasDevice(deviceId)) return;
         modifierKeys.removeDevice(deviceId, key -> {});
         modifierFlags = modifierKeys.combinedMask(StreamKeyboardHandler::modifierMask);
         waitingForAllModifiersUp = false;
@@ -114,6 +116,7 @@ public final class StreamKeyboardHandler {
                 case KeyEvent.KEYCODE_M:
                     // Remember that a special key combo was activated, so we can consume all key
                     // events until the modifiers come up
+                    shortcutDevice = deviceId;
                     specialKeyCode = androidKeyCode;
                     waitingForAllModifiersUp = true;
                     return true;

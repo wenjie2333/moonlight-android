@@ -70,10 +70,15 @@ public final class StreamReconnectController {
     }
 
     public static boolean canRetryStage(int attempt, String stage, int portFlags, int errorCode) {
-        // At the RTSP stage the host has already launched the app. Retry by resuming it.
-        if (attempt == 0 && !"RTSP handshake".equals(stage)) return false;
-        return (attempt > 0 && errorCode == NvConnection.RESUME_NETWORK_ERROR) ||
-                (portFlags != 0 && StreamNetworkMonitor.isNetworkTermination(errorCode));
+        if (errorCode == NvConnection.QUERY_NETWORK_ERROR || errorCode == NvConnection.RESUME_NETWORK_ERROR) {
+            return true;
+        }
+        if (errorCode == 0 || !StreamNetworkMonitor.isNetworkTermination(errorCode)) return false;
+        // Native audio/video stages have no port flags. Generic -1 can also mean decoder failure.
+        if ("video stream establishment".equals(stage) || "audio stream establishment".equals(stage) ||
+                "audio stream initialization".equals(stage)) return errorCode != -1;
+        return portFlags != 0 && (attempt > 0 || "RTSP handshake".equals(stage) ||
+                "control stream establishment".equals(stage));
     }
 
     static int nextAttempt(int current, boolean connected, long elapsedMs) {

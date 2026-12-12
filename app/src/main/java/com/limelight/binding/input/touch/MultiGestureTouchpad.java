@@ -7,11 +7,14 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 import com.limelight.nvstream.NvConnection;
+import com.limelight.streaming.StreamMouseButtons;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.StreamView;
 
 public final class MultiGestureTouchpad implements MultiGestureTouchContext.Listener {
+    private final Object mouseSource = new Object();
+    private final StreamMouseButtons mouseButtons;
     private final NvConnection connection;
     private final StreamView video;
     private final View viewport;
@@ -27,8 +30,9 @@ public final class MultiGestureTouchpad implements MultiGestureTouchContext.List
     private float scrollRemainder;
     private byte pendingButton;
 
-    public MultiGestureTouchpad(NvConnection connection, StreamView video, PreferenceConfiguration preferences) {
+    public MultiGestureTouchpad(NvConnection connection, StreamMouseButtons mouseButtons, StreamView video, PreferenceConfiguration preferences) {
         this.connection = connection;
+        this.mouseButtons = mouseButtons;
         this.video = video;
         this.preferences = preferences;
         viewport = (View) video.getParent();
@@ -116,7 +120,7 @@ public final class MultiGestureTouchpad implements MultiGestureTouchContext.List
     private void click(byte button) {
         releasePendingClick();
         sendCursorPosition();
-        connection.sendMouseButtonDown(button);
+        mouseButtons.send(mouseSource, button, true);
         pendingButton = button;
         handler.postDelayed(releaseClick, 100);
     }
@@ -124,7 +128,7 @@ public final class MultiGestureTouchpad implements MultiGestureTouchContext.List
     private void releasePendingClick() {
         handler.removeCallbacks(releaseClick);
         if (pendingButton != 0) {
-            connection.sendMouseButtonUp(pendingButton);
+            mouseButtons.send(mouseSource, pendingButton, false);
             pendingButton = 0;
         }
     }

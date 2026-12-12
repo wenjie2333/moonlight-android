@@ -36,6 +36,10 @@ public final class StreamInputCaptureController {
         return cursorVisible;
     }
 
+    public boolean grabbedBeforeBackground(boolean menuOpen, boolean beforeMenu) {
+        return menuOpen || virtualInput.hasInputSurface() ? beforeMenu : grabbedInput;
+    }
+
     public boolean isGrabbed() {
         return grabbedInput;
     }

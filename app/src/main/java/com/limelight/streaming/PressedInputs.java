@@ -9,22 +9,29 @@ import java.util.function.IntUnaryOperator;
 
 // Only the first press and last release of a host key should reach the stream.
 final class PressedInputs {
-    private final Map<Integer, Set<Integer>> owners = new HashMap<>();
+    private final Map<Integer, Set<Object>> owners = new HashMap<>();
 
-    boolean change(int deviceId, int key, boolean down) {
+    boolean change(Object deviceId, int key, boolean down) {
         if (down) {
-            Set<Integer> devices = owners.computeIfAbsent(key, ignored -> new HashSet<>());
+            Set<Object> devices = owners.computeIfAbsent(key, ignored -> new HashSet<>());
             return devices.add(deviceId) && devices.size() == 1;
         }
-        Set<Integer> devices = owners.get(key);
+        Set<Object> devices = owners.get(key);
         if (devices == null || !devices.remove(deviceId) || !devices.isEmpty()) return false;
         owners.remove(key);
         return true;
     }
 
-    void removeDevice(int deviceId, IntConsumer release) {
+    boolean hasDevice(int deviceId) {
+        for (Set<Object> devices : owners.values()) {
+            if (devices.contains(deviceId)) return true;
+        }
+        return false;
+    }
+
+    void removeDevice(Object deviceId, IntConsumer release) {
         owners.entrySet().removeIf(entry -> {
-            Set<Integer> devices = entry.getValue();
+            Set<Object> devices = entry.getValue();
             if (!devices.remove(deviceId) || !devices.isEmpty()) return false;
             release.accept(entry.getKey());
             return true;

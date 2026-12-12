@@ -16,6 +16,7 @@ import com.limelight.ui.StreamView;
 
 public final class StreamTouchDispatcher {
     private final NvConnection conn;
+    private final StreamMouseButtons mouseButtons;
     private final StreamView streamView;
     private final PreferenceConfiguration prefConfig;
     private final Runnable toggleKeyboard;
@@ -32,9 +33,10 @@ public final class StreamTouchDispatcher {
 
     private static final int THREE_FINGER_TAP_THRESHOLD = 300;
 
-    public StreamTouchDispatcher(NvConnection conn, StreamView streamView, PreferenceConfiguration prefConfig,
+    public StreamTouchDispatcher(NvConnection conn, StreamMouseButtons mouseButtons, StreamView streamView, PreferenceConfiguration prefConfig,
                                  TouchEventMapper mapper, Runnable toggleKeyboard) {
         this.conn = conn;
+        this.mouseButtons = mouseButtons;
         this.streamView = streamView;
         this.prefConfig = prefConfig;
         this.toggleKeyboard = toggleKeyboard;
@@ -76,7 +78,7 @@ public final class StreamTouchDispatcher {
             multiGestureTouchpad = null;
         }
         if (mode == TouchscreenMode.TRACKPAD_GESTURES) {
-            multiGestureTouchpad = new MultiGestureTouchpad(conn, streamView, prefConfig);
+            multiGestureTouchpad = new MultiGestureTouchpad(conn, mouseButtons, streamView, prefConfig);
         }
         threeFingerDownTime = 0;
         prefConfig.touchscreenMode = mode;
@@ -86,8 +88,8 @@ public final class StreamTouchDispatcher {
                 touchContextMap[i].cancelTouch();
             }
             touchContextMap[i] = mode.usesRelativeTouchContext()
-                    ? new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamView, prefConfig, mode)
-                    : new AbsoluteTouchContext(conn, i, streamView, mode == TouchscreenMode.SWAPPED_MOUSE);
+                    ? new RelativeTouchContext(conn, mouseButtons, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamView, prefConfig, mode)
+                    : new AbsoluteTouchContext(conn, mouseButtons, i, streamView, mode == TouchscreenMode.SWAPPED_MOUSE);
         }
     }
 

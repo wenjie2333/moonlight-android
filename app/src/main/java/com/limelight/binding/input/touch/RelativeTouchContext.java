@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.view.View;
 
 import com.limelight.nvstream.NvConnection;
+import com.limelight.streaming.StreamMouseButtons;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
@@ -25,6 +26,8 @@ public class RelativeTouchContext implements TouchContext {
     private int pointerCount;
     private int maxPointerCountInGesture;
 
+    private final Object mouseSource = new Object();
+    private final StreamMouseButtons mouseButtons;
     private final NvConnection conn;
     private final int actionIndex;
     private final int referenceWidth;
@@ -50,7 +53,7 @@ public class RelativeTouchContext implements TouchContext {
 
             // We haven't been cancelled before the timer expired so begin dragging
             confirmedDrag = true;
-            conn.sendMouseButtonDown(getMouseButtonIndex());
+            mouseButtons.send(mouseSource, getMouseButtonIndex(), true);
         }
     };
 
@@ -63,11 +66,12 @@ public class RelativeTouchContext implements TouchContext {
 
     private static final int SCROLL_SPEED_FACTOR = 5;
 
-    public RelativeTouchContext(NvConnection conn, int actionIndex,
+    public RelativeTouchContext(NvConnection conn, StreamMouseButtons mouseButtons, int actionIndex,
                                 int referenceWidth, int referenceHeight,
                                 View view, PreferenceConfiguration prefConfig, TouchscreenMode mode)
     {
         this.conn = conn;
+        this.mouseButtons = mouseButtons;
         this.actionIndex = actionIndex;
         this.referenceWidth = referenceWidth;
         this.referenceHeight = referenceHeight;
@@ -162,7 +166,7 @@ public class RelativeTouchContext implements TouchContext {
 
         if (confirmedDrag) {
             // Raise the button after a drag
-            conn.sendMouseButtonUp(buttonIndex);
+            mouseButtons.send(mouseSource, buttonIndex, false);
             confirmedDrag = false;
         }
         else if (isTap(eventTime))
@@ -170,7 +174,7 @@ public class RelativeTouchContext implements TouchContext {
             // Release the mouse button in 100ms to allow for apps that use polling
             // to detect mouse button presses.
             releasePendingClick();
-            conn.sendMouseButtonDown(buttonIndex);
+            mouseButtons.send(mouseSource, buttonIndex, true);
             pendingClickButton = buttonIndex;
             handler.postDelayed(releaseClick, 100);
         }
@@ -184,7 +188,7 @@ public class RelativeTouchContext implements TouchContext {
     private void releasePendingClick() {
         handler.removeCallbacks(releaseClick);
         if (pendingClickButton != 0) {
-            conn.sendMouseButtonUp(pendingClickButton);
+            mouseButtons.send(mouseSource, pendingClickButton, false);
             pendingClickButton = 0;
         }
     }
@@ -292,7 +296,7 @@ public class RelativeTouchContext implements TouchContext {
 
         // If it was a confirmed drag, we'll need to raise the button now
         if (confirmedDrag) {
-            conn.sendMouseButtonUp(getMouseButtonIndex());
+            mouseButtons.send(mouseSource, getMouseButtonIndex(), false);
             confirmedDrag = false;
         }
     }

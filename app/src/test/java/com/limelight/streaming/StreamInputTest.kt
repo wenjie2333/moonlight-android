@@ -66,6 +66,15 @@ class StreamInputTest {
         assertTrue(actions.isEmpty())
     }
 
+    @Test fun unrelatedDeviceRemovalDoesNotCancelShortcut() {
+        modifiers(true)
+        keyboard.handleSpecialKeys(1, KEYCODE_M, true)
+        keyboard.removeDevice(42)
+        keyboard.handleSpecialKeys(1, KEYCODE_M, false)
+        modifiers(false)
+        assertEquals(listOf(KEYCODE_M), actions)
+    }
+
     @Test fun unplugPreservesOtherKeyboardModifiers() {
         modifiers(true)
         keyboard.handleSpecialKeys(2, KEYCODE_SHIFT_LEFT, true)

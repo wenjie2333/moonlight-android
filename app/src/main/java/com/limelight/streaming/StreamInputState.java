@@ -14,12 +14,13 @@ public final class StreamInputState {
     private final SparseBooleanArray virtualAndroidKeys = new SparseBooleanArray();
     private static final int OVERLAY = Integer.MIN_VALUE;
     private final PressedInputs keys = new PressedInputs();
-    private final PressedInputs buttons = new PressedInputs();
+    private final StreamMouseButtons buttons;
     // Keep the extended-key bit above the 16-bit protocol key code.
     private static final int EXTENDED_STREAM_KEY = 1 << Short.SIZE;
     private final SparseIntArray forwardedKeys = new SparseIntArray();
 
-    public StreamInputState(NvConnection conn, KeyboardTranslator keyboardTranslator) {
+    public StreamInputState(NvConnection conn, KeyboardTranslator keyboardTranslator, StreamMouseButtons buttons) {
+        this.buttons = buttons;
         this.conn = conn;
         this.keyboardTranslator = keyboardTranslator;
     }
@@ -27,12 +28,12 @@ public final class StreamInputState {
     public void releaseAll() {
         keys.releaseAll(this::releaseKey);
         virtualAndroidKeys.clear();
-        buttons.releaseAll(button -> conn.sendMouseButtonUp((byte) button));
+        buttons.releaseAll();
     }
 
     public void removeDevice(int deviceId) {
         keys.removeDevice(deviceId, this::releaseKey);
-        buttons.removeDevice(deviceId, button -> conn.sendMouseButtonUp((byte) button));
+        buttons.release(deviceId);
     }
 
     private void releaseKey(int keyId) {
@@ -111,12 +112,7 @@ public final class StreamInputState {
     }
 
     void sendStreamMouseButton(int deviceId, byte button, boolean down) {
-        if (!buttons.change(deviceId, button, down)) return;
-        if (down) {
-            conn.sendMouseButtonDown(button);
-        } else {
-            conn.sendMouseButtonUp(button);
-        }
+        buttons.send(deviceId, button, down);
     }
 
     static byte applyKeySpecificModifiers(int keyCode, byte modifier) {

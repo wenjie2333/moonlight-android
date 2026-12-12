@@ -3,7 +3,6 @@ package com.limelight.streaming;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
-import com.limelight.Game;
 import com.limelight.binding.input.touch.TouchEventMapper;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -15,7 +14,6 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +28,7 @@ public class StreamTouchDispatcherTest {
     private final Runnable keyboard = mock(Runnable.class);
     private MockedStatic<Looper> looper;
     private MockedConstruction<Handler> handlers;
+    private final StreamMouseButtons buttons = new StreamMouseButtons(connection);
     private StreamTouchDispatcher touch;
 
     @Before public void setup() {
@@ -41,7 +40,7 @@ public class StreamTouchDispatcherTest {
         when(view.getScaleY()).thenReturn(1f);
         PreferenceConfiguration config = new PreferenceConfiguration();
         config.touchscreenMode = TouchscreenMode.TRACKPAD;
-        touch = new StreamTouchDispatcher(connection, view, config, new TouchEventMapper(view), keyboard);
+        touch = new StreamTouchDispatcher(connection, buttons, view, config, new TouchEventMapper(view), keyboard);
     }
 
     @After public void close() {
@@ -60,26 +59,26 @@ public class StreamTouchDispatcherTest {
         touch.handle(view, event);
     }
 
-    private void loseFocus() throws Exception {
-        Game game = mock(Game.class);
-        Field input = Game.class.getDeclaredField("touchInput");
-        input.setAccessible(true);
-        input.set(game, touch);
-        Field virtual = Game.class.getDeclaredField("virtualInput");
-        virtual.setAccessible(true);
-        virtual.set(game, mock(VirtualInputController.class));
-        var release = Game.class.getDeclaredMethod("releaseCapturedInput");
-        release.setAccessible(true);
-        release.invoke(game);
+    @Test public void trackpadTapCannotReleaseHeldPhysicalMouse() {
+        buttons.send(4, BUTTON_LEFT, true);
+        event(ACTION_DOWN, 1, 0, 1000);
+        event(ACTION_UP, 1, 0, 1060);
+        ArgumentCaptor<Runnable> release = ArgumentCaptor.forClass(Runnable.class);
+        verify(handlers.constructed().get(0)).postDelayed(release.capture(), eq(100L));
+        release.getValue().run();
+        verify(connection).sendMouseButtonDown(BUTTON_LEFT);
+        verify(connection, never()).sendMouseButtonUp(BUTTON_LEFT);
+        buttons.send(4, BUTTON_LEFT, false);
+        verify(connection).sendMouseButtonUp(BUTTON_LEFT);
     }
 
-    @Test public void losingFocusReleasesDragExactlyOnce() throws Exception {
+    @Test public void losingFocusReleasesDragExactlyOnce() {
         event(ACTION_DOWN, 1, 0, 1000);
         ArgumentCaptor<Runnable> drag = ArgumentCaptor.forClass(Runnable.class);
         verify(handlers.constructed().get(0)).postDelayed(drag.capture(), anyLong());
         drag.getValue().run();
         verify(connection).sendMouseButtonDown(BUTTON_LEFT);
-        loseFocus();
+        touch.cancelAll();
         verify(connection).sendMouseButtonUp(BUTTON_LEFT);
         event(ACTION_UP, 1, 0, 1900);
         touch.cancelAll();
@@ -100,7 +99,7 @@ public class StreamTouchDispatcherTest {
         verify(connection).sendMouseButtonDown(BUTTON_LEFT);
     }
 
-    @Test public void nativePointersCancelTogetherAndIgnoreOldGestureTail() throws Exception {
+    @Test public void nativePointersCancelTogetherAndIgnoreOldGestureTail() {
         List<String> sent = new ArrayList<>();
         doAnswer(call -> {
             sent.add(call.getArgument(0) + "/" + call.getArgument(1));
@@ -112,7 +111,7 @@ public class StreamTouchDispatcherTest {
         event(ACTION_DOWN, 1, 0, 1000);
         event(ACTION_POINTER_DOWN, 2, 1, 1010);
         event(ACTION_MOVE, 2, 0, 1020);
-        loseFocus();
+        touch.cancelAll();
         event(ACTION_MOVE, 2, 0, 1040);
         event(ACTION_UP, 1, 0, 1050);
         event(ACTION_DOWN, 1, 0, 1080);

@@ -60,14 +60,17 @@ public class NvConnection {
     private boolean nativeStarting;
     private final boolean isMonkey;
     private final Context appContext;
-    private final boolean resumeOnly;
+    public static final int QUERY_NETWORK_ERROR = -10003;
+    public enum LaunchMode { INITIAL, RETRY_QUERY, RESUME }
+    private final LaunchMode launchMode;
+    private boolean launchRequested;
     private StreamBitrateSession bitrateSession;
     private int initialBitrate;
 
-    public NvConnection(Context appContext, ComputerDetails.AddressTuple host, int httpsPort, String uniqueId, StreamConfiguration config, LimelightCryptoProvider cryptoProvider, X509Certificate serverCert, boolean resumeOnly)
+    public NvConnection(Context appContext, ComputerDetails.AddressTuple host, int httpsPort, String uniqueId, StreamConfiguration config, LimelightCryptoProvider cryptoProvider, X509Certificate serverCert, LaunchMode launchMode)
     {
         this.appContext = appContext;
-        this.resumeOnly = resumeOnly;
+        this.launchMode = launchMode;
         this.cryptoProvider = cryptoProvider;
         this.uniqueId = uniqueId;
 
@@ -200,6 +203,18 @@ public class NvConnection {
         return StreamConfiguration.STREAM_CFG_AUTO;
     }
     
+    static boolean rejectSession(LaunchMode mode, int running, int requested) {
+        // A retried query may start an idle host, but must never quit a different app.
+        return mode != LaunchMode.INITIAL && running != requested &&
+                (running != 0 || mode == LaunchMode.RESUME);
+    }
+
+    static int networkFailure(Exception error, LaunchMode mode, boolean launchRequested) {
+        if (!(error instanceof java.net.SocketTimeoutException || error instanceof java.net.SocketException ||
+                error instanceof java.net.UnknownHostException || error instanceof java.io.EOFException)) return 0;
+        return mode == LaunchMode.RESUME || launchRequested ? RESUME_NETWORK_ERROR : QUERY_NETWORK_ERROR;
+    }
+
     private boolean startApp() throws XmlPullParserException, IOException
     {
         NvHTTP h = new NvHTTP(context.serverAddress, context.httpsPort, uniqueId, context.serverCert, cryptoProvider);
@@ -319,9 +334,10 @@ public class NvConnection {
             return false;
         }
         int runningApp = h.getCurrentGame(serverInfo);
-        if (resumeOnly && runningApp != app.getAppId()) {
+        if (rejectSession(launchMode, runningApp, app.getAppId())) {
             throw new HostHttpResponseException(RESUME_SESSION_ENDED, "");
         }
+        launchRequested = true;
         // If there's a game running, resume it
         if (runningApp != 0) {
             try {
@@ -434,14 +450,13 @@ public class NvConnection {
                 return;
             } catch (XmlPullParserException | IOException e) {
                 e.printStackTrace();
-                boolean resumeNetworkError = resumeOnly && e instanceof IOException &&
-                        !(e instanceof javax.net.ssl.SSLException);
-                if (!resumeNetworkError) {
+                int failure = networkFailure(e, launchMode, launchRequested);
+                if (failure == 0) {
                     context.connListener.displayMessage(e.getMessage());
                 }
                 context.connListener.stageFailed(appName,
                         MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989,
-                        resumeNetworkError ? RESUME_NETWORK_ERROR : 0);
+                        failure);
                 return;
             }
 

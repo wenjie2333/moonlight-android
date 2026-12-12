@@ -11,9 +11,20 @@ import static org.mockito.Mockito.*;
 public class StreamConnectionTest {
     private final InputCaptureProvider provider = mock(InputCaptureProvider.class);
     private final View view = mock(View.class);
+    private final VirtualInputController virtual = mock(VirtualInputController.class);
     private boolean focused = true;
     private final StreamInputCaptureController capture = new StreamInputCaptureController(
-            null, view, provider, mock(VirtualInputController.class), () -> {}, () -> focused);
+            null, view, provider, virtual, () -> {}, () -> focused);
+
+    @Test public void backgroundPreservesGrabFromBeforeOpeningKeyboardOrEditor() {
+        capture.setGrabbed(false);
+        assertTrue(capture.grabbedBeforeBackground(true, true));
+        when(virtual.hasInputSurface()).thenReturn(true);
+        assertTrue(capture.grabbedBeforeBackground(false, true));
+        assertFalse(capture.grabbedBeforeBackground(false, false));
+        when(virtual.hasInputSurface()).thenReturn(false);
+        assertFalse(capture.grabbedBeforeBackground(false, true));
+    }
 
     @Test public void lostFocusDefersCaptureUntilReady() {
         ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
@@ -38,7 +49,10 @@ public class StreamConnectionTest {
         verify(provider, never()).enableCapture();
     }
 
-    @Test public void initialRetryOnlyForNetworkFailureDuringRtsp() {
+    @Test public void retryOnlyForRecognizedNetworkFailures() {
+        assertTrue(StreamReconnectController.canRetryStage(0, "Desktop", 1, NvConnection.QUERY_NETWORK_ERROR));
+        assertFalse(StreamReconnectController.canRetryStage(0, "video stream establishment", 0, -1));
+        assertFalse(StreamReconnectController.canRetryStage(0, "audio stream establishment", 0, -1));
         assertTrue(StreamReconnectController.canRetryStage(0, "RTSP handshake", 1, -1));
         assertFalse(StreamReconnectController.canRetryStage(0, "RTSP handshake", 0, -1));
         assertFalse(StreamReconnectController.canRetryStage(0, "RTSP handshake", 1, 403));

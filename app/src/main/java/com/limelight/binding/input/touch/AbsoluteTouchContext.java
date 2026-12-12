@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.view.View;
 
 import com.limelight.nvstream.NvConnection;
+import com.limelight.streaming.StreamMouseButtons;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
 public class AbsoluteTouchContext implements TouchContext {
@@ -29,9 +30,9 @@ public class AbsoluteTouchContext implements TouchContext {
             // Switch from a left click to a right click after a long press
             confirmedLongPress = true;
             if (confirmedTap) {
-                conn.sendMouseButtonUp(primaryButton);
+                mouseButtons.send(mouseSource, primaryButton, false);
             }
-            conn.sendMouseButtonDown(secondaryButton);
+            mouseButtons.send(mouseSource, secondaryButton, true);
         }
     };
 
@@ -43,6 +44,8 @@ public class AbsoluteTouchContext implements TouchContext {
         }
     };
 
+    private final Object mouseSource = new Object();
+    private final StreamMouseButtons mouseButtons;
     private final NvConnection conn;
     private final int actionIndex;
     private final View targetView;
@@ -54,7 +57,7 @@ public class AbsoluteTouchContext implements TouchContext {
         @Override
         public void run() {
             if (confirmedTap) {
-                conn.sendMouseButtonUp(primaryButton);
+                mouseButtons.send(mouseSource, primaryButton, false);
                 confirmedTap = false;
             }
         }
@@ -71,9 +74,10 @@ public class AbsoluteTouchContext implements TouchContext {
     private static final int TOUCH_DOWN_DEAD_ZONE_TIME_THRESHOLD = 100;
     private static final int TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD = 20;
 
-    public AbsoluteTouchContext(NvConnection conn, int actionIndex, View view, boolean swapButtons)
+    public AbsoluteTouchContext(NvConnection conn, StreamMouseButtons mouseButtons, int actionIndex, View view, boolean swapButtons)
     {
         this.conn = conn;
+        this.mouseButtons = mouseButtons;
         this.actionIndex = actionIndex;
         this.targetView = view;
         this.handler = new Handler(Looper.getMainLooper());
@@ -143,11 +147,11 @@ public class AbsoluteTouchContext implements TouchContext {
 
             // Raise the mouse buttons that we currently have down
             if (confirmedLongPress) {
-                conn.sendMouseButtonUp(secondaryButton);
+                mouseButtons.send(mouseSource, secondaryButton, false);
                 confirmedLongPress = false;
             }
             else if (confirmedTap) {
-                conn.sendMouseButtonUp(primaryButton);
+                mouseButtons.send(mouseSource, primaryButton, false);
                 confirmedTap = false;
             }
             else {
@@ -200,7 +204,7 @@ public class AbsoluteTouchContext implements TouchContext {
             // Don't reposition for finger down events within the deadzone. This makes double-clicking easier.
             updatePosition(lastTouchDownX, lastTouchDownY);
         }
-        conn.sendMouseButtonDown(primaryButton);
+        mouseButtons.send(mouseSource, primaryButton, true);
     }
 
     @Override
@@ -243,10 +247,10 @@ public class AbsoluteTouchContext implements TouchContext {
 
         // Raise the mouse buttons
         if (confirmedLongPress) {
-            conn.sendMouseButtonUp(secondaryButton);
+            mouseButtons.send(mouseSource, secondaryButton, false);
         }
         else if (confirmedTap) {
-            conn.sendMouseButtonUp(primaryButton);
+            mouseButtons.send(mouseSource, primaryButton, false);
         }
         confirmedLongPress = confirmedTap = false;
     }

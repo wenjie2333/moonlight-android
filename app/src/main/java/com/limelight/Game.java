@@ -39,6 +39,7 @@ import com.limelight.streaming.StreamReconnectController;
 import com.limelight.streaming.BackgroundStreamController;
 import com.limelight.streaming.StreamNetworkMonitor;
 import com.limelight.streaming.StreamMouseHandler;
+import com.limelight.streaming.StreamMouseButtons;
 import com.limelight.streaming.StreamKeyboardHandler;
 import com.limelight.streaming.StreamInputState;
 import com.limelight.streaming.VirtualInputController;
@@ -99,6 +100,8 @@ public class Game extends LocalizedActivity implements
 
     private StreamTouchDispatcher touchInput;
     private StreamInputCaptureController capture;
+    private static final String STATE_RETRY_QUERY = "RetryQuery";
+    private boolean retryQuery;
     private static final String STATE_RECONNECT_ATTEMPT = "ReconnectAttempt";
     private static final String STATE_STREAM_INTENT = "StreamIntent";
     private static final String STATE_DISPLAY_SETTINGS = "StreamDisplaySettings";
@@ -188,6 +191,7 @@ public class Game extends LocalizedActivity implements
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) {
+            retryQuery = savedInstanceState.getBoolean(STATE_RETRY_QUERY);
             retry.restore(savedInstanceState.getInt(STATE_RECONNECT_ATTEMPT));
             displayOverride = BundleCompat.getSerializable(savedInstanceState, STATE_DISPLAY_SETTINGS, StreamDisplaySettings.class);
             displayMobileBitrate = savedInstanceState.getBoolean(STATE_DISPLAY_MOBILE_BITRATE);
@@ -339,11 +343,14 @@ public class Game extends LocalizedActivity implements
         conn = new NvConnection(getApplicationContext(),
                 new ComputerDetails.AddressTuple(host, port),
                 httpsPort, uniqueId, config,
-                PlatformBinding.getCryptoProvider(this), serverCert, retry.attempt() != 0);
+                PlatformBinding.getCryptoProvider(this), serverCert,
+                retry.attempt() == 0 ? NvConnection.LaunchMode.INITIAL :
+                        retryQuery ? NvConnection.LaunchMode.RETRY_QUERY : NvConnection.LaunchMode.RESUME);
         TouchEventMapper mapper = new TouchEventMapper(streamView);
-        touchInput = new StreamTouchDispatcher(conn, streamView, prefConfig, mapper, this::toggleKeyboard);
+        StreamMouseButtons mouseButtons = new StreamMouseButtons(conn);
+        touchInput = new StreamTouchDispatcher(conn, mouseButtons, streamView, prefConfig, mapper, this::toggleKeyboard);
 
-        controllerHandler = new ControllerHandler(this, conn, this, prefConfig);
+        controllerHandler = new ControllerHandler(this, conn, mouseButtons, this, prefConfig);
         keyboardTranslator = new KeyboardTranslator() {
             @Override
             public void onInputDeviceRemoved(int deviceId) {
@@ -353,7 +360,7 @@ public class Game extends LocalizedActivity implements
                 inputState.removeDevice(deviceId);
             }
         };
-        inputState = new StreamInputState(conn, keyboardTranslator);
+        inputState = new StreamInputState(conn, keyboardTranslator, mouseButtons);
         mouseInput = new StreamMouseHandler(conn, inputState, streamView, prefConfig, inputCaptureProvider,
                 new StylusHandler(conn, mapper), virtualInput);
         keyboardInput = new StreamKeyboardHandler(conn, keyboardTranslator, inputState, controllerHandler,
@@ -467,6 +474,7 @@ public class Game extends LocalizedActivity implements
         if (!replacingStream && !disconnectRequested && !displayedFailureDialog) {
             state.putSerializable(STATE_DISPLAY_SETTINGS, displayOverride);
             state.putBoolean(STATE_DISPLAY_MOBILE_BITRATE, displayMobileBitrate);
+            state.putBoolean(STATE_RETRY_QUERY, retryQuery);
             state.putInt(STATE_RECONNECT_ATTEMPT, retry.savedAttempt(session.isConnected() &&
                     prefConfig.backgroundStreamBehavior != BackgroundStreamBehavior.DISCONNECT));
         }
@@ -513,7 +521,7 @@ public class Game extends LocalizedActivity implements
             return;
         }
         if (canKeepStreamConnected()) {
-            boolean restoreInput = !isMenuOpen() ? capture.isGrabbed() : restoreInputAfterStreamMenu;
+            boolean restoreInput = capture.grabbedBeforeBackground(isMenuOpen(), restoreInputAfterStreamMenu);
             dismissStreamMenu();
             releaseStreamInput();
             controllerHandler.setStreamInputSuspended(true);
@@ -936,6 +944,7 @@ public class Game extends LocalizedActivity implements
             if (ignoreConnectionFailure()) {
                 return;
             }
+            retryQuery = errorCode == NvConnection.QUERY_NETWORK_ERROR;
             if (StreamReconnectController.canRetryStage(retry.attempt(), stage, portFlags, errorCode)
                     && retryConnection()) {
                 return;
@@ -983,6 +992,7 @@ public class Game extends LocalizedActivity implements
                     return;
                 }
                 dismissConnectionSpinner();
+                retryQuery = false;
                 session.onConnected();
                 streamStartedAt = SystemClock.elapsedRealtime();
                 if (prefConfig.autoReconnect) {

@@ -39,6 +39,7 @@ import com.limelight.binding.input.driver.AbstractController;
 import com.limelight.binding.input.driver.UsbDriverListener;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.nvstream.NvConnection;
+import com.limelight.streaming.StreamMouseButtons;
 import com.limelight.nvstream.input.ControllerPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
@@ -109,6 +110,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final SparseArray<InputDeviceContext> inputDeviceContexts = new SparseArray<>();
     private final SparseArray<UsbDeviceContext> usbDeviceContexts = new SparseArray<>();
 
+    private final StreamMouseButtons mouseButtons;
     private final NvConnection conn;
     private final Activity activityContext;
     private final double stickDeadzone;
@@ -130,9 +132,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
 
-    public ControllerHandler(Activity activityContext, NvConnection conn, GameGestures gestures, PreferenceConfiguration prefConfig) {
+    public ControllerHandler(Activity activityContext, NvConnection conn, StreamMouseButtons mouseButtons, GameGestures gestures, PreferenceConfiguration prefConfig) {
         this.activityContext = activityContext;
         this.conn = conn;
+        this.mouseButtons = mouseButtons;
         this.gestures = gestures;
         this.prefConfig = prefConfig;
         this.onScreenControllerEnabled = prefConfig.onscreenController;
@@ -1234,20 +1237,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             originalContext.mouseEmulationLastInputMap = inputMap;
 
             if ((changedMask & ControllerPacket.A_FLAG) != 0) {
-                if (aDown) {
-                    conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                }
-                else {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                }
+                mouseButtons.send(originalContext, MouseButtonPacket.BUTTON_LEFT, aDown);
             }
             if ((changedMask & ControllerPacket.B_FLAG) != 0) {
-                if (bDown) {
-                    conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
-                }
-                else {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
-                }
+                mouseButtons.send(originalContext, MouseButtonPacket.BUTTON_RIGHT, bDown);
             }
             if ((changedMask & ControllerPacket.UP_FLAG) != 0) {
                 if ((inputMap & ControllerPacket.UP_FLAG) != 0) {
@@ -2877,6 +2870,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         public void toggleMouseEmulation() {
             mainThreadHandler.removeCallbacks(mouseEmulationRunnable);
+            releaseMouseButtons();
             mouseEmulationActive = !mouseEmulationActive;
             Toast.makeText(activityContext, "Mouse emulation is: " + (mouseEmulationActive ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
 
@@ -2889,16 +2883,16 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             inputMap = 0;
             leftTrigger = rightTrigger = 0;
             leftStickX = leftStickY = rightStickX = rightStickY = 0;
-            if ((mouseEmulationLastInputMap & ControllerPacket.A_FLAG) != 0) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-            }
-            if ((mouseEmulationLastInputMap & ControllerPacket.B_FLAG) != 0) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
-            }
+            releaseMouseButtons();
+        }
+
+        private void releaseMouseButtons() {
+            mouseButtons.release(this);
             mouseEmulationLastInputMap = 0;
         }
 
         public void destroy() {
+            releaseMouseButtons();
             mouseEmulationActive = false;
             mainThreadHandler.removeCallbacks(mouseEmulationRunnable);
         }
