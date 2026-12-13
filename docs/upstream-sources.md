@@ -64,3 +64,4 @@ Gradle 依赖和版本见 [app/build.gradle](../app/build.gradle)。原生子模
 
 引入或替换外部代码、资源时，在这里记录项目链接和用途。复制或改编的资源同时记录原文件路径、版本或提交及授权信息。
 - Expressive 深浅色切换参考 [Compose Material 3 Expressive Catalog 的 ButtonGroupWithCustomItemSample](https://github.com/emertozd/Compose-Material-3-Expressive-Catalog/blob/226107c7256e3983890b50c67b861f3edf7777b9/app/src/main/java/com/emertozd/compose/catalog/samples/ButtonGroupSamples.kt)（Android Open Source Project，Apache-2.0），在 `ExpressiveInterface.kt` 中适配为纯文字单选，使用 `ButtonGroup`、`animateWidth` 和短按反馈。
+- 深浅色预览图参考 [Miuix Demo 的 ThemeModeIllustration](https://github.com/compose-miuix-ui/miuix/blob/e636bd6c07f14d588fe084f0c3a5b57eafe20230/example/shared/src/commonMain/kotlin/ThemeSettingsPage.kt)（Apache-2.0），在 InterfaceSettingsActivity.kt 中按卡片尺寸绘制示意图，宽屏居中缩放。

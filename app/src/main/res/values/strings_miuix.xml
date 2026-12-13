@@ -418,4 +418,26 @@
     <string name="miuix_hdr_requires_foundation">Requires Foundation Sunshine</string>
     <string name="miuix_hdr_calibration_summary">Display luminance for Foundation Sunshine</string>
     <string name="miuix_dolby_vision_decoder_unavailable">Dolby Vision requires a compatible HEVC decoder at the selected resolution and frame rate</string>
+    <string name="backup_title">Backup and restore</string>
+    <string name="backup_keywords">Import settings, export settings, host pairing</string>
+    <string name="backup_settings">App settings</string>
+    <string name="backup_hosts">Host pairing</string>
+    <string name="backup_export">Export settings</string>
+    <string name="backup_import">Import settings</string>
+    <string name="backup_save_hosts">Back up host pairings</string>
+    <string name="backup_load_hosts">Restore host pairings</string>
+    <string name="backup_scope">Streaming, appearance, menu and control settings</string>
+    <string name="backup_scope_hosts">Encrypt the host list and client identity with a password</string>
+    <string name="backup_password">Backup password</string>
+    <string name="backup_repeat">Confirm password</string>
+    <string name="backup_hint">Use at least 8 characters. A lost password cannot be recovered.</string>
+    <string name="backup_confirm_settings">Replace settings, menu, virtual keys, gamepad layouts and hidden apps. Host pairings will stay unchanged.</string>
+    <string name="backup_confirm_hosts">Replace the current hosts and client identity with %1$d backed-up hosts. Existing hosts may need pairing again.\n\n%2$s</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_restored">Restore complete</string>
+    <string name="backup_busy">Working…</string>
+    <string name="backup_invalid">Incomplete file, invalid format or unsupported version</string>
+    <string name="backup_wrong">Incorrect password or invalid pairing backup</string>
+    <string name="backup_empty">No hosts to back up</string>
+    <string name="backup_failed">Operation failed. Check the file or try again later.</string>
 </resources>

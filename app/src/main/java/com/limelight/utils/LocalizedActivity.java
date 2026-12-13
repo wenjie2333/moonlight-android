@@ -10,14 +10,20 @@ import android.preference.PreferenceManager;
 
 import androidx.activity.ComponentActivity;
 
+import com.limelight.R;
 import com.limelight.preferences.PreferenceConfiguration;
 
 public abstract class LocalizedActivity extends ComponentActivity {
     private String initialLanguage;
 
     private static String language(Context context) {
-        return PreferenceManager.getDefaultSharedPreferences(context).getString(
+        String saved = PreferenceManager.getDefaultSharedPreferences(context).getString(
                 PreferenceConfiguration.LANGUAGE_PREF_STRING, PreferenceConfiguration.DEFAULT_LANGUAGE);
+        for (String tag : context.getResources().getStringArray(R.array.language_values)) {
+            if (tag.equals(saved)) return tag;
+        }
+        PreferenceConfiguration.completeLanguagePreferenceMigration(context);
+        return PreferenceConfiguration.DEFAULT_LANGUAGE;
     }
 
     @Override
@@ -37,9 +43,17 @@ public abstract class LocalizedActivity extends ComponentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            LocaleManager manager = getSystemService(LocaleManager.class);
+            LocaleList current = manager.getApplicationLocales();
+            if (!current.isEmpty()) {
+                String language = current.get(0).getLanguage();
+                if (!language.equals("en") && !language.equals("zh") && !language.equals("ja")) {
+                    manager.setApplicationLocales(LocaleList.getEmptyLocaleList());
+                }
+            }
             String legacyLanguage = language(this);
             if (!PreferenceConfiguration.DEFAULT_LANGUAGE.equals(legacyLanguage)) {
-                getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.forLanguageTags(legacyLanguage));
+                manager.setApplicationLocales(LocaleList.forLanguageTags(legacyLanguage));
                 PreferenceConfiguration.completeLanguagePreferenceMigration(this);
             }
         }

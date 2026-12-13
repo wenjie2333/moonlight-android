@@ -14,18 +14,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
 import com.limelight.utils.LocalizedActivity
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -37,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -95,7 +97,7 @@ internal fun InterfaceSettingsPage(
     val systemDark = isSystemInDarkTheme()
     val dark = options.mode.fixedDark ?: systemDark
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    var showLanguagePicker by remember { mutableStateOf(false) }
+    var showLanguagePicker by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
     val selectMode: (AppearanceMode) -> Unit = { mode ->
         updatePreferences { putString(InterfaceOptionKeys.Mode, mode.name) }
     }
@@ -125,7 +127,7 @@ internal fun InterfaceSettingsPage(
                     }
                 } else {
                     item {
-                        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             ThemePreview(stringResource(R.string.miuix_light_mode), false, !dark, wide, Modifier.weight(1f)) {
                                 selectMode(AppearanceMode.Light)
                             }
@@ -253,7 +255,7 @@ private fun ThemePreview(
     val frameRadius = cardRadius + frameInset
     Column(
         modifier.squircleClip(frameRadius).selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(bottom = 6.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -262,22 +264,22 @@ private fun ThemePreview(
                 .squircleBorder(3.dp, if (selected) colors.primary else Color.Transparent, frameRadius)
                 .padding(frameInset),
         ) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(if (wide) 2f else 1f).squircleClip(cardRadius)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF406EFF), Color(0xFF55B9FA)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                val panel = if (dark) Color(0xFF183B71).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.26f)
-                val line = if (dark) Color.White.copy(alpha = 0.52f) else Color(0xFF285ABC).copy(alpha = 0.60f)
-                Column(Modifier.fillMaxWidth(0.84f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(2) {
-                        Column(
-                            Modifier.fillMaxWidth().squircleClip(12.dp).background(panel).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Spacer(Modifier.fillMaxWidth().height(5.dp).squircleClip(3.dp).background(line))
-                            Spacer(Modifier.fillMaxWidth(0.68f).height(5.dp).squircleClip(3.dp).background(line))
-                        }
+            Canvas(Modifier.fillMaxWidth().aspectRatio(if (wide) 2f else 1f).squircleClip(cardRadius)) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF406EFF), Color(0xFF55B9FA))))
+                val panel = (if (dark) Color.Black else Color.White).copy(alpha = 0.2f)
+                val line = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF285ABC).copy(alpha = 0.6f)
+                // Miuix Demo uses a 680-unit illustration, centered in 70% of a wide card.
+                val dx = size.width * (if (wide) 0.7f else 1f) / 680f
+                val dy = size.height / 680f
+                val unit = minOf(dx, dy)
+                val left = center.x - 292f * dx
+                repeat(2) { row ->
+                    val top = (148f + row * 208f) * dy
+                    drawRoundRect(panel, Offset(left, top), Size(584f * dx, 176f * dy), CornerRadius(44f * unit))
+                    repeat(2) { index ->
+                        val width = if (index == 0) 460f else 312f
+                        drawRoundRect(line, Offset(left + 64f * dx, top + (52f + index * 48f) * dy),
+                            Size(width * dx, 24f * dy), CornerRadius(12f * unit))
                     }
                 }
             }
@@ -285,6 +287,7 @@ private fun ThemePreview(
         Text(
             title,
             style = MiuixTheme.textStyles.body2,
+            fontWeight = FontWeight.Medium,
             color = if (selected) colors.primary else colors.onSurfaceSecondary,
         )
     }

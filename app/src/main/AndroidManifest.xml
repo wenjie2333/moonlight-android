@@ -161,6 +161,13 @@
             android:enableOnBackInvokedCallback="true"
             android:label="@string/category_ui_settings" />
         <activity
+            android:name=".ui.miuix.BackupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="33"
+            android:enableOnBackInvokedCallback="true"
+            android:label="@string/backup_title" />
+        <activity
             android:name=".ui.miuix.AboutActivity"
             android:exported="false"
             tools:targetApi="33"

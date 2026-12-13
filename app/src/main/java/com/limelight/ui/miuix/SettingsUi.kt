@@ -72,6 +72,7 @@ class SettingsUi(activity: ComponentActivity) {
                 openInterfaceSettings = {
                     activity.startActivity(Intent(activity, InterfaceSettingsActivity::class.java))
                 },
+                openBackup = { activity.startActivity(Intent(activity, BackupActivity::class.java)) },
                 openAbout = {
                     activity.startActivity(Intent(activity, AboutActivity::class.java))
                 },
@@ -91,6 +92,7 @@ private fun SettingsPage(
     openInterfaceSettings: () -> Unit,
     openVirtualKeyboard: () -> Unit,
     openCapabilityReport: () -> Unit,
+    openBackup: () -> Unit,
     openAbout: () -> Unit,
 ) {
     var search by remember { mutableStateOf("") }
@@ -150,6 +152,7 @@ private fun SettingsPage(
                             )
                             INTERFACE_SETTINGS_KEY ->
                                 AppSetting(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
+                            "miuix_backup" -> AppSetting(title = preference.title.toString(), onClick = openBackup)
                             ABOUT_KEY ->
                                 AppSetting(title = preference.title.toString(), onClick = openAbout)
                             CAPABILITY_REPORT_KEY -> AppSetting(

@@ -338,6 +338,11 @@
             url="https://moonlight-stream.org/privacy.html"/>
     </PreferenceCategory-->
     <Preference
+        android:key="miuix_backup"
+        android:title="@string/backup_title"
+        android:summary="@string/backup_keywords"
+        android:persistent="false" />
+    <Preference
         android:key="miuix_about"
         android:title="@string/miuix_about"
         android:persistent="false" />

@@ -415,4 +415,26 @@
     <string name="miuix_hdr_requires_foundation">需要 Foundation Sunshine</string>
     <string name="miuix_hdr_calibration_summary">向 Foundation Sunshine 报告亮度</string>
     <string name="miuix_dolby_vision_decoder_unavailable">当前编码、分辨率或帧率无法启用杜比视界</string>
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_keywords">导入设置、导出设置、主机配对</string>
+    <string name="backup_settings">应用设置</string>
+    <string name="backup_hosts">主机配对</string>
+    <string name="backup_export">导出设置</string>
+    <string name="backup_import">导入设置</string>
+    <string name="backup_save_hosts">备份主机配对</string>
+    <string name="backup_load_hosts">恢复主机配对</string>
+    <string name="backup_scope">包含串流、界面、菜单和虚拟按键等设置</string>
+    <string name="backup_scope_hosts">用密码加密主机列表和本机配对身份</string>
+    <string name="backup_password">备份密码</string>
+    <string name="backup_repeat">再次输入密码</string>
+    <string name="backup_hint">至少 8 个字符。请妥善保存密码，遗失后无法恢复。</string>
+    <string name="backup_confirm_settings">将覆盖当前应用设置、菜单、虚拟按键、手柄布局和隐藏应用列表。主机配对保持不变。</string>
+    <string name="backup_confirm_hosts">将用备份中的 %1$d 台主机和配对身份替换当前记录。原有主机可能需要重新配对。\n\n%2$s</string>
+    <string name="backup_saved">备份已保存</string>
+    <string name="backup_restored">恢复完成</string>
+    <string name="backup_busy">正在处理，请稍候…</string>
+    <string name="backup_invalid">文件不完整、格式错误或版本不兼容</string>
+    <string name="backup_wrong">密码错误或配对备份无效</string>
+    <string name="backup_empty">还没有可备份的主机</string>
+    <string name="backup_failed">操作失败，请检查文件或稍后重试</string>
 </resources>

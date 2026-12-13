@@ -81,6 +81,20 @@ public class ComputerDatabaseManager {
         }
     }
 
+    public void replaceComputers(List<ComputerDetails> hosts, Runnable installIdentity) {
+        computerDb.beginTransaction();
+        try {
+            computerDb.delete(COMPUTER_TABLE_NAME, null, null);
+            for (ComputerDetails host : hosts) {
+                if (!updateComputer(host)) throw new SQLiteException("Host restore failed");
+            }
+            installIdentity.run();
+            computerDb.setTransactionSuccessful();
+        } finally {
+            computerDb.endTransaction();
+        }
+    }
+
     public void deleteComputer(ComputerDetails details) {
         computerDb.delete(COMPUTER_TABLE_NAME, COMPUTER_UUID_COLUMN_NAME+"=?", new String[]{details.uuid});
     }

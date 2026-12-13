@@ -77,6 +77,7 @@
     <string name="title_checkbox_show_onscreen_controls">オンスクリーンコントローラ</string>
     <string name="summary_checkbox_show_onscreen_controls">タッチスクリーン上にオンスクリーンコントローラを表示します</string>
     <string name="category_ui_settings">インターフェース</string>
+    <string name="miuix_follow_system">システム設定に従う</string>
     <string name="title_language_list">言語</string>
     <string name="title_checkbox_small_icon_mode">小さなアイコン</string>
     <string name="category_host_settings">ホスト</string>

@@ -273,6 +273,21 @@ public class ComputerManagerService extends Service {
             return new ApplistPoller(computer);
         }
 
+        public void restorePairing(com.limelight.backup.PairingBackup backup) {
+            synchronized (pollingTuples) {
+                synchronized (dbRefCount) {
+                    // A poll retains a reference until its last database write.
+                    if (pollingActive || dbRefCount.get() != 1) {
+                        throw new IllegalStateException("Host discovery is busy");
+                    }
+                    backup.restore(ComputerManagerService.this, dbManager);
+                    idManager = new IdentityManager(ComputerManagerService.this);
+                    pollingTuples.clear();
+                    for (ComputerDetails host : dbManager.getAllComputers()) addTuple(host);
+                }
+            }
+        }
+
         public String getUniqueId() {
             return idManager.getUniqueId();
         }
@@ -517,12 +532,11 @@ public class ComputerManagerService extends Service {
     }
 
     private boolean getLocalDatabaseReference() {
-        if (dbRefCount.get() == 0) {
-            return false;
+        synchronized (dbRefCount) {
+            if (dbRefCount.get() == 0) return false;
+            dbRefCount.incrementAndGet();
+            return true;
         }
-
-        dbRefCount.incrementAndGet();
-        return true;
     }
 
     private void releaseLocalDatabaseReference() {
