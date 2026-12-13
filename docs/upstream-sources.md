@@ -7,7 +7,7 @@
 | [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) | 项目基线，提供主机发现、配对、应用列表、串流、手柄输入和设置逻辑。 |
 | [Moonlight Common C](https://github.com/moonlight-stream/moonlight-common-c) | `app/src/main/jni/moonlight-core/moonlight-common-c` 子模块，提供串流协议和输入。其子模块包括 [ENet](https://github.com/cgutman/enet) 和 [nanors](https://github.com/sleepybishop/nanors)。 |
 | [Moonlight Mobile Dependencies](https://github.com/cgutman/moonlight-mobile-deps) | `app/src/main/jni/moonlight-core/Build.txt` 记录了 Opus 和 OpenSSL 静态库的构建来源。 |
-| [AndroidX](https://github.com/androidx/androidx) | Jetpack Compose、Activity Compose 和 Debug 预览工具。 |
+| [AndroidX](https://github.com/androidx/androidx) | Jetpack Compose、Activity Compose 和 Debug 预览工具。[Compose Material 3](https://github.com/androidx/androidx/tree/androidx-main/compose/material3/material3) 1.5.0（Apache-2.0）用于界面设置中的 Expressive 主题、顶栏和控件。 |
 | [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc04) | 使用 `0.9.5-rc04` 的 UI、偏好、模糊、玻璃和 `miuix-icons-symbol`，覆盖主题、顶栏、搜索、弹窗和串流菜单。[Apache-2.0](https://github.com/compose-miuix-ui/miuix/blob/v0.9.5-rc04/LICENSE) |
 | [Bouncy Castle](https://github.com/bcgit/bc-java) | 配对所需的加密和证书处理。 |
 | [JCodec](https://github.com/jcodec/jcodec) | H.264 视频参数集的解析和修改。 |
@@ -63,3 +63,4 @@ Gradle 依赖和版本见 [app/build.gradle](../app/build.gradle)。原生子模
 - 后台串流的四种模式参考 Moonlight V+ 的 GPL-3.0 设置。本项目沿用自己的前台恢复流程，并在保持连接时暂停视频呈现、按模式控制音频。[V+ 后台模式](https://github.com/qiin2333/moonlight-vplus/blob/0ea802d9713d1510630b813298c08ca4864a0f6f/app/src/main/java/com/limelight/preferences/SettingsModePolicy.kt)
 
 引入或替换外部代码、资源时，在这里记录项目链接和用途。复制或改编的资源同时记录原文件路径、版本或提交及授权信息。
+- Expressive 深浅色切换参考 [Compose Material 3 Expressive Catalog 的 ButtonGroupWithCustomItemSample](https://github.com/emertozd/Compose-Material-3-Expressive-Catalog/blob/226107c7256e3983890b50c67b861f3edf7777b9/app/src/main/java/com/emertozd/compose/catalog/samples/ButtonGroupSamples.kt)（Android Open Source Project，Apache-2.0），在 `ExpressiveInterface.kt` 中适配为纯文字单选，使用 `ButtonGroup`、`animateWidth` 和短按反馈。

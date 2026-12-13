@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppSlider
+
 import androidx.core.content.edit
 
 import android.app.Activity
@@ -57,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -319,7 +320,7 @@ private fun KeyboardAppearanceSlider(
 ) {
     Column(modifier) {
         Text(label, style = MiuixTheme.textStyles.footnote1, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Slider(
+        AppSlider(
             value = value.toFloat(),
             valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = (range.last - range.first) / step - 1,

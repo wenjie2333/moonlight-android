@@ -1,5 +1,13 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.*
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppPage
+import com.limelight.ui.components.AppSection
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.AppSwitch
+
 import android.app.LocaleManager
 import android.content.SharedPreferences
 import android.os.Build
@@ -11,7 +19,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -41,12 +48,7 @@ import androidx.core.content.edit
 import com.limelight.R
 import com.limelight.preferences.LanguagePreference
 import com.limelight.preferences.PreferenceConfiguration
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -97,127 +99,142 @@ internal fun InterfaceSettingsPage(
     val selectMode: (AppearanceMode) -> Unit = { mode ->
         updatePreferences { putString(InterfaceOptionKeys.Mode, mode.name) }
     }
-    MoonlightPage(
-        title = stringResource(R.string.category_ui_settings).trim(),
-        onBack = onBack,
-        scrollHaptics = true,
-    ) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().consumeWindowInsets(insets),
-            contentPadding = pagePadding(insets),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemePreview(stringResource(R.string.miuix_light_mode), false, !dark, wide, Modifier.weight(1f)) {
-                        selectMode(AppearanceMode.Light)
+    InterfaceTheme(options, dark) {
+        val expressive = LocalExpressive.current
+        AppPage(
+            title = stringResource(R.string.category_ui_settings).trim(),
+            onBack = onBack,
+            scrollHaptics = true,
+        ) { insets ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().consumeWindowInsets(insets).padding(horizontal = if (expressive) 4.dp else 0.dp),
+                contentPadding = pagePadding(insets),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (expressive) {
+                    item {
+                        Column {
+                            androidx.compose.material3.Text(
+                                stringResource(R.string.miuix_stream_display),
+                                Modifier.padding(start = 8.dp, top = 16.dp, bottom = 10.dp),
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            )
+                            ExpressiveModeButtons(options.mode, selectMode)
+                        }
                     }
-                    ThemePreview(stringResource(R.string.miuix_dark_mode), true, dark, wide, Modifier.weight(1f)) {
-                        selectMode(AppearanceMode.Dark)
+                } else {
+                    item {
+                        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemePreview(stringResource(R.string.miuix_light_mode), false, !dark, wide, Modifier.weight(1f)) {
+                                selectMode(AppearanceMode.Light)
+                            }
+                            ThemePreview(stringResource(R.string.miuix_dark_mode), true, dark, wide, Modifier.weight(1f)) {
+                                selectMode(AppearanceMode.Dark)
+                            }
+                        }
                     }
-                }
-            }
-            item {
-                Card {
-                    SwitchPreference(
-                        title = stringResource(R.string.miuix_follow_system),
-                        checked = options.mode == AppearanceMode.System,
-                        onCheckedChange = { follow ->
-                            selectMode(when {
-                                follow -> AppearanceMode.System
-                                dark -> AppearanceMode.Dark
-                                else -> AppearanceMode.Light
-                            })
-                        },
-                    )
-                }
-            }
-            item {
-                InterfaceSection(R.string.miuix_colors) {
-                    SwitchPreference(
-                        title = stringResource(R.string.miuix_dynamic_colors),
-                        checked = options.dynamicColors,
-                        onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.DynamicColors, it) } },
-                    )
-                    if (options.dynamicColors) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            items = ThemeColor.entries.map { stringResource(it.label) },
-                            selectedIndex = options.themeColor.ordinal,
-                            title = stringResource(R.string.miuix_theme_color),
-                            onSelectedIndexChange = { index ->
-                                updatePreferences { putString(InterfaceOptionKeys.Color, ThemeColor.entries[index].name) }
-                            },
-                        )
-                    }
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                item {
-                    InterfaceSection(R.string.miuix_appearance_interaction) {
-                        SwitchPreference(
-                            title = stringResource(R.string.miuix_enable_blur),
-                            summary = stringResource(R.string.miuix_enable_blur_summary),
-                            checked = options.blur,
-                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
-                        )
-                        SwitchPreference(
-                            title = stringResource(R.string.miuix_predictive_back),
-                            checked = options.predictiveBack,
-                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
-                        )
-                        if (options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            GlassDropdownPreference(
-                                backdrop = LocalPageBackdrop.current,
-                                items = listOf("Miuix", "AOSP"),
-                                selectedIndex = options.backStyle.ordinal,
-                                title = stringResource(R.string.miuix_back_style),
-                                onSelectedIndexChange = { index ->
-                                    updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
+                    item {
+                        AppCard {
+                            AppSwitch(
+                                title = stringResource(R.string.miuix_follow_system),
+                                checked = options.mode == AppearanceMode.System,
+                                onCheckedChange = { follow ->
+                                    selectMode(when {
+                                        follow -> AppearanceMode.System
+                                        dark -> AppearanceMode.Dark
+                                        else -> AppearanceMode.Light
+                                    })
                                 },
                             )
                         }
                     }
                 }
-            }
-            item {
-                Card {
-                    if (showLanguagePicker) {
-                        val tags = stringArrayResource(R.array.language_values)
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            title = stringResource(R.string.title_language_list),
-                            items = stringArrayResource(R.array.language_names).toList(),
-                            selectedIndex = tags.indexOf(languageTag).coerceAtLeast(0),
+                item {
+                    AppCard {
+                        AppChoice(
+                            title = stringResource(R.string.interface_style),
+                            items = UiStyle.entries.map { it.label },
+                            selectedIndex = options.style.ordinal,
                             onSelectedIndexChange = { index ->
-                                onLanguageSelected(tags[index].takeUnless { it == "default" }.orEmpty())
+                                updatePreferences { putString(InterfaceOptionKeys.Style, UiStyle.entries[index].name) }
                             },
                         )
-                    } else {
-                        ArrowPreference(
-                            title = stringResource(R.string.title_language_list),
-                            onClick = { showLanguagePicker = !openLanguage() },
+                    }
+                }
+                if (!expressive) item {
+                    AppSection(stringResource(R.string.miuix_colors)) {
+                        AppSwitch(
+                            title = stringResource(R.string.miuix_dynamic_colors),
+                            checked = options.dynamicColors,
+                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.DynamicColors, it) } },
+                        )
+                        if (options.dynamicColors) {
+                            AppChoice(
+                                items = ThemeColor.entries.map { stringResource(it.label) },
+                                selectedIndex = options.themeColor.ordinal,
+                                title = stringResource(R.string.miuix_theme_color),
+                                onSelectedIndexChange = { index ->
+                                    updatePreferences { putString(InterfaceOptionKeys.Color, ThemeColor.entries[index].name) }
+                                },
+                            )
+                        }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    item {
+                        AppSection(stringResource(R.string.miuix_appearance_interaction)) {
+                            if (!expressive) AppSwitch(
+                                title = stringResource(R.string.miuix_enable_blur),
+                                summary = stringResource(R.string.miuix_enable_blur_summary),
+                                checked = options.blur,
+                                onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
+                            )
+                            AppSwitch(
+                                title = stringResource(R.string.miuix_predictive_back),
+                                checked = options.predictiveBack,
+                                onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
+                            )
+                            if (options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                AppChoice(
+                                    items = listOf("Miuix", "AOSP"),
+                                    selectedIndex = options.backStyle.ordinal,
+                                    title = stringResource(R.string.miuix_back_style),
+                                    onSelectedIndexChange = { index ->
+                                        updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    AppCard {
+                        if (showLanguagePicker) {
+                            val tags = stringArrayResource(R.array.language_values)
+                            AppChoice(
+                                title = stringResource(R.string.title_language_list),
+                                items = stringArrayResource(R.array.language_names).toList(),
+                                selectedIndex = tags.indexOf(languageTag).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    onLanguageSelected(tags[index].takeUnless { it == "default" }.orEmpty())
+                                },
+                            )
+                        } else {
+                            AppSetting(
+                                title = stringResource(R.string.title_language_list),
+                                onClick = { showLanguagePicker = !openLanguage() },
+                            )
+                        }
+                        AppSwitch(
+                            title = stringResource(R.string.title_checkbox_small_icon_mode),
+                            checked = options.smallIcons,
+                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.SmallIcons, it) } },
                         )
                     }
-                    SwitchPreference(
-                        title = stringResource(R.string.title_checkbox_small_icon_mode),
-                        checked = options.smallIcons,
-                        onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.SmallIcons, it) } },
-                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun InterfaceSection(title: Int, content: @Composable () -> Unit) {
-    Column {
-        SmallTitle(
-            stringResource(title),
-            insideMargin = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp),
-        )
-        Card { content() }
     }
 }
 

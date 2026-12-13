@@ -1,5 +1,13 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppButton
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppPage
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.DialogButtons
+
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
@@ -34,14 +42,9 @@ import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Save
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import java.io.IOException
 import java.util.UUID
 
@@ -192,7 +195,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
     @Composable
     private fun LayoutsPage() {
         val current = layout
-        MoonlightPage(
+        AppPage(
             title = stringResource(R.string.miuix_keys_title),
             onBack = ::closeEditor,
             actions = { PageIcon(MiuixIcons.Symbol.Save, stringResource(R.string.miuix_keys_save), ::saveLayout) },
@@ -204,15 +207,14 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
             ) {
                 item("layouts") {
                     SmallTitle(stringResource(R.string.miuix_keys_layout))
-                    Card(colors = streamSidebarCardColors()) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
+                    AppCard(sidebar = true) {
+                        AppChoice(
                             title = stringResource(R.string.miuix_keys_layout),
                             items = layouts.map { drafts[it.id]?.name ?: it.name },
                             selectedIndex = layouts.indexOfFirst { it.id == current.id },
                             onSelectedIndexChange = { selectLayout(layouts[it]) },
                         )
-                        ArrowPreference(
+                        AppSetting(
                             title = stringResource(R.string.miuix_keys_edit_layout),
                             onClick = { showCanvas(true) },
                         )
@@ -228,25 +230,25 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
                             changeLayout(layout.copy(name = it))
                         }
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(
+                            AppButton(
                                 text = stringResource(R.string.miuix_keys_import),
                                 onClick = { importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
+                            AppButton(
                                 text = stringResource(R.string.miuix_keys_export),
                                 onClick = { exportJson.launch(current.name.replace(Regex("[^\\p{L}\\p{N}_ -]"), "_") + ".json") },
                                 modifier = Modifier.weight(1f),
                             )
                         }
                         if (current.id != "default") {
-                            ArrowPreference(title = stringResource(R.string.miuix_keys_remove_layout),
+                            AppSetting(title = stringResource(R.string.miuix_keys_remove_layout),
                                 onClick = { confirmRemoval = true })
                         }
                     }
                 }
             }
-            if (confirmExit) OverlayDialog(show = true, title = stringResource(R.string.miuix_keys_discard_title),
+            if (confirmExit) AppDialog(show = true, title = stringResource(R.string.miuix_keys_discard_title),
                 onDismissRequest = { confirmExit = false }) {
                 DialogButtons(stringResource(R.string.miuix_keys_discard), {
                     drafts.keys.forEach(draftStore::remove)
@@ -256,7 +258,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
                 },
                     stringResource(android.R.string.cancel), { confirmExit = false })
             }
-            if (confirmRemoval) OverlayDialog(show = true, title = stringResource(R.string.miuix_keys_remove_layout),
+            if (confirmRemoval) AppDialog(show = true, title = stringResource(R.string.miuix_keys_remove_layout),
                 onDismissRequest = { confirmRemoval = false }) {
                 DialogButtons(stringResource(R.string.miuix_keys_delete), {
                     val removedId = layoutId

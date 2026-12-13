@@ -1,5 +1,12 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.AppSwitch
+import com.limelight.ui.components.DialogButtons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,10 +39,6 @@ import com.limelight.binding.input.virtual_keyboard.VirtualKey
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -51,14 +54,13 @@ internal fun KeyboardControlProperties(
     val style = key.style
     val stick = key.stick
     val owningLayer = layers.indexOfFirst { layer -> layer.keys.any { it.id == key.id } }
-    Card(colors = streamSidebarCardColors()) {
+    AppCard(sidebar = true) {
         if (stick == null) {
             KeyboardTextPreference(R.string.miuix_keys_label, key.label, maxLength = 42, allowBlank = true) {
                 onChange(key.copy(label = it))
             }
             KeyboardBindingPreference(R.string.miuix_keys_binding, key.keys) { onChange(key.copy(keys = it)) }
-            GlassDropdownPreference(
-                backdrop = LocalPageBackdrop.current,
+            AppChoice(
                 title = stringResource(R.string.miuix_keys_trigger),
                 summary = if (key.trigger == KeyTrigger.Swipe) stringResource(R.string.miuix_keys_swipe_hint) else null,
                 items = stringArrayResource(R.array.miuix_keys_trigger).toList(),
@@ -102,8 +104,7 @@ internal fun KeyboardControlProperties(
             onChange(key.copy(visibility = it))
         }
         if (layers.size > 1) {
-            GlassDropdownPreference(
-                backdrop = LocalPageBackdrop.current,
+            AppChoice(
                 title = stringResource(R.string.miuix_keys_layer),
                 items = layers.map { it.name },
                 selectedIndex = owningLayer.coerceAtLeast(0),
@@ -129,7 +130,7 @@ internal fun KeyboardControlProperties(
             KeyShape.Oval -> List(4) { 50f }
         }
         val relative = style.relativeCorners || style.shape == KeyShape.Oval
-        SwitchPreference(title = stringResource(R.string.miuix_keys_relative_corners), checked = relative,
+        AppSwitch(title = stringResource(R.string.miuix_keys_relative_corners), checked = relative,
             onCheckedChange = {
                 onChange(key.copy(style = style.copy(shape = KeyShape.Rounded, corners = corners, relativeCorners = it)))
             })
@@ -162,7 +163,7 @@ internal fun KeyboardControlProperties(
                 onChange(key.copy(style = style.copy(textSize = it)))
             }
             KeyboardColor(R.string.miuix_keys_text_color, style.text) { onChange(key.copy(style = style.copy(text = it))) }
-            SwitchPreference(title = stringResource(R.string.miuix_keys_bold), checked = style.bold,
+            AppSwitch(title = stringResource(R.string.miuix_keys_bold), checked = style.bold,
                 onCheckedChange = { onChange(key.copy(style = style.copy(bold = it))) })
         }
     }
@@ -170,8 +171,7 @@ internal fun KeyboardControlProperties(
         val actions = stringArrayResource(R.array.miuix_keys_layer_actions).toList()
         layers.forEach { layer ->
             val current = key.layerBindings.firstOrNull { it.layerId == layer.id }
-            GlassDropdownPreference(
-                backdrop = LocalPageBackdrop.current,
+            AppChoice(
                 title = layer.name, items = actions, selectedIndex = (current?.action?.ordinal ?: -1) + 1,
                 onSelectedIndexChange = { index ->
                     val remaining = key.layerBindings.filter { it.layerId != layer.id }
@@ -189,7 +189,7 @@ private fun KeyboardEditorOptions(title: Int, content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         colors = streamSidebarCardColors(),
     ) {
-        ArrowPreference(title = stringResource(title), onClick = { expanded = !expanded })
+        AppSetting(title = stringResource(title), onClick = { expanded = !expanded })
         if (expanded) content()
     }
 }
@@ -198,8 +198,7 @@ private fun KeyboardEditorOptions(title: Int, content: @Composable () -> Unit) {
 internal inline fun <reified T : Enum<T>> KeyboardChoice(
     title: Int, choices: Int, current: T, crossinline onPick: (T) -> Unit,
 ) {
-    GlassDropdownPreference(
-        backdrop = LocalPageBackdrop.current,
+    AppChoice(
         title = stringResource(title), items = stringArrayResource(choices).toList(),
         selectedIndex = current.ordinal, onSelectedIndexChange = { onPick(enumValues<T>()[it]) },
     )
@@ -225,8 +224,8 @@ internal fun KeyboardTextPreference(
 internal fun KeyboardDeletePreference(title: Int, onDelete: () -> Unit) {
     var show by remember { mutableStateOf(false) }
     val label = stringResource(title)
-    ArrowPreference(title = label, onClick = { show = true })
-    if (show) OverlayDialog(show = true, title = label, onDismissRequest = { show = false }) {
+    AppSetting(title = label, onClick = { show = true })
+    if (show) AppDialog(show = true, title = label, onDismissRequest = { show = false }) {
         DialogButtons(stringResource(R.string.miuix_keys_delete), { show = false; onDelete() },
             stringResource(android.R.string.cancel), { show = false })
     }
@@ -279,7 +278,7 @@ private fun <T : Any> KeyboardEditField(
     keyboardType: KeyboardType = KeyboardType.Text, enabled: Boolean = true, parse: (String) -> T?, onChange: (T) -> Unit,
 ) {
     var show by remember { mutableStateOf(false) }
-    ArrowPreference(title = title, summary = valueLabel.ifBlank { null }, enabled = enabled, onClick = { show = true })
+    AppSetting(title = title, summary = valueLabel.ifBlank { null }, enabled = enabled, onClick = { show = true })
     if (show) {
         val input = rememberTextFieldState(value)
         val parsed = parse(input.text.toString())
@@ -292,7 +291,7 @@ private fun <T : Any> KeyboardEditField(
                 onChange(result)
             }
         }
-        OverlayDialog(show = true, title = title, onDismissRequest = { show = false }) {
+        AppDialog(show = true, title = title, onDismissRequest = { show = false }) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

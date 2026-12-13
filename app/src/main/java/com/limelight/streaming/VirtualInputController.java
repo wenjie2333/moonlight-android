@@ -9,7 +9,7 @@ import com.limelight.binding.input.virtual_keyboard.KeyboardInputSource;
 import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay;
 import com.limelight.ui.miuix.StreamFullKeyboard;
 import com.limelight.ui.miuix.StreamKeyboardEditor;
-import com.limelight.ui.miuix.StreamMenu;
+import com.limelight.ui.state.StreamAction;
 import java.util.function.BooleanSupplier;
 
 public final class VirtualInputController {
@@ -85,7 +85,7 @@ public final class VirtualInputController {
         return mode == VirtualController.ControllerMode.MoveButtons || mode == VirtualController.ControllerMode.ResizeButtons;
     }
 
-    void handleAction(StreamMenu.Action action) {
+    void handleAction(StreamAction action) {
         switch (action) {
             case VirtualKeyboard:
                 setVirtualKeyboardVisible(!virtualKeyboardVisible);

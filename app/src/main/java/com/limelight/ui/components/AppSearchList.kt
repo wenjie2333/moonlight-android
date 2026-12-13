@@ -1,4 +1,6 @@
-package com.limelight.ui.miuix
+package com.limelight.ui.components
+
+import com.limelight.ui.miuix.pagePadding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -30,7 +32,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun SearchableList(
+internal fun AppSearchList(
     insets: PaddingValues,
     label: String,
     query: String,
@@ -61,31 +63,43 @@ internal fun SearchableList(
         verticalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
         item(key = "search") {
-            SearchBar(
-                inputField = {
-                    InputField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onSearch = { focusManager.clearFocus() },
-                        expanded = expanded,
-                        onExpandedChange = setExpanded,
-                        label = label,
-                    )
-                },
-                expanded = expanded,
-                onExpandedChange = setExpanded,
-                insideMargin = DpSize.Zero,
-                outsideEndAction = {
-                    Text(
-                        text = stringResource(android.R.string.cancel),
-                        modifier = Modifier.padding(start = 12.dp).clickable { setExpanded(false) }.padding(vertical = 10.dp),
-                        style = MiuixTheme.textStyles.main,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary,
-                    )
-                },
-            ) {}
+            AppSearchBar(label, query, onQueryChange, expanded, setExpanded)
         }
         content()
     }
+}
+
+@Composable
+private fun AppSearchBar(
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expanded: Boolean,
+    setExpanded: (Boolean) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    SearchBar(
+        inputField = {
+            InputField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = { focusManager.clearFocus() },
+                expanded = expanded,
+                onExpandedChange = setExpanded,
+                label = label,
+            )
+        },
+        expanded = expanded,
+        onExpandedChange = setExpanded,
+        insideMargin = DpSize.Zero,
+        outsideEndAction = {
+            Text(
+                text = stringResource(android.R.string.cancel),
+                modifier = Modifier.padding(start = 12.dp).clickable { setExpanded(false) }.padding(vertical = 10.dp),
+                style = MiuixTheme.textStyles.main,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+            )
+        },
+    ) {}
 }

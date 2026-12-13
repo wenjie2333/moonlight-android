@@ -1,5 +1,8 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.DialogButtons
+
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +21,6 @@ import com.limelight.R
 import java.util.function.Consumer
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 object AddHostUi {
     @JvmStatic
@@ -33,7 +35,7 @@ object AddHostUi {
             }
         }
         Scaffold(containerColor = Color.Transparent) {
-            OverlayDialog(show = true, title = stringResource(R.string.title_add_pc), onDismissRequest = activity::finish) {
+            AppDialog(show = true, title = stringResource(R.string.title_add_pc), onDismissRequest = activity::finish) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     TextField(
                         address,

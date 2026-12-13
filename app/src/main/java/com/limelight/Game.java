@@ -47,7 +47,7 @@ import com.limelight.streaming.StreamMenuController;
 import com.limelight.streaming.StreamPerformanceController;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
-import com.limelight.ui.miuix.StreamMenu;
+import com.limelight.ui.state.StreamAction;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
@@ -682,26 +682,26 @@ public class Game extends LocalizedActivity implements
         return session.isConnected() && !isFinishing() && !isDestroyed();
     }
 
-    private void onStreamMenuClosed(StreamMenu.Action action) {
+    private void onStreamMenuClosed(StreamAction action) {
         if (!session.isConnected() || isFinishing() || isDestroyed()) {
             return;
         }
 
-        if (action == StreamMenu.Action.Disconnect) {
+        if (action == StreamAction.Disconnect) {
             stopConnection();
             finish();
             return;
         }
-        if (action == StreamMenu.Action.ApplyDisplay) {
+        if (action == StreamAction.ApplyDisplay) {
             return;
         }
 
-        if (action == StreamMenu.Action.EditVirtualKeyboard) {
+        if (action == StreamAction.EditVirtualKeyboard) {
             virtualInput.editBindings(restoreInputAfterStreamMenu && !capture.isCursorVisible(),
                     this::canRestoreStreamInput, this::restoreStreamInputAfterMenu);
             return;
         }
-        if (action == StreamMenu.Action.FullKeyboard) {
+        if (action == StreamAction.FullKeyboard) {
             virtualInput.openFullKeyboard((code, down) -> {
                 if (session.isConnected()) keyboardInput.sendVirtualKey(code, down);
             }, () -> {

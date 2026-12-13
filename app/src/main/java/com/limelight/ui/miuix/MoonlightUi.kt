@@ -1,5 +1,11 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppButton
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.DialogButtons
+
 import android.app.Activity
 import android.app.Dialog
 import android.os.Build
@@ -59,15 +65,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.limelight.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -77,8 +80,6 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -147,7 +148,7 @@ internal fun MoonlightTheme(
 }
 
 @Composable
-internal fun MoonlightPage(
+internal fun MiuixPage(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
@@ -244,29 +245,6 @@ internal fun PageIcon(symbol: VariableSymbol, label: String, action: () -> Unit)
     }
 }
 
-@Composable
-internal fun DialogButtons(
-    positive: String,
-    onPositive: () -> Unit,
-    negative: String? = null,
-    onNegative: () -> Unit = {},
-    enabled: Boolean = true
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (negative != null) {
-            TextButton(negative, onClick = onNegative, minHeight = 48.dp, modifier = Modifier.weight(1f))
-        }
-        TextButton(
-            positive,
-            onClick = onPositive,
-            enabled = enabled,
-            minHeight = 48.dp,
-            modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.textButtonColorsPrimary(),
-        )
-    }
-}
-
 class MenuAction(val id: Int, val title: String)
 
 object MiuixPopups {
@@ -301,24 +279,24 @@ object MiuixPopups {
             }
         },
     ) { close ->
-        OverlayDialog(
+        AppDialog(
             show = true,
             title = title,
             modifier = Modifier.clipMenuPanelToSafeHeight(),
             onDismissRequest = close,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                AppCard(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         actions.forEach { action ->
-                            ArrowPreference(
+                            AppSetting(
                                 title = action.title,
                                 onClick = { close(); onSelected.accept(action) },
                             )
                         }
                     }
                 }
-                TextButton(
+                AppButton(
                     text = stringResource(android.R.string.cancel),
                     onClick = close,
                     modifier = Modifier.fillMaxWidth(),
@@ -338,7 +316,7 @@ object MiuixPopups {
         onNegative: Runnable?,
         dismissible: Boolean
     ): Dialog = show(activity) { close ->
-        OverlayDialog(show = true, title = title, onDismissRequest = { if (dismissible) close() }) {
+        AppDialog(show = true, title = title, onDismissRequest = { if (dismissible) close() }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(message, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
                 DialogButtons(
@@ -399,14 +377,14 @@ class MiuixProgress(activity: Activity, title: String, initialMessage: String, o
     private val message = mutableStateOf(initialMessage)
     val dialog: Dialog = MiuixPopups.show(activity) { close ->
         val cancel = { if (onCancel != null) { close(); onCancel.run() } }
-        OverlayDialog(show = true, title = title, onDismissRequest = cancel) {
+        AppDialog(show = true, title = title, onDismissRequest = cancel) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
                     Text(message.value, Modifier.weight(1f))
                 }
                 if (onCancel != null) {
-                    TextButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
+                    AppButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
                 }
             }
         }

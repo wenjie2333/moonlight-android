@@ -1,5 +1,8 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.DialogButtons
+
 import android.view.KeyEvent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +48,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -60,7 +62,7 @@ internal fun KeyboardBindingPreference(
     onChange: (List<Int>) -> Unit,
 ) {
     var show by remember { mutableStateOf(false) }
-    ArrowPreference(title = title, summary = bindingText(codes).ifEmpty { null }, onClick = { show = true })
+    AppSetting(title = title, summary = bindingText(codes).ifEmpty { null }, onClick = { show = true })
     if (show) {
         KeyboardBindingDialog(title, codes, hint, onDismiss = { show = false }) {
             show = false

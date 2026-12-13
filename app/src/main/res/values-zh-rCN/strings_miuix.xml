@@ -181,6 +181,7 @@
     <string name="miuix_dynamic_colors">动态取色</string>
     <string name="miuix_light_mode">浅色模式</string>
     <string name="miuix_dark_mode">深色模式</string>
+    <string name="interface_style">界面风格</string>
     <string name="miuix_follow_system">跟随系统</string>
     <string name="miuix_colors">配色</string>
     <string name="miuix_system_colors">系统配色</string>

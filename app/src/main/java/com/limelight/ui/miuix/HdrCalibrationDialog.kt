@@ -1,5 +1,9 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppSwitch
+import com.limelight.ui.components.DialogButtons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +25,6 @@ import com.limelight.R
 import com.limelight.preferences.HdrLuminance
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
@@ -43,9 +45,9 @@ internal fun HdrCalibrationDialog(
         fullScreen.text.toString().replace(',', '.').toFloatOrNull() ?: Float.NaN,
         black.text.toString().replace(',', '.').toFloatOrNull() ?: Float.NaN,
     )
-    OverlayDialog(show = true, title = stringResource(R.string.miuix_stream_hdr_calibration), onDismissRequest = onDismiss) {
+    AppDialog(show = true, title = stringResource(R.string.miuix_stream_hdr_calibration), onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SwitchPreference(
+            AppSwitch(
                 title = stringResource(R.string.miuix_hdr_manual),
                 checked = manual,
                 onCheckedChange = { manual = it },

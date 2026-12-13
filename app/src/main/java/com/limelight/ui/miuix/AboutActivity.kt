@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppSetting
+
 import android.os.Bundle
 import com.limelight.utils.LocalizedActivity
 import androidx.compose.foundation.Image
@@ -47,7 +49,6 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val GITHUB = "https://github.com"
@@ -169,9 +170,9 @@ private fun AboutLink(title: String, url: String, detail: String? = null) {
     val context = LocalContext.current
     val onClick = { HelpLauncher.launchUrl(context, url) }
     if (detail == null) {
-        ArrowPreference(title = title, onClick = onClick)
+        AppSetting(title = title, onClick = onClick)
     } else {
-        ArrowPreference(
+        AppSetting(
             title = title,
             endActions = {
                 Text(detail, color = MiuixTheme.colorScheme.onSurfaceVariantActions, style = MiuixTheme.textStyles.body2)

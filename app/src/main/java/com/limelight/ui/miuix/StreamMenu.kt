@@ -1,6 +1,11 @@
 package com.limelight.ui.miuix
 
-import androidx.core.content.edit
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.AppSlider
+import com.limelight.ui.components.AppSwitch
+
+import com.limelight.ui.state.*
 
 import android.app.Activity
 import android.app.Dialog
@@ -8,7 +13,7 @@ import android.view.KeyEvent as AndroidKeyEvent
 import android.view.WindowInsets.Type.systemBars
 import android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 import android.view.WindowManager
-import android.content.Context
+
 import android.view.animation.AnimationUtils
 import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
@@ -100,7 +105,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
@@ -114,8 +118,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Sort1
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -164,21 +166,6 @@ internal fun rememberSidebarMotion(
 }
 
 object StreamMenu {
-    enum class Action(val touchscreenMode: TouchscreenMode? = null) {
-        Dismiss, Keyboard, VirtualKeyboard, EditVirtualKeyboard, Statistics, Controls, Disconnect,
-        ControlLayout, MoveControls, ResizeControls, SaveControls,
-        MouseMode, Display, ApplyDisplay, FullKeyboard, Zoom, Appearance,
-        NativeTouch(TouchscreenMode.NATIVE_TOUCH),
-        TouchDirectMouse(TouchscreenMode.DIRECT_MOUSE),
-        TouchTrackpad(TouchscreenMode.TRACKPAD),
-        DisableMouseAndTouch(TouchscreenMode.DISABLED),
-        TouchSwappedMouse(TouchscreenMode.SWAPPED_MOUSE),
-        TrackpadMove(TouchscreenMode.TRACKPAD_MOVE),
-        TrackpadLeftClick(TouchscreenMode.TRACKPAD_LEFT_CLICK),
-        TrackpadGestures(TouchscreenMode.TRACKPAD_GESTURES),
-        RelativeMouse, AbsoluteMouse,
-    }
-
     @JvmStatic
     fun show(
         activity: Activity,
@@ -197,25 +184,20 @@ object StreamMenu {
         onDisplayApply: Consumer<StreamDisplaySettings>,
         performanceBar: StreamPerformanceBarOptions,
         onPerformanceBarChange: Consumer<StreamPerformanceBarOptions>,
-        closeForAction: Predicate<Action>,
-        onClosed: Consumer<Action>,
+        closeForAction: Predicate<StreamAction>,
+        onClosed: Consumer<StreamAction>,
     ): Dialog {
-        var action = Action.Dismiss
-        var pendingDisplaySettings: StreamDisplaySettings? = null
-        var closingAction by mutableStateOf<Action?>(null)
-        fun requestClose(selected: Action) {
-            if (closingAction == null) closingAction = selected
-        }
+        val session = StreamMenuSession(
+            statisticsVisible, controlsVisible, controlsMode, virtualKeyboardVisible,
+            touchscreenMode, absoluteMouseMode, performanceBar, closeForAction,
+        )
         val blurWindow = StreamMenuBlurWindow(activity).apply { show() }
 
         return MiuixPopups.show(
             activity,
             onDismiss = {
                 blurWindow.dismiss()
-                onClosed.accept(action)
-                if (action == Action.ApplyDisplay) {
-                    pendingDisplaySettings?.let(onDisplayApply::accept)
-                }
+                session.finish(onClosed, onDisplayApply)
             },
             prepareWindow = { window ->
                 window.setWindowAnimations(0)
@@ -235,61 +217,31 @@ object StreamMenu {
                 }
             },
         ) { close ->
-            var showStatistics by remember { mutableStateOf(statisticsVisible) }
-            var barOptions by remember { mutableStateOf(performanceBar) }
-            var showControls by remember { mutableStateOf(controlsVisible) }
-            var layoutMode by remember { mutableStateOf(controlsMode) }
-            var showVirtualKeyboard by remember { mutableStateOf(virtualKeyboardVisible) }
-            var touchMode by remember { mutableStateOf(touchscreenMode) }
-            var absoluteMouse by remember { mutableStateOf(absoluteMouseMode) }
-            val motion = rememberSidebarMotion(visible = closingAction == null) {
-                action = closingAction ?: return@rememberSidebarMotion
+            val motion = rememberSidebarMotion(visible = session.closingAction == null) {
+                session.completeAnimation()
                 close()
             }
             StreamMenuPanel(
-                appName, showStatistics, showControls, layoutMode, showVirtualKeyboard,
-                touchscreenMode = touchMode, nativeTouchSupported = nativeTouchSupported,
-                absoluteMouseMode = absoluteMouse,
+                appName, session.showStatistics, session.showControls, session.layoutMode, session.showVirtualKeyboard,
+                touchscreenMode = session.touchMode, nativeTouchSupported = nativeTouchSupported,
+                absoluteMouseMode = session.absoluteMouse,
                 inputPreferences = inputPreferences,
                 displaySettings = displaySettings,
                 adaptiveBitrate = adaptiveBitrate,
-                onDisplayApply = { settings ->
-                    if (closingAction == null) {
-                        pendingDisplaySettings = settings
-                        requestClose(Action.ApplyDisplay)
-                    }
-                },
-                performanceBar = barOptions,
+                onDisplayApply = session::applyDisplay,
+                performanceBar = session.barOptions,
                 onPerformanceBarChange = { options ->
-                    barOptions = options
-                    options.save(activity)
+                    session.changePerformance(activity, options)
                     onPerformanceBarChange.accept(options)
                 },
                 zoomModeEnabled = zoomModeEnabled,
                 blurWindow = blurWindow,
-                closing = closingAction != null,
+                closing = session.closingAction != null,
                 sidebarMotion = motion,
-            ) { selected ->
-                if (closingAction != null) return@StreamMenuPanel
-                if (selected == Action.Dismiss || closeForAction.test(selected)) {
-                    requestClose(selected)
-                    return@StreamMenuPanel
-                }
-                selected.touchscreenMode?.let { touchMode = it }
-                when (selected) {
-                    Action.Statistics -> showStatistics = !showStatistics
-                    Action.VirtualKeyboard -> showVirtualKeyboard = !showVirtualKeyboard
-                    Action.Controls -> showControls = !showControls
-                    Action.MoveControls -> layoutMode = ControllerMode.MoveButtons
-                    Action.ResizeControls -> layoutMode = ControllerMode.ResizeButtons
-                    Action.SaveControls -> layoutMode = ControllerMode.Active
-                    Action.RelativeMouse -> absoluteMouse = false
-                    Action.AbsoluteMouse -> absoluteMouse = true
-                    else -> Unit
-                }
-            }
+                onAction = session::dispatch,
+            )
         }.apply {
-            onBackPressedDispatcher.addCallback { requestClose(Action.Dismiss) }
+            onBackPressedDispatcher.addCallback { session.dispatch(StreamAction.Dismiss) }
             setOnKeyListener { _, keyCode, event ->
                 if (keyCode != AndroidKeyEvent.KEYCODE_BUTTON_B && keyCode != AndroidKeyEvent.KEYCODE_ESCAPE) {
                     false
@@ -301,20 +253,6 @@ object StreamMenu {
         }
     }
 }
-
-private enum class StreamMenuPage(val depth: Int) {
-    Main(0), ControlLayout(1), MouseMode(1), VirtualMouseSensitivity(2),
-    Display(1), Statistics(1), Appearance(1), EditOrder(1);
-
-    val parent get() = if (this == VirtualMouseSensitivity) MouseMode else Main
-}
-
-private const val MENU_ORDER_KEY = "action_order"
-private const val MENU_HIDDEN_KEY = "hidden_actions"
-private const val MENU_TRANSPARENCY_KEY = "transparency"
-private const val MENU_BLUR_AMOUNT_KEY = "blur_amount"
-private val menuTransparencyRange = 0..80
-private val menuBlurRange = 0..100
 
 @Composable
 internal fun StreamMenuPanel(
@@ -336,20 +274,11 @@ internal fun StreamMenuPanel(
     blurWindow: StreamMenuBlurWindow? = null,
     closing: Boolean = false,
     sidebarMotion: Modifier = Modifier,
-    onAction: (StreamMenu.Action) -> Unit,
+    onAction: (StreamAction) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
-    val preferences = remember(context) { context.getSharedPreferences("stream_menu", Context.MODE_PRIVATE) }
-    var transparency by remember {
-        mutableIntStateOf(preferences.getInt(MENU_TRANSPARENCY_KEY, 0).coerceIn(menuTransparencyRange))
-    }
-    var blurAmount by remember {
-        val previousAmount = if (preferences.getBoolean("blur_enabled", false)) {
-            preferences.getInt("blur_strength", 40)
-        } else 0
-        mutableIntStateOf(preferences.getInt(MENU_BLUR_AMOUNT_KEY, previousAmount).coerceIn(menuBlurRange))
-    }
+    val menu = remember(context, inputPreferences) { StreamMenuPreferences(context, inputPreferences) }
     var blurAvailable by remember(blurWindow) { mutableStateOf(false) }
     DisposableEffect(blurWindow) {
         val manager = context.getSystemService(WindowManager::class.java)
@@ -361,18 +290,12 @@ internal fun StreamMenuPanel(
     }
     var sidebarWidth by remember { mutableIntStateOf(0) }
     val blurWidth = sidebarWidth
-    val canAdjustBlur = blurAvailable && transparency > 0
-    val blurRadius = if (blurAmount > 0 && canAdjustBlur && !closing) {
-        with(LocalDensity.current) { (blurAmount * 0.5f).dp.roundToPx().coerceAtLeast(1) }
+    val canAdjustBlur = blurAvailable && menu.transparency > 0
+    val blurRadius = if (menu.blurAmount > 0 && canAdjustBlur && !closing) {
+        with(LocalDensity.current) { (menu.blurAmount * 0.5f).dp.roundToPx().coerceAtLeast(1) }
     } else 0
     SideEffect {
         blurWindow?.update(blurWidth, blurRadius)
-    }
-    var savedOrder by remember {
-        mutableStateOf(preferences.getString(MENU_ORDER_KEY, null).orEmpty().split(','))
-    }
-    var hiddenActions by remember {
-        mutableStateOf(preferences.getStringSet(MENU_HIDDEN_KEY, null).orEmpty().toSet())
     }
     var page by remember {
         mutableStateOf(
@@ -384,39 +307,28 @@ internal fun StreamMenuPanel(
         BackHandler(enabled = page != StreamMenuPage.Main) { page = page.parent }
     }
     val easing = rememberSidebarEasing()
-    var sensitivityX by remember(inputPreferences) {
-        mutableIntStateOf(inputPreferences?.trackpadSensitivityX ?: PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY)
-    }
-    var sensitivityY by remember(inputPreferences) {
-        mutableIntStateOf(inputPreferences?.trackpadSensitivityY ?: PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY)
-    }
-    var wheelDistance by remember(inputPreferences) {
-        mutableIntStateOf(inputPreferences?.virtualWheelDistance ?: PreferenceConfiguration.DEFAULT_VIRTUAL_WHEEL_DISTANCE)
-    }
     val mouseModeScroll = rememberScrollState()
     val mainTiles = buildList {
-        add(StreamMenuTile(StreamMenu.Action.Keyboard, R.string.miuix_stream_keyboard, MiuixIcons.Symbol.Keyboard))
-        add(StreamMenuTile(StreamMenu.Action.FullKeyboard, R.string.miuix_stream_full_keyboard, MiuixIcons.Symbol.Keyboard))
-        add(StreamMenuTile(StreamMenu.Action.Statistics, R.string.miuix_stream_statistics,
+        add(StreamMenuTile(StreamAction.Keyboard, R.string.miuix_stream_keyboard, MiuixIcons.Symbol.Keyboard))
+        add(StreamMenuTile(StreamAction.FullKeyboard, R.string.miuix_stream_full_keyboard, MiuixIcons.Symbol.Keyboard))
+        add(StreamMenuTile(StreamAction.Statistics, R.string.miuix_stream_statistics,
             MiuixIcons.Symbol.DigitalStatistics, statisticsVisible || performanceBar.isVisible))
         if (displaySettings != null) {
-            add(StreamMenuTile(StreamMenu.Action.Display, R.string.miuix_stream_display, MiuixIcons.Symbol.ScreenSize))
+            add(StreamMenuTile(StreamAction.Display, R.string.miuix_stream_display, MiuixIcons.Symbol.ScreenSize))
         }
-        add(StreamMenuTile(StreamMenu.Action.Zoom, R.string.miuix_stream_zoom, MiuixIcons.Symbol.ScreenSize, zoomModeEnabled))
-        add(StreamMenuTile(StreamMenu.Action.MouseMode, R.string.miuix_stream_mouse_mode, MiuixIcons.Symbol.Mouse))
-        add(StreamMenuTile(StreamMenu.Action.VirtualKeyboard, R.string.miuix_keys_title,
+        add(StreamMenuTile(StreamAction.Zoom, R.string.miuix_stream_zoom, MiuixIcons.Symbol.ScreenSize, zoomModeEnabled))
+        add(StreamMenuTile(StreamAction.MouseMode, R.string.miuix_stream_mouse_mode, MiuixIcons.Symbol.Mouse))
+        add(StreamMenuTile(StreamAction.VirtualKeyboard, R.string.miuix_keys_title,
             MiuixIcons.Symbol.Keyboard, virtualKeyboardVisible))
-        add(StreamMenuTile(StreamMenu.Action.EditVirtualKeyboard, R.string.miuix_keys_edit_in_stream, MiuixIcons.Symbol.Edit))
-        add(StreamMenuTile(StreamMenu.Action.Controls, R.string.miuix_stream_controls,
+        add(StreamMenuTile(StreamAction.EditVirtualKeyboard, R.string.miuix_keys_edit_in_stream, MiuixIcons.Symbol.Edit))
+        add(StreamMenuTile(StreamAction.Controls, R.string.miuix_stream_controls,
             MiuixIcons.Symbol.GameConsole, controlsVisible))
-        add(StreamMenuTile(StreamMenu.Action.ControlLayout, R.string.miuix_osc_layout, MiuixIcons.Symbol.Edit))
-        add(StreamMenuTile(StreamMenu.Action.Appearance, R.string.miuix_stream_menu_appearance, MiuixIcons.Symbol.Settings))
-        add(StreamMenuTile(StreamMenu.Action.Disconnect, R.string.miuix_stream_disconnect, MiuixIcons.Symbol.Power))
+        add(StreamMenuTile(StreamAction.ControlLayout, R.string.miuix_osc_layout, MiuixIcons.Symbol.Edit))
+        add(StreamMenuTile(StreamAction.Appearance, R.string.miuix_stream_menu_appearance, MiuixIcons.Symbol.Settings))
+        add(StreamMenuTile(StreamAction.Disconnect, R.string.miuix_stream_disconnect, MiuixIcons.Symbol.Power))
     }
-    val tilesByName = mainTiles.associateBy { it.action.name }
-    val orderedTiles = (savedOrder.mapNotNull { name ->
-        tilesByName[if (name == "Bitrate") StreamMenu.Action.Display.name else name]
-    } + mainTiles).distinctBy { it.action }
+    val byAction = mainTiles.associateBy { it.action }
+    val orderedTiles = orderedActions(menu.savedOrder, byAction.keys.toList()).map(byAction::getValue)
     Box(Modifier.fillMaxSize()) {
         Spacer(
             Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(1f - StreamSidebarWidth).fillMaxHeight()
@@ -425,10 +337,10 @@ internal fun StreamMenuPanel(
                     indication = null,
                     onClickLabel = stringResource(R.string.miuix_stream_menu_close),
                 ) {
-                    onAction(StreamMenu.Action.Dismiss)
+                    onAction(StreamAction.Dismiss)
                 },
         )
-        val opacity = 1f - transparency / 100f
+        val opacity = 1f - menu.transparency / 100f
         StreamSidebar(
             Modifier.align(AbsoluteAlignment.CenterRight).fillMaxWidth(StreamSidebarWidth)
                 .onSizeChanged { sidebarWidth = it.width }.then(sidebarMotion),
@@ -452,16 +364,11 @@ internal fun StreamMenuPanel(
                 Column(Modifier.fillMaxSize()) {
                     if (visiblePage == StreamMenuPage.EditOrder) {
                         StreamMenuOrderEditor(
-                            orderedTiles, hiddenActions,
+                            orderedTiles, menu.hiddenActions,
                             onCancel = { if (page == visiblePage) page = visiblePage.parent },
                         ) onSave@{ updated, hidden ->
                             if (page != visiblePage) return@onSave
-                            savedOrder = updated.map { it.action.name }
-                            hiddenActions = hidden
-                            preferences.edit {
-                                putString(MENU_ORDER_KEY, savedOrder.joinToString(","))
-                                putStringSet(MENU_HIDDEN_KEY, hiddenActions)
-                            }
+                            menu.saveOrder(updated.map { it.action.name }, hidden)
                             page = visiblePage.parent
                         }
                         return@Column
@@ -469,23 +376,23 @@ internal fun StreamMenuPanel(
                     val actions = when (visiblePage) {
                         StreamMenuPage.ControlLayout -> buildList {
                             add(StreamMenuTile(
-                                StreamMenu.Action.MoveControls,
+                                StreamAction.MoveControls,
                                 R.string.miuix_osc_move,
                                 MiuixIcons.Symbol.Edit,
                                 controlsMode == ControllerMode.MoveButtons,
                             ))
                             add(StreamMenuTile(
-                                StreamMenu.Action.ResizeControls,
+                                StreamAction.ResizeControls,
                                 R.string.miuix_osc_resize,
                                 MiuixIcons.Symbol.ScreenSize,
                                 controlsMode == ControllerMode.ResizeButtons,
                             ))
                             if (controlsMode != ControllerMode.Active) {
-                                add(StreamMenuTile(StreamMenu.Action.SaveControls, R.string.miuix_osc_done, MiuixIcons.Symbol.Save))
+                                add(StreamMenuTile(StreamAction.SaveControls, R.string.miuix_osc_done, MiuixIcons.Symbol.Save))
                             }
                         }
                         StreamMenuPage.MouseMode -> buildList {
-                            for (action in StreamMenu.Action.entries) {
+                            for (action in StreamAction.entries) {
                                 val mode = action.touchscreenMode ?: continue
                                 if (mode == TouchscreenMode.NATIVE_TOUCH && !nativeTouchSupported) continue
                                 add(StreamMenuTile(
@@ -496,7 +403,7 @@ internal fun StreamMenuPanel(
                             }
                         }
                         StreamMenuPage.Main -> orderedTiles.filter { tile ->
-                            tile.action.name !in hiddenActions && (tile.action != StreamMenu.Action.ControlLayout || controlsVisible)
+                            tile.action.name !in menu.hiddenActions && (tile.action != StreamAction.ControlLayout || controlsVisible)
                         }
                         StreamMenuPage.VirtualMouseSensitivity,
                         StreamMenuPage.Display, StreamMenuPage.Statistics, StreamMenuPage.Appearance,
@@ -568,11 +475,11 @@ internal fun StreamMenuPanel(
                                     StreamActionCard(tile, selectionModifier) {
                                         if (page != visiblePage) return@StreamActionCard
                                         when (tile.action) {
-                                            StreamMenu.Action.ControlLayout -> page = StreamMenuPage.ControlLayout
-                                            StreamMenu.Action.MouseMode -> page = StreamMenuPage.MouseMode
-                                            StreamMenu.Action.Display -> page = StreamMenuPage.Display
-                                            StreamMenu.Action.Statistics -> page = StreamMenuPage.Statistics
-                                            StreamMenu.Action.Appearance -> page = StreamMenuPage.Appearance
+                                            StreamAction.ControlLayout -> page = StreamMenuPage.ControlLayout
+                                            StreamAction.MouseMode -> page = StreamMenuPage.MouseMode
+                                            StreamAction.Display -> page = StreamMenuPage.Display
+                                            StreamAction.Statistics -> page = StreamMenuPage.Statistics
+                                            StreamAction.Appearance -> page = StreamMenuPage.Appearance
                                             else -> onAction(tile.action)
                                         }
                                     }
@@ -586,35 +493,35 @@ internal fun StreamMenuPanel(
                             val percent = stringResource(R.string.suffix_seekbar_deadzone)
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_trackpad_sensitivity_x),
-                                value = sensitivityX,
-                                valueText = "$sensitivityX$percent",
+                                value = menu.sensitivityX,
+                                valueText = "${menu.sensitivityX}$percent",
                                 range = sensitivityRange,
                                 step = PreferenceConfiguration.TRACKPAD_SENSITIVITY_STEP,
-                                onValueChange = { sensitivityX = it },
-                                onValueChangeFinished = { inputPreferences?.saveTrackpadSensitivityX(context, sensitivityX) },
+                                onValueChange = { menu.sensitivityX = it },
+                                onValueChangeFinished = { menu.saveX() },
                             )
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_trackpad_sensitivity_y),
-                                value = sensitivityY,
-                                valueText = "$sensitivityY$percent",
+                                value = menu.sensitivityY,
+                                valueText = "${menu.sensitivityY}$percent",
                                 range = sensitivityRange,
                                 step = PreferenceConfiguration.TRACKPAD_SENSITIVITY_STEP,
-                                onValueChange = { sensitivityY = it },
-                                onValueChangeFinished = { inputPreferences?.saveTrackpadSensitivityY(context, sensitivityY) },
+                                onValueChange = { menu.sensitivityY = it },
+                                onValueChangeFinished = { menu.saveY() },
                             )
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_virtual_wheel_distance),
-                                value = wheelDistance,
-                                valueText = wheelDistance.toString(),
+                                value = menu.wheelDistance,
+                                valueText = menu.wheelDistance.toString(),
                                 range = PreferenceConfiguration.MIN_VIRTUAL_WHEEL_DISTANCE..PreferenceConfiguration.MAX_VIRTUAL_WHEEL_DISTANCE,
-                                onValueChange = { wheelDistance = it },
-                                onValueChangeFinished = { inputPreferences?.saveVirtualWheelDistance(context, wheelDistance) },
+                                onValueChange = { menu.wheelDistance = it },
+                                onValueChangeFinished = { menu.saveWheel() },
                             )
                         }
                         if (visiblePage == StreamMenuPage.Statistics) {
                             StreamMenuPerformanceSettings(
                                 showDetails = statisticsVisible,
-                                onDetailsChange = { onAction(StreamMenu.Action.Statistics) },
+                                onDetailsChange = { onAction(StreamAction.Statistics) },
                                 barOptions = performanceBar,
                                 onBarOptionsChange = onPerformanceBarChange,
                             )
@@ -622,28 +529,28 @@ internal fun StreamMenuPanel(
                         if (visiblePage == StreamMenuPage.Appearance) {
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_stream_menu_transparency),
-                                value = transparency,
-                                valueText = stringResource(R.string.miuix_stream_percent, transparency),
+                                value = menu.transparency,
+                                valueText = stringResource(R.string.miuix_stream_percent, menu.transparency),
                                 range = menuTransparencyRange,
-                                onValueChange = { transparency = it },
+                                onValueChange = { menu.transparency = it },
                                 onValueChangeFinished = {
-                                    preferences.edit { putInt(MENU_TRANSPARENCY_KEY, transparency) }
+                                    menu.saveTransparency()
                                 },
                             )
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_stream_menu_blur_strength),
-                                value = blurAmount,
-                                valueText = stringResource(R.string.miuix_stream_percent, blurAmount),
+                                value = menu.blurAmount,
+                                valueText = stringResource(R.string.miuix_stream_percent, menu.blurAmount),
                                 range = menuBlurRange,
                                 enabled = canAdjustBlur,
-                                onValueChange = { blurAmount = it },
+                                onValueChange = { menu.blurAmount = it },
                                 onValueChangeFinished = {
-                                    preferences.edit { putInt(MENU_BLUR_AMOUNT_KEY, blurAmount) }
+                                    menu.saveBlur()
                                 },
                             )
                             val blurHint = when {
                                 !blurAvailable -> R.string.miuix_stream_menu_blur_unavailable
-                                blurAmount > 0 && transparency == 0 -> R.string.miuix_stream_menu_blur_transparency
+                                menu.blurAmount > 0 && menu.transparency == 0 -> R.string.miuix_stream_menu_blur_transparency
                                 else -> null
                             }
                             if (blurHint != null) {
@@ -662,9 +569,9 @@ internal fun StreamMenuPanel(
                                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                val relative = StreamMenuTile(StreamMenu.Action.RelativeMouse,
+                                val relative = StreamMenuTile(StreamAction.RelativeMouse,
                                     R.string.miuix_stream_relative_mouse, MiuixIcons.Symbol.Mouse, !absoluteMouseMode)
-                                val absolute = StreamMenuTile(StreamMenu.Action.AbsoluteMouse,
+                                val absolute = StreamMenuTile(StreamAction.AbsoluteMouse,
                                     R.string.miuix_stream_absolute_mouse, MiuixIcons.Symbol.Mouse, absoluteMouseMode)
                                 for (tile in listOf(relative, absolute)) {
                                     StreamActionCard(tile, Modifier.weight(1f).fillMaxHeight().semantics {
@@ -675,10 +582,10 @@ internal fun StreamMenuPanel(
                                     }
                                 }
                             }
-                            Card(Modifier.fillMaxWidth(), colors = streamSidebarCardColors()) {
-                                ArrowPreference(
+                            AppCard(Modifier.fillMaxWidth(), sidebar = true) {
+                                AppSetting(
                                     title = stringResource(R.string.miuix_virtual_mouse_sensitivity),
-                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    compact = true,
                                     onClick = { page = StreamMenuPage.VirtualMouseSensitivity },
                                 )
                             }
@@ -697,18 +604,17 @@ private fun StreamMenuPerformanceSettings(
     barOptions: StreamPerformanceBarOptions,
     onBarOptionsChange: (StreamPerformanceBarOptions) -> Unit,
 ) {
-    val rowPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-    Card(Modifier.fillMaxWidth(), colors = streamSidebarCardColors()) {
-        SwitchPreference(
+    AppCard(Modifier.fillMaxWidth(), sidebar = true) {
+        AppSwitch(
             title = stringResource(R.string.miuix_perf_top_bar),
             checked = barOptions.enabled,
-            insideMargin = rowPadding,
+            compact = true,
             onCheckedChange = { onBarOptionsChange(barOptions.copy(enabled = it)) },
         )
-        SwitchPreference(
+        AppSwitch(
             title = stringResource(R.string.miuix_perf_detailed_overlay),
             checked = showDetails,
-            insideMargin = rowPadding,
+            compact = true,
             onCheckedChange = { onDetailsChange() },
         )
     }
@@ -718,12 +624,12 @@ private fun StreamMenuPerformanceSettings(
         style = MiuixTheme.textStyles.footnote1,
         color = MiuixTheme.colorScheme.onSurfaceSecondary,
     )
-    Card(Modifier.fillMaxWidth(), colors = streamSidebarCardColors()) {
+    AppCard(Modifier.fillMaxWidth(), sidebar = true) {
         StreamPerformanceBarOptions.Metric.entries.forEach { metric ->
-            SwitchPreference(
+            AppSwitch(
                 title = stringResource(metric.label),
                 checked = metric in barOptions.metrics,
-                insideMargin = rowPadding,
+                compact = true,
                 onCheckedChange = { checked ->
                     val metrics = if (checked) barOptions.metrics + metric else barOptions.metrics - metric
                     onBarOptionsChange(barOptions.copy(metrics = metrics))
@@ -774,7 +680,7 @@ private fun StreamMenuSlider(
             Text(title, Modifier.weight(1f).padding(end = 8.dp), color = textColor, style = MiuixTheme.textStyles.body2)
             Text(valueText, color = textColor, style = MiuixTheme.textStyles.body2)
         }
-        Slider(
+        AppSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.roundToInt()) },
             onValueChangeFinished = onValueChangeFinished,
@@ -826,7 +732,7 @@ internal fun streamSidebarCardColors(highlighted: Boolean = false): CardColors {
 }
 
 internal data class StreamMenuTile(
-    val action: StreamMenu.Action,
+    val action: StreamAction,
     @param:StringRes val label: Int,
     val icon: VariableSymbol,
     val active: Boolean = false,

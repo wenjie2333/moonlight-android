@@ -29,6 +29,7 @@ import com.limelight.binding.input.virtual_keyboard.keyboardCodeName
 import com.limelight.binding.video.PerformanceMetric
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode
+import com.limelight.ui.state.StreamAction
 import com.limelight.preferences.StreamDisplaySettings
 import com.limelight.preferences.StreamHdrMode
 import com.limelight.preferences.StreamPerformanceBarOptions
@@ -223,20 +224,20 @@ class StreamMenuTestActivity : LocalizedActivity() {
             closeForAction = ::simulateAction,
             onClosed = { action ->
                 dialog = null
-                if (action == StreamMenu.Action.Zoom && !isFinishing && !isDestroyed) {
+                if (action == StreamAction.Zoom && !isFinishing && !isDestroyed) {
                     zoomGestures.isZoomModeEnabled = !zoomGestures.isZoomModeEnabled
                     openButton.isVisible = true
                     if (zoomGestures.isZoomModeEnabled) {
                         Toast.makeText(this, R.string.miuix_stream_zoom_hint, Toast.LENGTH_SHORT).show()
                     }
-                } else if (action == StreamMenu.Action.FullKeyboard && !isFinishing && !isDestroyed) {
+                } else if (action == StreamAction.FullKeyboard && !isFinishing && !isDestroyed) {
                     fullKeyboard = StreamFullKeyboard(this, { code, down ->
                         android.util.Log.d("MoonlightKeys", (if (down) "DOWN " else "UP ") + keyboardCodeName(code))
                     }, {
                         fullKeyboard = null
                         openButton.isVisible = true
                     })
-                } else if (action == StreamMenu.Action.EditVirtualKeyboard && !isFinishing && !isDestroyed) {
+                } else if (action == StreamAction.EditVirtualKeyboard && !isFinishing && !isDestroyed) {
                     val wasVisible = virtualKeyboard.isVisible
                     virtualKeyboard.setShown(true)
                     editor = StreamKeyboardEditor(virtualKeyboard.parent as FrameLayout, virtualKeyboard) { saved ->
@@ -251,23 +252,23 @@ class StreamMenuTestActivity : LocalizedActivity() {
         )
     }
 
-    private fun simulateAction(action: StreamMenu.Action): Boolean {
+    private fun simulateAction(action: StreamAction): Boolean {
         action.touchscreenMode?.let { touchscreenMode = it }
         when (action) {
-            StreamMenu.Action.EditVirtualKeyboard, StreamMenu.Action.FullKeyboard, StreamMenu.Action.Zoom -> return true
-            StreamMenu.Action.Statistics -> {
+            StreamAction.EditVirtualKeyboard, StreamAction.FullKeyboard, StreamAction.Zoom -> return true
+            StreamAction.Statistics -> {
                 statisticsVisible = !statisticsVisible
                 refreshPerformanceDisplay()
             }
-            StreamMenu.Action.VirtualKeyboard -> virtualKeyboard.setShown(!virtualKeyboard.isVisible)
-            StreamMenu.Action.Controls -> updateControlsVisibility(!controlsVisible)
-            StreamMenu.Action.MoveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.MoveButtons
-            StreamMenu.Action.ResizeControls -> virtualController?.controllerMode = VirtualController.ControllerMode.ResizeButtons
-            StreamMenu.Action.SaveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.Active
-            StreamMenu.Action.RelativeMouse -> absoluteMouseMode = false
-            StreamMenu.Action.AbsoluteMouse -> absoluteMouseMode = true
-            StreamMenu.Action.Keyboard -> reportAction(R.string.miuix_stream_keyboard)
-            StreamMenu.Action.Disconnect -> reportAction(R.string.miuix_stream_disconnect)
+            StreamAction.VirtualKeyboard -> virtualKeyboard.setShown(!virtualKeyboard.isVisible)
+            StreamAction.Controls -> updateControlsVisibility(!controlsVisible)
+            StreamAction.MoveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.MoveButtons
+            StreamAction.ResizeControls -> virtualController?.controllerMode = VirtualController.ControllerMode.ResizeButtons
+            StreamAction.SaveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.Active
+            StreamAction.RelativeMouse -> absoluteMouseMode = false
+            StreamAction.AbsoluteMouse -> absoluteMouseMode = true
+            StreamAction.Keyboard -> reportAction(R.string.miuix_stream_keyboard)
+            StreamAction.Disconnect -> reportAction(R.string.miuix_stream_disconnect)
             else -> Unit
         }
         return false

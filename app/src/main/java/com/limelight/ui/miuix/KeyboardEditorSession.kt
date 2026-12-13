@@ -1,5 +1,13 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppButton
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.AppSwitch
+import com.limelight.ui.components.DialogButtons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,13 +41,8 @@ import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal class KeyboardEditorSession(
@@ -96,10 +99,10 @@ internal class KeyboardEditorSession(
                 )
             } else if (displayedPanel == KeyboardEditorPanel.Layers) {
                 LayersAndControls(current, layer, key)
-                Card(colors = streamSidebarCardColors()) {
-                    SwitchPreference(title = stringResource(R.string.miuix_keys_snap), checked = snap,
+                AppCard(sidebar = true) {
+                    AppSwitch(title = stringResource(R.string.miuix_keys_snap), checked = snap,
                         onCheckedChange = { snap = it })
-                    SwitchPreference(title = stringResource(R.string.miuix_keys_guides), checked = guides,
+                    AppSwitch(title = stringResource(R.string.miuix_keys_guides), checked = guides,
                         onCheckedChange = { guides = it })
                 }
             }
@@ -108,15 +111,15 @@ internal class KeyboardEditorSession(
 
     @Composable
     private fun LayersAndControls(current: KeyboardLayout, layer: KeyboardLayer, key: VirtualKey?) {
-        Card(colors = streamSidebarCardColors()) {
+        AppCard(sidebar = true) {
             val canAdd = current.layers.sumOf { it.keys.size } < MaxKeyboardControls
             val newKeyLabel = stringResource(R.string.miuix_keys_button)
             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(stringResource(R.string.miuix_keys_add_button), enabled = canAdd,
+                AppButton(stringResource(R.string.miuix_keys_add_button), enabled = canAdd,
                     modifier = Modifier.weight(1f), onClick = {
                         addControl(VirtualKey(label = newKeyLabel, style = KeyStyle(borderWidth = 0f)))
                     })
-                TextButton(stringResource(R.string.miuix_keys_add_stick), enabled = canAdd,
+                AppButton(stringResource(R.string.miuix_keys_add_stick), enabled = canAdd,
                     modifier = Modifier.weight(1f), onClick = {
                         addControl(VirtualKey(size = KeySize(128f, 128f),
                             style = KeyStyle(shape = KeyShape.Oval), stick = KeyStick()))
@@ -125,8 +128,7 @@ internal class KeyboardEditorSession(
             if (layer.keys.isNotEmpty()) {
                 val options = listOf(stringResource(R.string.miuix_keys_no_selection)) +
                     layer.keys.map { it.controlTitle() }
-                GlassDropdownPreference(
-                    backdrop = LocalPageBackdrop.current,
+                AppChoice(
                     title = stringResource(R.string.miuix_keys_selected_control),
                     items = options,
                     selectedIndex = layer.keys.indexOf(key) + 1,
@@ -134,9 +136,8 @@ internal class KeyboardEditorSession(
                 )
             }
         }
-        Card(colors = streamSidebarCardColors()) {
-            GlassDropdownPreference(
-                backdrop = LocalPageBackdrop.current,
+        AppCard(sidebar = true) {
+            AppChoice(
                 title = stringResource(R.string.miuix_keys_layer),
                 items = current.layers.map { it.name },
                 selectedIndex = current.layers.indexOf(layer),
@@ -145,21 +146,21 @@ internal class KeyboardEditorSession(
             KeyboardTextPreference(R.string.miuix_keys_name, layer.name, maxLength = 64) { name ->
                 changeLayer { it.copy(name = name) }
             }
-            SwitchPreference(title = stringResource(R.string.miuix_keys_layer_visible), checked = layer.visible,
+            AppSwitch(title = stringResource(R.string.miuix_keys_layer_visible), checked = layer.visible,
                 onCheckedChange = { value -> changeLayer { it.copy(visible = value) } })
             KeyboardChoice(R.string.miuix_keys_visibility, R.array.miuix_keys_visibility, layer.visibility) { value ->
                 changeLayer { it.copy(visibility = value) }
             }
-            SwitchPreference(title = stringResource(R.string.miuix_keys_hide_mouse), checked = layer.hideWithMouse,
+            AppSwitch(title = stringResource(R.string.miuix_keys_hide_mouse), checked = layer.hideWithMouse,
                 onCheckedChange = { value -> changeLayer { it.copy(hideWithMouse = value) } })
-            SwitchPreference(title = stringResource(R.string.miuix_keys_hide_gamepad), checked = layer.hideWithGamepad,
+            AppSwitch(title = stringResource(R.string.miuix_keys_hide_gamepad), checked = layer.hideWithGamepad,
                 onCheckedChange = { value -> changeLayer { it.copy(hideWithGamepad = value) } })
             val index = current.layers.indexOf(layer)
             if (current.layers.size > 1) {
                 Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(stringResource(R.string.miuix_keys_layer_backward), enabled = index > 0,
+                    AppButton(stringResource(R.string.miuix_keys_layer_backward), enabled = index > 0,
                         modifier = Modifier.weight(1f), onClick = { moveLayer(index, index - 1) })
-                    TextButton(stringResource(R.string.miuix_keys_layer_forward), enabled = index < current.layers.lastIndex,
+                    AppButton(stringResource(R.string.miuix_keys_layer_forward), enabled = index < current.layers.lastIndex,
                         modifier = Modifier.weight(1f), onClick = { moveLayer(index, index + 1) })
                 }
                 DeleteLayerPreference(current.layers)
@@ -183,12 +184,12 @@ internal class KeyboardEditorSession(
     private fun DeleteLayerPreference(layers: List<KeyboardLayer>) {
         var show by remember { mutableStateOf(false) }
         val title = stringResource(R.string.miuix_keys_delete_layer)
-        ArrowPreference(title = title, onClick = { show = true })
+        AppSetting(title = title, onClick = { show = true })
         if (show) {
             var selectedIds by remember { mutableStateOf(emptySet<String>()) }
             val selectionSize = layers.count { it.id in selectedIds }
             val allSelected = selectionSize == layers.size
-            OverlayDialog(show = true, title = title, onDismissRequest = { show = false }) {
+            AppDialog(show = true, title = title, onDismissRequest = { show = false }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

@@ -1,9 +1,13 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppSlider
+import com.limelight.ui.components.DialogButtons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,12 +31,8 @@ import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.ResolutionSource
 import com.limelight.preferences.StreamDisplaySettings
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
@@ -75,22 +75,19 @@ internal fun ColumnScope.StreamMenuDisplay(
     val refreshRate = display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt()
     val frameRates = (stringArrayResource(R.array.fps_values).mapNotNull(String::toIntOrNull) +
         listOfNotNull(refreshRate, current.fps)).distinct().sorted()
-    val rowPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Card(Modifier.fillMaxWidth(), colors = streamSidebarCardColors()) {
-            GlassDropdownPreference(
+        AppCard(Modifier.fillMaxWidth(), sidebar = true) {
+            AppChoice(
                 title = stringResource(R.string.title_resolution_list),
-                backdrop = null,
                 items = resolutions.map { (width, height) ->
                     if ((width to height) == nativeSize) stringResource(R.string.miuix_stream_native_size, width, height)
                     else stringResource(R.string.miuix_perf_dimensions, width, height)
                 },
                 selectedIndex = resolutions.indexOf(draftSize),
-                insideMargin = rowPadding,
-                sizing = GlassPopupSizing(maxHeight = 320.dp),
+                compact = true,
                 onSelectedIndexChange = { index ->
                     val (width, height) = resolutions[index]
                     val source = when (resolutions[index]) {
@@ -102,17 +99,15 @@ internal fun ColumnScope.StreamMenuDisplay(
                     draft = draft.copy(width = width, height = height, source = source)
                 },
             )
-            GlassDropdownPreference(
+            AppChoice(
                 title = stringResource(R.string.title_fps_list),
-                backdrop = null,
                 items = frameRates.map { stringResource(R.string.miuix_perf_integer_fps, it) },
                 selectedIndex = frameRates.indexOf(draft.fps),
-                insideMargin = rowPadding,
-                sizing = GlassPopupSizing(maxHeight = 320.dp),
+                compact = true,
                 onSelectedIndexChange = { index -> draft = draft.copy(fps = frameRates[index]) },
             )
         }
-        Card(Modifier.fillMaxWidth(), colors = streamSidebarCardColors()) {
+        AppCard(Modifier.fillMaxWidth(), sidebar = true) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val label = if (adaptiveBitrate) R.string.miuix_stream_bitrate_limit_label else R.string.miuix_perf_requested_bitrate
                 Text(stringResource(label), style = MiuixTheme.textStyles.body2)
@@ -124,7 +119,7 @@ internal fun ColumnScope.StreamMenuDisplay(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     lineLimits = TextFieldLineLimits.SingleLine,
                 )
-                Slider(
+                AppSlider(
                     value = (bitrate ?: current.bitrateKbps).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS).toFloat(),
                     onValueChange = { value ->
                         val kbps = (value / BITRATE_STEP_KBPS).roundToInt() * BITRATE_STEP_KBPS

@@ -10,6 +10,7 @@ import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
 import com.limelight.preferences.StreamDisplaySettings;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
+import com.limelight.ui.state.StreamAction;
 import com.limelight.ui.miuix.StreamMenu;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -42,7 +43,7 @@ public final class StreamMenuController {
                      VirtualInputController input,
                      TouchscreenMode touchMode, boolean nativeTouchSupported, int bitrate, boolean adaptive,
                      Consumer<StreamDisplaySettings> applyDisplay, Consumer<TouchscreenMode> changeTouchMode,
-                     Runnable requestDisconnect, Consumer<StreamMenu.Action> onClosed) {
+                     Runnable requestDisconnect, Consumer<StreamAction> onClosed) {
         dialog = StreamMenu.show(activity, zoom.isZoomModeEnabled(), appName, prefs.enablePerfOverlay,
                 input.controlsVisible(), input.controlsMode(), input.bindingsVisible(),
                 touchMode, nativeTouchSupported,
@@ -58,7 +59,7 @@ public final class StreamMenuController {
                             return false;
                         case RelativeMouse:
                         case AbsoluteMouse:
-                            prefs.absoluteMouseMode = action == StreamMenu.Action.AbsoluteMouse;
+                            prefs.absoluteMouseMode = action == StreamAction.AbsoluteMouse;
                             return false;
                         case VirtualKeyboard:
                         case Controls:
@@ -80,13 +81,13 @@ public final class StreamMenuController {
                 });
     }
 
-    public void afterInputRestored(StreamMenu.Action action) {
-        if (action == StreamMenu.Action.Zoom) {
+    public void afterInputRestored(StreamAction action) {
+        if (action == StreamAction.Zoom) {
             boolean enabled = !zoom.isZoomModeEnabled();
             zoom.setZoomModeEnabled(enabled);
             if (enabled) Toast.makeText(activity, R.string.miuix_stream_zoom_hint, Toast.LENGTH_SHORT).show();
         }
-        if (action == StreamMenu.Action.Keyboard) {
+        if (action == StreamAction.Keyboard) {
             openKeyboardOnFocus = true;
             openStreamKeyboardIfFocused();
         }

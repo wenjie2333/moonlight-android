@@ -1,5 +1,8 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppPage
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.media.MediaCodec
@@ -34,7 +37,6 @@ import com.limelight.preferences.vulkanVersionString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
@@ -52,7 +54,7 @@ class CapabilityReportActivity : LocalizedActivity() {
                     displaySections + decoderSections() + pyrowaveSections()
                 }
             }
-            MoonlightPage(
+            AppPage(
                 title = title,
                 onBack = ::finish,
                 scrollHaptics = true,
@@ -76,7 +78,7 @@ class CapabilityReportActivity : LocalizedActivity() {
                 ) {
                     val sections = report
                     if (sections == null) {
-                        item { Card { BasicComponent(title = stringResource(R.string.miuix_cap_loading)) } }
+                        item { AppCard { BasicComponent(title = stringResource(R.string.miuix_cap_loading)) } }
                     } else {
                         items(sections) { section ->
                             Column {
@@ -84,7 +86,7 @@ class CapabilityReportActivity : LocalizedActivity() {
                                     section.title,
                                     insideMargin = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp),
                                 )
-                                Card {
+                                AppCard {
                                     for ((label, value) in section.rows) {
                                         BasicComponent(title = label, summary = value)
                                     }

@@ -19,6 +19,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 
+internal enum class UiStyle(val label: String) {
+    Miuix("Miuix"), Expressive("Material 3 Expressive"),
+}
+
 internal enum class AppearanceMode(val fixedDark: Boolean?) {
     System(null), Light(false), Dark(true),
 }
@@ -46,6 +50,7 @@ internal data class InterfaceOptions(
     val predictiveBack: Boolean,
     val backStyle: BackStyle,
     val smallIcons: Boolean,
+    val style: UiStyle = UiStyle.Miuix,
 )
 
 internal val LocalInterfaceOptions = staticCompositionLocalOf<InterfaceOptions> {
@@ -53,6 +58,7 @@ internal val LocalInterfaceOptions = staticCompositionLocalOf<InterfaceOptions> 
 }
 
 internal object InterfaceOptionKeys {
+    const val Style = "ui_style"
     const val Mode = "miuix_theme_mode"
     const val Color = "miuix_theme_color"
     const val DynamicColors = "miuix_dynamic_colors"
@@ -86,6 +92,7 @@ internal fun rememberInterfaceOptions(): InterfaceOptions {
 
 private fun readInterfaceOptions(context: Context, prefs: SharedPreferences): InterfaceOptions =
     InterfaceOptions(
+        style = UiStyle.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.Style, null) } ?: UiStyle.Miuix,
         mode = AppearanceMode.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.Mode, null) }
             ?: AppearanceMode.System,
         themeColor = ThemeColor.entries.firstOrNull { it.name == prefs.getString(InterfaceOptionKeys.Color, null) }

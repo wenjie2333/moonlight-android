@@ -1,12 +1,16 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppPage
+
 import androidx.core.graphics.scale
 
 import android.content.Context
-import android.database.DataSetObserver
+import com.limelight.ui.state.GameEntry
+import com.limelight.ui.state.rememberHosts
+import com.limelight.ui.state.rememberGames
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
-import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -30,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,17 +53,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.limelight.AppView
-import com.limelight.PcView
 import com.limelight.R
 import com.limelight.grid.AppGridAdapter
 import com.limelight.grid.assets.CachedAppAssetLoader
 import com.limelight.grid.PcGridAdapter
 import com.limelight.nvstream.http.ComputerDetails
-import com.limelight.nvstream.http.PairingManager
 import java.util.function.Consumer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.FloatingActionButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -85,11 +85,8 @@ object LibraryUi {
     ) = activity.showPage(onBackWithoutPreview = {
         if (activity.isTaskRoot) activity.moveTaskToBack(false) else activity.finish()
     }) {
-        val revision = adapterRevision(adapter)
-        val hosts = remember(revision) {
-            List(adapter.count) { ComputerDetails((adapter.getItem(it) as PcView.ComputerObject).details) }
-        }
-        MoonlightPage(
+        val hosts = rememberHosts(adapter, open, more)
+        AppPage(
             title = stringResource(R.string.miuix_hosts),
             actions = {
                 PageIcon(MiuixIcons.Symbol.Settings, stringResource(R.string.miuix_settings), settings::run)
@@ -119,24 +116,18 @@ object LibraryUi {
                     )
                 }
                 items(hosts, key = { it.uuid }) { host ->
-                    val status = stringResource(when (host.state) {
-                        ComputerDetails.State.ONLINE -> if (host.pairState == PairingManager.PairState.PAIRED) {
-                            R.string.pcview_menu_header_online
-                        } else R.string.pcview_menu_pair_pc
-                        ComputerDetails.State.OFFLINE -> R.string.pcview_menu_header_offline
-                        else -> R.string.pcview_menu_header_unknown
-                    })
-                    Card {
+                    val status = stringResource(host.status)
+                    AppCard {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 10.dp)) {
                             Column(
-                                Modifier.weight(1f).clickable { open.accept(host) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                Modifier.weight(1f).clickable { host.open() }.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(host.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(host.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(status, style = MiuixTheme.textStyles.footnote1,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                             }
-                            PageIcon(MiuixIcons.Symbol.More, stringResource(R.string.miuix_more)) { more.accept(host) }
+                            PageIcon(MiuixIcons.Symbol.More, stringResource(R.string.miuix_more)) { host.more() }
                         }
                     }
                 }
@@ -155,16 +146,11 @@ class GamesUi(
     init {
         activity.showPage(onBackWithoutPreview = activity::finish, previewPreviousPage = true) {
             val current = adapter
-            MoonlightPage(title, onBack = activity::finish, scrollHaptics = true) { insets ->
+            AppPage(title, onBack = activity::finish, scrollHaptics = true) { insets ->
                 if (current == null) {
                     SmallTitle(stringResource(R.string.miuix_loading_apps), modifier = Modifier.padding(insets))
                 } else {
-                    val revision = adapterRevision(current)
-                    val apps = remember(current, revision) {
-                        List(current.count) { index ->
-                            (current.getItem(index) as AppView.AppObject).let { GameEntry(it, it.isRunning, it.isHidden) }
-                        }
-                    }
+                    val apps = rememberGames(current, onOpen)
                     val compact = LocalInterfaceOptions.current.smallIcons
                     if (apps.isEmpty()) {
                         SmallTitle(stringResource(R.string.miuix_no_games), modifier = Modifier.padding(insets))
@@ -175,8 +161,8 @@ class GamesUi(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(apps, key = { it.app.app.appId }) { entry ->
-                            GameCard(current, entry, onOpen)
+                        items(apps, key = { it.id }) { entry ->
+                            GameCard(current, entry)
                         }
                     }
                 }
@@ -188,8 +174,6 @@ class GamesUi(
         this.adapter = adapter
     }
 }
-
-private data class GameEntry(val app: AppView.AppObject, val running: Boolean, val hidden: Boolean)
 
 private class BoxArtLoaderView(context: Context) : ImageView(context) {
     val placeholder = TextView(context)
@@ -241,9 +225,8 @@ private fun coverAccent(bitmap: Bitmap): Color? {
 private fun GameCard(
     adapter: AppGridAdapter,
     entry: GameEntry,
-    onOpen: (AppView.AppObject, Bitmap?) -> Unit,
 ) {
-    var art by remember(adapter, entry.app.app.appId) { mutableStateOf<Bitmap?>(null) }
+    var art by remember(adapter, entry.id) { mutableStateOf<Bitmap?>(null) }
     val cover = remember(art) { art?.asImageBitmap() }
     val accent = art?.let { bitmap ->
         key(bitmap) {
@@ -254,15 +237,11 @@ private fun GameCard(
     }
     val titleColor = if (cover == null) MiuixTheme.colorScheme.onSurfaceContainer else Color.White
     var footerHeight by remember { mutableIntStateOf(0) }
-    val status = when {
-        entry.running -> R.string.miuix_running
-        entry.hidden -> R.string.miuix_hidden
-        else -> null
-    }
-    Card {
+    val status = entry.status
+    AppCard {
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
-                .clickable { onOpen(entry.app, art) },
+                .clickable { entry.open(art) },
         ) {
             // Keep the existing async box-art loader; Compose draws its bitmap with both effects.
             AndroidView(
@@ -285,7 +264,7 @@ private fun GameCard(
                     .onSizeChanged { footerHeight = it.height }.padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
-                    entry.app.app.appName,
+                    entry.title,
                     color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -300,21 +279,6 @@ private fun GameCard(
             }
         }
     }
-}
-
-@Composable
-private fun adapterRevision(adapter: BaseAdapter): Int {
-    var revision by remember(adapter) { mutableIntStateOf(0) }
-    DisposableEffect(adapter) {
-        val observer = object : DataSetObserver() {
-            override fun onChanged() { revision++ }
-            override fun onInvalidated() { revision++ }
-        }
-        adapter.registerDataSetObserver(observer)
-        revision++
-        onDispose { adapter.unregisterDataSetObserver(observer) }
-    }
-    return revision
 }
 
 @Composable

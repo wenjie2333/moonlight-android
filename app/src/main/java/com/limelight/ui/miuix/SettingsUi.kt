@@ -2,20 +2,27 @@
 
 package com.limelight.ui.miuix
 
-import androidx.core.content.edit
+import com.limelight.ui.components.AppButton
+import com.limelight.ui.components.AppChoice
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.AppPage
+import com.limelight.ui.components.AppSearchList
+import com.limelight.ui.components.AppSection
+import com.limelight.ui.components.AppSetting
+import com.limelight.ui.components.AppSlider
+import com.limelight.ui.components.AppSwitch
+import com.limelight.ui.components.DialogButtons
 
-import android.content.DialogInterface
+import com.limelight.ui.state.*
+
 import android.content.Intent
-import android.content.SharedPreferences
 import android.preference.ListPreference
 import android.preference.Preference
-import android.preference.PreferenceGroup
 import android.preference.PreferenceScreen
 import android.preference.TwoStatePreference
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,29 +46,14 @@ import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.preferences.ConfirmDeleteOscPreference
 import com.limelight.preferences.HdrLuminance
-import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SeekBarPreference
 import com.limelight.preferences.StreamHdrMode
 import com.limelight.preferences.WebLauncherPreference
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassPopupSizing
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
-
-private const val VIRTUAL_KEYBOARD_KEY = "miuix_virtual_keyboard"
-private const val INTERFACE_SETTINGS_KEY = "miuix_interface_settings"
-private const val CAPABILITY_REPORT_KEY = "miuix_capability_report"
-private const val ABOUT_KEY = "miuix_about"
-private const val HDR_CALIBRATION_KEY = "hdr_calibration"
 
 class SettingsUi(activity: ComponentActivity) {
     private var screen by mutableStateOf<PreferenceScreen?>(null)
@@ -104,55 +95,19 @@ private fun SettingsPage(
 ) {
     var search by remember { mutableStateOf("") }
     val query = search.trim()
-    var revision by remember { mutableIntStateOf(0) }
     var picker by remember(screen) { mutableStateOf<Preference?>(null) }
     var customResolution by remember(screen) { mutableStateOf<ListPreference?>(null) }
     var calibratingHdr by remember(screen) { mutableStateOf(false) }
     val prefs = rememberDefaultPreferences()
     val display = LocalView.current.display
-    val hdrModes = remember(display) {
-        if (PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) listOf(StreamHdrMode.SDR)
-        else StreamHdrMode.entries.filter { it.isSelectableOn(display) }
-    }
-    val hdrMode = remember(prefs, revision, hdrModes) {
-        StreamHdrMode.read(prefs).takeIf { it in hdrModes } ?: StreamHdrMode.SDR
-    }
-    val hdrLuminance = remember(prefs, revision) { HdrLuminance.read(prefs) }
-
-    DisposableEffect(screen) {
-        val prefs = screen?.sharedPreferences
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
-        prefs?.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs?.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val interfaceKeywords = listOf(
-        stringResource(R.string.miuix_light_mode),
-        stringResource(R.string.miuix_dark_mode),
-        stringResource(R.string.miuix_follow_system),
-        stringResource(R.string.miuix_dynamic_colors),
-        stringResource(R.string.miuix_theme_color),
-        stringResource(R.string.miuix_enable_blur),
-        stringResource(R.string.miuix_predictive_back),
-        stringResource(R.string.miuix_back_style),
-        stringResource(R.string.title_language_list),
-        stringResource(R.string.title_checkbox_small_icon_mode),
-    )
-    val sections = remember(screen, revision, query, interfaceKeywords) {
-        screen?.children()?.mapNotNull { section ->
-            val group = section as? PreferenceGroup
-            val matches = if (group != null) {
-                group.children().filter {
-                    it.matches(query) || group.title.toString().contains(query, ignoreCase = true) ||
-                        (it.key == INTERFACE_SETTINGS_KEY && interfaceKeywords.any { keyword ->
-                            keyword.contains(query, ignoreCase = true)
-                        })
-                }
-            } else listOf(section).filter { it.matches(query) }
-            matches.takeIf { it.isNotEmpty() }?.let { (if (group != null) group.title?.toString() else null) to it }
-        }.orEmpty()
-    }
-    MoonlightPage(title = stringResource(R.string.miuix_settings), onBack = onBack, scrollHaptics = true) { insets ->
-        SearchableList(
+    val state = rememberSettingsState(prefs, display)
+    val revision = state.revision
+    val hdrModes = state.hdrModes
+    val hdrMode = remember(state, revision) { state.hdrMode }
+    val hdrLuminance = remember(state, revision) { state.hdrLuminance }
+    val sections = settingsSections(screen, revision, query)
+    AppPage(title = stringResource(R.string.miuix_settings), onBack = onBack, scrollHaptics = true) { insets ->
+        AppSearchList(
             insets = insets,
             label = stringResource(R.string.miuix_search_settings),
             query = search,
@@ -163,61 +118,54 @@ private fun SettingsPage(
                 SmallTitle(stringResource(R.string.miuix_no_matches))
             }
             itemsIndexed(sections) { _, (title, entries) ->
-                Column {
-                    if (title != null) SmallTitle(
-                        title,
-                        insideMargin = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp),
-                    )
-                    Card {
-                        entries.forEach { preference ->
-                            when (preference.key) {
-                                StreamHdrMode.KEY -> GlassDropdownPreference(
-                                    title = preference.title.toString(),
-                                    summary = when {
-                                        hdrMode.foundationRequest != 0 -> stringResource(R.string.miuix_hdr_requires_foundation)
-                                        hdrModes.size == 1 -> stringResource(R.string.miuix_stream_hdr_unavailable)
-                                        else -> null
-                                    },
-                                    backdrop = LocalPageBackdrop.current,
-                                    items = hdrModes.map { it.label },
-                                    selectedIndex = hdrModes.indexOf(hdrMode),
-                                    enabled = hdrModes.size > 1,
-                                    onSelectedIndexChange = { index ->
-                                        prefs.edit { putString(StreamHdrMode.KEY, hdrModes[index].name) }
-                                    },
-                                )
-                                HDR_CALIBRATION_KEY -> ArrowPreference(
-                                    title = preference.title.toString(),
-                                    summary = preference.summary?.toString(),
-                                    enabled = hdrMode != StreamHdrMode.SDR,
-                                    endActions = {
-                                        Text(
-                                            stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                        )
-                                    },
-                                    onClick = { calibratingHdr = true },
-                                )
-                                INTERFACE_SETTINGS_KEY ->
-                                    ArrowPreference(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
-                                ABOUT_KEY ->
-                                    ArrowPreference(title = preference.title.toString(), onClick = openAbout)
-                                CAPABILITY_REPORT_KEY -> ArrowPreference(
-                                    title = preference.title.toString(),
-                                    summary = preference.summary?.toString(),
-                                    onClick = openCapabilityReport,
-                                )
-                                VIRTUAL_KEYBOARD_KEY -> ArrowPreference(
-                                    title = preference.title.toString(), summary = preference.summary?.toString(),
-                                    onClick = openVirtualKeyboard,
-                                )
-                                else -> SettingsRow(
-                                    preference, revision,
-                                    onOpen = { picker = preference },
-                                    onCustomResolution = { customResolution = it },
-                                )
-                            }
+                AppSection(title) {
+                    entries.forEach { preference ->
+                        when (preference.key) {
+                            StreamHdrMode.KEY -> AppChoice(
+                                title = preference.title.toString(),
+                                summary = when {
+                                    hdrMode.foundationRequest != 0 -> stringResource(R.string.miuix_hdr_requires_foundation)
+                                    hdrModes.size == 1 -> stringResource(R.string.miuix_stream_hdr_unavailable)
+                                    else -> null
+                                },
+                                items = hdrModes.map { it.label },
+                                selectedIndex = hdrModes.indexOf(hdrMode),
+                                enabled = hdrModes.size > 1,
+                                onSelectedIndexChange = { index ->
+                                    state.selectHdr(index)
+                                },
+                            )
+                            HDR_CALIBRATION_KEY -> AppSetting(
+                                title = preference.title.toString(),
+                                summary = preference.summary?.toString(),
+                                enabled = hdrMode != StreamHdrMode.SDR,
+                                endActions = {
+                                    Text(
+                                        stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = { calibratingHdr = true },
+                            )
+                            INTERFACE_SETTINGS_KEY ->
+                                AppSetting(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
+                            ABOUT_KEY ->
+                                AppSetting(title = preference.title.toString(), onClick = openAbout)
+                            CAPABILITY_REPORT_KEY -> AppSetting(
+                                title = preference.title.toString(),
+                                summary = preference.summary?.toString(),
+                                onClick = openCapabilityReport,
+                            )
+                            VIRTUAL_KEYBOARD_KEY -> AppSetting(
+                                title = preference.title.toString(), summary = preference.summary?.toString(),
+                                onClick = openVirtualKeyboard,
+                            )
+                            else -> SettingsRow(
+                                preference, revision,
+                                onOpen = { picker = preference },
+                                onCustomResolution = { customResolution = it },
+                            )
                         }
                     }
                 }
@@ -225,7 +173,7 @@ private fun SettingsPage(
         }
         when (val preference = picker) {
             is SeekBarPreference -> SliderDialog(preference) { picker = null }
-            is ConfirmDeleteOscPreference -> OverlayDialog(
+            is ConfirmDeleteOscPreference -> AppDialog(
                 show = true,
                 title = preference.dialogTitle?.toString() ?: preference.title.toString(),
                 summary = preference.dialogMessage?.toString(),
@@ -233,7 +181,7 @@ private fun SettingsPage(
             ) {
                 DialogButtons(
                     positive = preference.positiveButtonText?.toString() ?: stringResource(android.R.string.ok),
-                    onPositive = { preference.onClick(null, DialogInterface.BUTTON_POSITIVE); picker = null },
+                    onPositive = { preference.confirmReset(); picker = null },
                     negative = stringResource(android.R.string.cancel),
                     onNegative = { picker = null }
                 )
@@ -241,7 +189,7 @@ private fun SettingsPage(
         }
         if (calibratingHdr) {
             HdrCalibrationDialog(hdrLuminance, HdrLuminance.fromDisplay(display), onDismiss = { calibratingHdr = false }) {
-                HdrLuminance.write(prefs, it)
+                state.calibrate(it)
                 calibratingHdr = false
             }
         }
@@ -250,10 +198,6 @@ private fun SettingsPage(
         }
     }
 }
-
-private fun PreferenceGroup.children() = List(preferenceCount) { getPreference(it) }
-private fun Preference.matches(query: String) = query.isEmpty() ||
-    title.toString().contains(query, ignoreCase = true) || summary?.contains(query, ignoreCase = true) == true
 
 @Composable
 private fun SettingsRow(
@@ -268,19 +212,15 @@ private fun SettingsRow(
     // The platform preference objects are mutable and their values are not Compose state.
     val checked = remember(preference, revision) { (preference as? TwoStatePreference)?.isChecked }
     when (preference) {
-        is TwoStatePreference -> SwitchPreference(
+        is TwoStatePreference -> AppSwitch(
             title = title,
             summary = summary,
             checked = checked == true,
             enabled = preference.isEnabled,
-            onCheckedChange = { next ->
-                if (preference.onPreferenceChangeListener?.onPreferenceChange(preference, next) != false) {
-                    preference.isChecked = next
-                }
-            },
+            onCheckedChange = preference::updateChecked,
         )
         is ListPreference -> ListChoice(preference, revision, onCustomResolution)
-        is SeekBarPreference, is ConfirmDeleteOscPreference -> ArrowPreference(
+        is SeekBarPreference, is ConfirmDeleteOscPreference -> AppSetting(
             title = title,
             summary = if (preference is SeekBarPreference) null else summary,
             endActions = {
@@ -297,7 +237,7 @@ private fun SettingsRow(
             enabled = preference.isEnabled,
             onClick = onOpen,
         )
-        is WebLauncherPreference -> ArrowPreference(title = title, summary = summary, onClick = preference::onClick)
+        is WebLauncherPreference -> AppSetting(title = title, summary = summary, onClick = preference::onClick)
     }
 }
 
@@ -307,32 +247,17 @@ private fun ListChoice(
     revision: Int,
     onCustomResolution: (ListPreference) -> Unit,
 ) {
-    val isResolution = preference.key == PreferenceConfiguration.RESOLUTION_PREF_STRING
+    val isResolution = preference.isResolution
     val customLabel = stringResource(R.string.miuix_custom_resolution)
     val (entries, selectedIndex) = remember(preference, revision, customLabel) {
-        val current = preference.value
-        val saved = if (isResolution) preference.savedCustomResolution() else null
-        val options = preference.entries.zip(preference.entryValues) { label, value ->
-            label.toString() to value.toString()
-        }
-        val all = buildList {
-            addAll(options)
-            if (isResolution) {
-                for (value in listOfNotNull(current, saved).distinct()) {
-                    if (preference.findIndexOfValue(value) < 0) add(value.replace("x", " × ") to value)
-                }
-                add(customLabel to null)
-            }
-        }
-        all to all.indexOfFirst { (_, value) -> value != null && value == current }
+        preference.choices(customLabel)
     }
-    GlassDropdownPreference(
+    AppChoice(
         title = preference.title.toString(),
-        backdrop = LocalPageBackdrop.current,
         items = entries.map { it.first },
         selectedIndex = selectedIndex,
         enabled = preference.isEnabled,
-        sizing = if (isResolution) GlassPopupSizing(maxHeight = 460.dp) else GlassPopupSizing(),
+        maxHeight = if (isResolution) 460.dp else null,
         onSelectedIndexChange = { index ->
             val value = entries[index].second
             if (value == null) onCustomResolution(preference) else preference.selectValue(value)
@@ -340,23 +265,15 @@ private fun ListChoice(
     )
 }
 
-private fun ListPreference.selectValue(next: String) {
-    if (value != next && onPreferenceChangeListener?.onPreferenceChange(this, next) != false) value = next
-}
-
-private fun ListPreference.savedCustomResolution(): String? =
-    sharedPreferences.getString(PreferenceConfiguration.SAVED_CUSTOM_RESOLUTION_PREF_STRING, null)
-        ?: sharedPreferences.getString(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, null)
-
 @Composable
 private fun CustomResolutionDialog(preference: ListPreference, close: () -> Unit) {
     val saved = remember(preference) { preference.savedCustomResolution() }
     val current = (saved ?: preference.value.orEmpty()).split('x', limit = 2)
     val widthInput = rememberTextFieldState(current.first())
     val heightInput = rememberTextFieldState(current.getOrElse(1) { "" })
-    val width = widthInput.text.toString().toIntOrNull()?.takeIf { it in 1..8192 }
-    val height = heightInput.text.toString().toIntOrNull()?.takeIf { it in 1..8192 }
-    OverlayDialog(show = true, title = stringResource(R.string.miuix_custom_resolution), onDismissRequest = close) {
+    val width = resolutionDimension(widthInput.text.toString())
+    val height = resolutionDimension(heightInput.text.toString())
+    AppDialog(show = true, title = stringResource(R.string.miuix_custom_resolution), onDismissRequest = close) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
@@ -371,20 +288,11 @@ private fun CustomResolutionDialog(preference: ListPreference, close: () -> Unit
                 )
             }
             if (saved != null) {
-                TextButton(
+                AppButton(
                     text = stringResource(R.string.miuix_remove_custom_resolution),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        if (preference.value == saved && preference.findIndexOfValue(saved) < 0) {
-                            val fallback = PreferenceConfiguration.DEFAULT_RESOLUTION.takeIf {
-                                preference.findIndexOfValue(it) >= 0
-                            } ?: PreferenceConfiguration.RES_720P
-                            preference.selectValue(fallback)
-                        }
-                        preference.sharedPreferences.edit {
-                            remove(PreferenceConfiguration.SAVED_CUSTOM_RESOLUTION_PREF_STRING)
-                            remove(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING)
-                        }
+                        preference.removeCustomResolution()
                         close()
                     },
                 )
@@ -408,12 +316,10 @@ private fun CustomResolutionDialog(preference: ListPreference, close: () -> Unit
 @Composable
 private fun SliderDialog(preference: SeekBarPreference, close: () -> Unit) {
     var value by remember(preference) { mutableIntStateOf(preference.currentSetting.coerceIn(preference.minimum, preference.maximum)) }
-    val directEntry = preference.key == PreferenceConfiguration.BITRATE_PREF_STRING ||
-        preference.key == PreferenceConfiguration.MOBILE_BITRATE_PREF_STRING
+    val directEntry = preference.directEntry
     val input = rememberTextFieldState((value.toDouble() / preference.valueDivisor).toString())
-    val parsed = input.text.toString().replace(',', '.').toDoubleOrNull()?.times(preference.valueDivisor)
-        ?.takeIf { it.isFinite() && it >= preference.minimum && it <= preference.maximum }?.roundToInt()
-    OverlayDialog(show = true, title = preference.title.toString(), onDismissRequest = close) {
+    val parsed = parseSlider(input.text.toString(), preference.valueDivisor.toDouble(), preference.minimum, preference.maximum)
+    AppDialog(show = true, title = preference.title.toString(), onDismissRequest = close) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (directEntry) {
                 TextField(
@@ -422,7 +328,7 @@ private fun SliderDialog(preference: SeekBarPreference, close: () -> Unit) {
                     lineLimits = TextFieldLineLimits.SingleLine,
                 )
             } else Text(preference.formatValue(value), style = MiuixTheme.textStyles.title2)
-            Slider(
+            AppSlider(
                 value = (if (directEntry) parsed ?: value else value).toFloat(),
                 onValueChange = { progress ->
                     value = snapValue(preference, progress.roundToInt())
@@ -433,7 +339,7 @@ private fun SliderDialog(preference: SeekBarPreference, close: () -> Unit) {
             )
             DialogButtons(
                 positive = stringResource(android.R.string.ok),
-                onPositive = { preference.commitSetting(snapValue(preference, parsed.takeIf { directEntry } ?: value)); close() },
+                onPositive = { preference.commitSlider(parsed.takeIf { directEntry } ?: value); close() },
                 negative = stringResource(android.R.string.cancel),
                 onNegative = close,
                 enabled = !directEntry || parsed != null,
@@ -441,6 +347,3 @@ private fun SliderDialog(preference: SeekBarPreference, close: () -> Unit) {
         }
     }
 }
-
-private fun snapValue(preference: SeekBarPreference, value: Int): Int =
-    ((value / preference.step.toFloat()).roundToInt() * preference.step).coerceIn(preference.minimum, preference.maximum)

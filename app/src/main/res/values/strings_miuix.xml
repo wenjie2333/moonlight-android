@@ -183,6 +183,7 @@
     <string name="miuix_dynamic_colors">Dynamic colors</string>
     <string name="miuix_light_mode">Light mode</string>
     <string name="miuix_dark_mode">Dark mode</string>
+    <string name="interface_style">Interface style</string>
     <string name="miuix_follow_system">Follow system</string>
     <string name="miuix_colors">Colors</string>
     <string name="miuix_system_colors">System colors</string>

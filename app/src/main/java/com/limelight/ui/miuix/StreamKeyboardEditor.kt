@@ -1,5 +1,8 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.components.AppDialog
+import com.limelight.ui.components.DialogButtons
+
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
@@ -16,7 +19,6 @@ import com.limelight.R
 import com.limelight.binding.input.virtual_keyboard.KeyboardDraftStore
 import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutStore
 import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 class StreamKeyboardEditor(
     private val frame: FrameLayout,
@@ -54,7 +56,7 @@ class StreamKeyboardEditor(
 
     @Composable
     private fun ConfirmExitDialog() {
-        OverlayDialog(
+        AppDialog(
             show = confirmExit,
             title = stringResource(R.string.miuix_keys_discard_title),
             onDismissRequest = { confirmExit = false },
