@@ -167,4 +167,13 @@
     <string name="miuix_hdr_requires_foundation">需要 Foundation Sunshine</string>
     <string name="miuix_hdr_calibration_summary">向 Foundation Sunshine 回報亮度</string>
     <string name="miuix_dolby_vision_decoder_unavailable">目前的編碼、解析度或幀率無法啟用杜比視界</string>
+    <string name="menu_import">匯入選單配置</string>
+    <string name="menu_confirm">下次開啟串流選單時套用新的排序、隱藏項目、透明度和模糊程度。</string>
+    <string name="fps_custom">自訂影格率</string>
+    <string name="fps_range">影格率（1–1000 FPS）</string>
+    <string name="fps_duplicate">此影格率已在清單中</string>
+    <string name="fps_add">新增並使用</string>
+    <string name="fps_save">儲存並使用</string>
+    <string name="fps_edit">編輯</string>
+    <string name="fps_delete">刪除</string>
 </resources>

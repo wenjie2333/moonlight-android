@@ -52,6 +52,7 @@ internal fun rememberSettingsState(prefs: SharedPreferences, display: Display?):
 
 @Composable
 internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: String): List<Pair<String?, List<Preference>>> {
+    val profile = stringResource(R.string.settings_stream_profile)
     val interfaceKeywords = listOf(
         stringResource(R.string.interface_style),
         "Material 3 Expressive",
@@ -67,12 +68,16 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
         stringResource(R.string.title_language_list),
         stringResource(R.string.title_checkbox_small_icon_mode),
     )
-    return remember(screen, revision, query, interfaceKeywords) {
-        screen?.children()?.mapNotNull { section ->
+    return remember(screen, revision, query, interfaceKeywords, profile) {
+        val profileKeys = setOf(PreferenceConfiguration.RESOLUTION_PREF_STRING, "list_fps",
+            PreferenceConfiguration.BITRATE_PREF_STRING, "checkbox_separate_mobile_bitrate",
+            PreferenceConfiguration.MOBILE_BITRATE_PREF_STRING, "checkbox_adaptive_bitrate")
+        val sections = screen?.children()?.mapNotNull { section ->
             val group = section as? PreferenceGroup
             val matches = if (group != null) {
                 group.children().filter {
-                    it.matches(query) || group.title.toString().contains(query, ignoreCase = true) ||
+                    (it.key in profileKeys && profile.contains(query, ignoreCase = true)) ||
+                        it.matches(query) || group.title.toString().contains(query, ignoreCase = true) ||
                         (it.key == INTERFACE_SETTINGS_KEY && interfaceKeywords.any { keyword ->
                             keyword.contains(query, ignoreCase = true)
                         })
@@ -80,6 +85,11 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
             } else listOf(section).filter { it.matches(query) }
             matches.takeIf { it.isNotEmpty() }?.let { (if (group != null) group.title?.toString() else null) to it }
         }.orEmpty()
+        val controls = sections.flatMap { it.second }.filter { it.key in profileKeys }
+        if (controls.isEmpty()) return@remember sections
+        listOf(profile to controls) + sections.mapNotNull { (title, entries) ->
+            entries.filterNot { it.key in profileKeys }.takeIf { it.isNotEmpty() }?.let { title to it }
+        }
     }
 }
 
@@ -93,6 +103,8 @@ internal fun TwoStatePreference.updateChecked(next: Boolean) {
 
 internal fun ConfirmDeleteOscPreference.confirmReset() = onClick(null, DialogInterface.BUTTON_POSITIVE)
 
+internal val ListPreference.isFps get() = key == "list_fps"
+
 internal val ListPreference.isResolution get() = key == PreferenceConfiguration.RESOLUTION_PREF_STRING
 
 internal fun ListPreference.choices(customLabel: String): Pair<List<Pair<String, String?>>, Int> {
@@ -104,6 +116,15 @@ internal fun ListPreference.choices(customLabel: String): Pair<List<Pair<String,
     }
     val all = buildList {
         addAll(options)
+        if (preference.isFps) {
+            val rates = CustomFrameRates.read(preference.sharedPreferences) + listOfNotNull(current?.toIntOrNull())
+            for (fps in rates.distinct().sorted()) {
+                if (preference.findIndexOfValue(fps.toString()) < 0) {
+                    add(preference.context.getString(R.string.miuix_perf_integer_fps, fps) to fps.toString())
+                }
+            }
+            add(customLabel to null)
+        }
         if (isResolution) {
             for (value in listOfNotNull(current, saved).distinct()) {
                 if (preference.findIndexOfValue(value) < 0) add(value.replace("x", " × ") to value)

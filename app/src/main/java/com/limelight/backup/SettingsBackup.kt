@@ -53,8 +53,20 @@ internal object SettingsBackup {
         return root.toString(2).toByteArray()
     }
 
-    fun decode(bytes: ByteArray): PreferencesMap {
+    sealed interface Import {
+        data class Settings(val values: PreferencesMap) : Import
+        data class LegacyMenu(val layout: MenuLayout) : Import
+    }
+
+    fun readImport(bytes: ByteArray): Import {
         val root = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+        return if (root.get("format") == "moonlight-miuix-menu") Import.LegacyMenu(MenuLayout.decode(root))
+        else Import.Settings(decode(root))
+    }
+
+    fun decode(bytes: ByteArray) = decode(JSONObject(bytes.decodeToString(throwOnInvalidSequence = true)))
+
+    private fun decode(root: JSONObject): PreferencesMap {
         require(root.get("format") == FORMAT && root.get("version") == 1)
         return groups.associateWith { group ->
             val entries = root.getJSONObject(group)
@@ -99,6 +111,10 @@ internal object SettingsBackup {
             "settings" -> require(when {
                 key in listOf("list_resolution", "custom_resolution", "saved_custom_resolution") ->
                     value is String && value.matches(Regex("[0-9]{1,5}x[0-9]{1,5}")) && value.split('x').all { it.toInt() in 1..32768 }
+                key == com.limelight.preferences.CustomFrameRates.KEY -> value is Set<*> && value.all {
+                    val rate = it as String
+                    com.limelight.preferences.CustomFrameRates.parse(rate)?.toString() == rate
+                }
                 key == "list_fps" -> value is String && value.toIntOrNull() in 1..1000
                 key.startsWith("checkbox_") -> value is Boolean
                 key.startsWith("seekbar_") || key.startsWith("stream_full_keyboard_") -> value is Int

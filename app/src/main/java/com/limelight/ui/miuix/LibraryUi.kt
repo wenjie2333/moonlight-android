@@ -1,5 +1,10 @@
 package com.limelight.ui.miuix
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text as MaterialText
+import androidx.compose.material3.Icon as MaterialIcon
+import com.limelight.ui.expressive.ExpressiveHost
+import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppPage
 
@@ -89,10 +94,18 @@ object LibraryUi {
         AppPage(
             title = stringResource(R.string.miuix_hosts),
             actions = {
-                PageIcon(MiuixIcons.Symbol.Settings, stringResource(R.string.miuix_settings), settings::run)
+                if (LocalExpressive.current) {
+                    androidx.compose.material3.FilledTonalIconButton(onClick = settings::run, modifier = Modifier.padding(end = 12.dp)) {
+                        MaterialIcon(rememberSymbolPainter(MiuixIcons.Symbol.Settings), stringResource(R.string.miuix_settings), Modifier.size(24.dp))
+                    }
+                } else PageIcon(MiuixIcons.Symbol.Settings, stringResource(R.string.miuix_settings), settings::run)
             },
             floatingActionButton = {
-                FloatingActionButton(
+                if (LocalExpressive.current) {
+                    androidx.compose.material3.FloatingActionButton(onClick = add::run) {
+                        MaterialIcon(rememberSymbolPainter(MiuixIcons.Symbol.Add), stringResource(R.string.title_add_pc), Modifier.size(24.dp))
+                    }
+                } else FloatingActionButton(
                     onClick = add::run,
                     containerColor = ThemeColor.Blue.color ?: MiuixTheme.colorScheme.primary,
                 ) {
@@ -110,14 +123,15 @@ object LibraryUi {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (hosts.isEmpty()) item {
-                    SmallTitle(
+                    if (LocalExpressive.current) LibraryHint(stringResource(R.string.miuix_discovery), Modifier)
+                    else SmallTitle(
                         stringResource(R.string.miuix_discovery),
                         insideMargin = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp),
                     )
                 }
                 items(hosts, key = { it.uuid }) { host ->
                     val status = stringResource(host.status)
-                    AppCard {
+                    if (LocalExpressive.current) ExpressiveHost(host, status) else AppCard {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 10.dp)) {
                             Column(
                                 Modifier.weight(1f).clickable { host.open() }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -148,12 +162,12 @@ class GamesUi(
             val current = adapter
             AppPage(title, onBack = activity::finish, scrollHaptics = true) { insets ->
                 if (current == null) {
-                    SmallTitle(stringResource(R.string.miuix_loading_apps), modifier = Modifier.padding(insets))
+                    LibraryHint(stringResource(R.string.miuix_loading_apps), modifier = Modifier.padding(insets))
                 } else {
                     val apps = rememberGames(current, onOpen)
                     val compact = LocalInterfaceOptions.current.smallIcons
                     if (apps.isEmpty()) {
-                        SmallTitle(stringResource(R.string.miuix_no_games), modifier = Modifier.padding(insets))
+                        LibraryHint(stringResource(R.string.miuix_no_games), modifier = Modifier.padding(insets))
                     } else LazyVerticalGrid(
                         columns = GridCells.Adaptive(if (compact) 100.dp else 145.dp),
                         modifier = Modifier.fillMaxSize().consumeWindowInsets(insets),
@@ -173,6 +187,13 @@ class GamesUi(
     fun showApps(adapter: AppGridAdapter?) {
         this.adapter = adapter
     }
+}
+
+@Composable
+private fun LibraryHint(label: String, modifier: Modifier) {
+    if (LocalExpressive.current) MaterialText(label, modifier.padding(20.dp),
+        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else SmallTitle(label, modifier)
 }
 
 private class BoxArtLoaderView(context: Context) : ImageView(context) {
@@ -235,13 +256,19 @@ private fun GameCard(
             }.value
         }
     }
-    val titleColor = if (cover == null) MiuixTheme.colorScheme.onSurfaceContainer else Color.White
+    val expressive = LocalExpressive.current
+    val titleColor = when {
+        cover != null -> Color.White
+        expressive -> MaterialTheme.colorScheme.onSurface
+        else -> MiuixTheme.colorScheme.onSurfaceContainer
+    }
     var footerHeight by remember { mutableIntStateOf(0) }
     val status = entry.status
-    AppCard {
+    val open = { entry.open(art) }
+    val content: @Composable () -> Unit = {
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
-                .clickable { entry.open(art) },
+                .then(if (expressive) Modifier else Modifier.clickable(onClick = open)),
         ) {
             // Keep the existing async box-art loader; Compose draws its bitmap with both effects.
             AndroidView(
@@ -263,6 +290,13 @@ private fun GameCard(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .onSizeChanged { footerHeight = it.height }.padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
+                if (expressive) {
+                    MaterialText(entry.title, color = titleColor, style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    status?.let { MaterialText(stringResource(it), color = titleColor.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelMedium) }
+                    return@Column
+                }
                 Text(
                     entry.title,
                     color = titleColor,
@@ -279,6 +313,9 @@ private fun GameCard(
             }
         }
     }
+    if (expressive) {
+        androidx.compose.material3.Card(onClick = open, shape = MaterialTheme.shapes.large) { content() }
+    } else AppCard(content = content)
 }
 
 @Composable

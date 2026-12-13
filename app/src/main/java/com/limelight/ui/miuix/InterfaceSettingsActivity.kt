@@ -212,12 +212,15 @@ internal fun InterfaceSettingsPage(
                 }
                 item {
                     AppCard {
+                        val tags = stringArrayResource(R.array.language_values)
+                        val names = stringArrayResource(R.array.language_names)
+                        val tag = languageTag.substringBefore(',').ifBlank { "default" }
+                        val index = tags.indexOfFirst { it.equals(tag, ignoreCase = true) }
                         if (showLanguagePicker) {
-                            val tags = stringArrayResource(R.array.language_values)
                             AppChoice(
                                 title = stringResource(R.string.title_language_list),
-                                items = stringArrayResource(R.array.language_names).toList(),
-                                selectedIndex = tags.indexOf(languageTag).coerceAtLeast(0),
+                                items = names.toList(),
+                                selectedIndex = index.coerceAtLeast(0),
                                 onSelectedIndexChange = { index ->
                                     onLanguageSelected(tags[index].takeUnless { it == "default" }.orEmpty())
                                 },
@@ -225,6 +228,9 @@ internal fun InterfaceSettingsPage(
                         } else {
                             AppSetting(
                                 title = stringResource(R.string.title_language_list),
+                                endActions = {
+                                    if (expressive) ExpressiveValue(names.getOrNull(index) ?: tag)
+                                },
                                 onClick = { showLanguagePicker = !openLanguage() },
                             )
                         }

@@ -1,5 +1,12 @@
 package com.limelight.ui.components
 
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.MaterialTheme
 import com.limelight.ui.miuix.pagePadding
 
 import androidx.activity.compose.BackHandler
@@ -40,6 +47,7 @@ internal fun AppSearchList(
     itemSpacing: Dp,
     content: LazyListScope.() -> Unit,
 ) {
+    val expressive = LocalExpressive.current
     var expanded by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val setExpanded: (Boolean) -> Unit = { active ->
@@ -53,7 +61,7 @@ internal fun AppSearchList(
     val searchScrolledAway by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 }
     }
-    BackHandler(enabled = expanded && searchScrolledAway) {
+    BackHandler(enabled = (expressive && (expanded || query.isNotEmpty())) || (expanded && searchScrolledAway)) {
         setExpanded(false)
     }
     LazyColumn(
@@ -78,6 +86,31 @@ private fun AppSearchBar(
     setExpanded: (Boolean) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    if (LocalExpressive.current) {
+        val colors = MaterialTheme.colorScheme
+        androidx.compose.material3.TextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) setExpanded(true) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.extraLarge,
+            placeholder = { androidx.compose.material3.Text(label) },
+            trailingIcon = if (expanded || query.isNotEmpty()) {
+                { androidx.compose.material3.TextButton(onClick = { setExpanded(false) }) {
+                    androidx.compose.material3.Text(stringResource(android.R.string.cancel))
+                } }
+            } else null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = colors.surfaceContainerHighest,
+                unfocusedContainerColor = colors.surfaceContainerHighest,
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+        )
+        return
+    }
     SearchBar(
         inputField = {
             InputField(

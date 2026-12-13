@@ -115,7 +115,10 @@ internal fun AppSlider(
     steps: Int = 0,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
-) = Slider(
+) = if (LocalExpressive.current) androidx.compose.material3.Slider(
+    value = value, valueRange = valueRange, onValueChange = onValueChange, modifier = modifier,
+    steps = steps, enabled = enabled, onValueChangeFinished = onValueChangeFinished,
+) else Slider(
     value = value, valueRange = valueRange, onValueChange = onValueChange, modifier = modifier,
     steps = steps, enabled = enabled, onValueChangeFinished = onValueChangeFinished,
 )

@@ -13,6 +13,30 @@ class BackupTest {
         "OSC" to mapOf("1" to "{}"), "HiddenApps" to mapOf("example" to setOf("12")),
         "virtual-keyboard" to mapOf("layouts" to "[]"))
 
+    @Test fun fullSettingsIncludeMenuAndRecognizeLegacyLayouts() {
+        val layout = mapOf("action_order" to "MouseMode,Keyboard", "hidden_actions" to setOf("Keyboard"),
+            "transparency" to 55, "blur_amount" to 24)
+        val full = data + ("stream_menu" to layout)
+        val settings = SettingsBackup.readImport(SettingsBackup.encode(full)) as SettingsBackup.Import.Settings
+        assertEquals(full, settings.values)
+
+        val legacy = JSONObject("""{"format":"moonlight-miuix-menu","version":1,"order":["MouseMode","Keyboard"],
+            "hidden":["Keyboard"],"transparency":55,"blur":24}""")
+        val imported = SettingsBackup.readImport(legacy.toString().toByteArray()) as SettingsBackup.Import.LegacyMenu
+        assertEquals(MenuLayout(listOf("MouseMode", "Keyboard"), setOf("Keyboard"), 55, 24), imported.layout)
+        legacy.put("blur", 101)
+        assertThrows(Exception::class.java) { SettingsBackup.readImport(legacy.toString().toByteArray()) }
+    }
+
+    @Test fun customRatesSurviveSettingsBackupAndRejectInvalidEntries() {
+        fun rates(input: Set<String>) = data + ("settings" to mapOf("custom_frame_rates" to input))
+        val settings = rates(setOf("48", "144", "165"))
+        assertEquals(settings, SettingsBackup.decode(SettingsBackup.encode(settings)))
+        for (invalid in listOf("0", "-1", "1001", "59.9", "abc")) {
+            assertThrows(Exception::class.java) { SettingsBackup.decode(SettingsBackup.encode(rates(setOf(invalid)))) }
+        }
+    }
+
     @Test fun preferencesPreserveTypesAndGroups() {
         assertEquals(data, SettingsBackup.decode(SettingsBackup.encode(data)))
     }

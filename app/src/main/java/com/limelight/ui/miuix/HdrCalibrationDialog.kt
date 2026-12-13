@@ -23,8 +23,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.preferences.HdrLuminance
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import com.limelight.ui.components.SettingText as Text
+import com.limelight.ui.components.SettingField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 

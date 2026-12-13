@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.material3.MaterialTheme
 import android.app.Application
 import android.content.*
 import android.net.Uri
@@ -30,7 +32,7 @@ import com.limelight.computers.ComputerManagerService
 import com.limelight.ui.components.*
 import com.limelight.utils.LocalizedActivity
 import kotlinx.coroutines.*
-import top.yukonga.miuix.kmp.basic.Text
+import com.limelight.ui.components.SettingText as Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.ByteArrayOutputStream
 
@@ -75,9 +77,10 @@ internal class BackupModel(app: Application) : AndroidViewModel(app) {
     var encrypted by mutableStateOf<ByteArray?>(null)
     var settings by mutableStateOf<PreferencesMap?>(null)
     var pairing by mutableStateOf<PairingBackup?>(null)
+    var menu by mutableStateOf<MenuLayout?>(null)
     data class Export(val bytes: ByteArray, val hosts: Boolean)
     var export by mutableStateOf<Export?>(null)
-    val blockBack get() = busy || creatingPassword || encrypted != null || settings != null || pairing != null
+    val blockBack get() = busy || creatingPassword || encrypted != null || settings != null || pairing != null || menu != null
 
     private fun notifyUser(message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
@@ -99,7 +102,7 @@ internal class BackupModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun read(uri: Uri, hosts: Boolean) = work(R.string.backup_invalid, {
+    private fun readBytes(uri: Uri): ByteArray {
         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { stream ->
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
@@ -111,8 +114,19 @@ internal class BackupModel(app: Application) : AndroidViewModel(app) {
             }
             out.toByteArray().also { require(it.isNotEmpty()) }
         }
-        if (hosts) bytes to null else null to SettingsBackup.decode(bytes)
-    }) { (bytes, prefs) -> encrypted = bytes; settings = prefs }
+        return bytes
+    }
+
+    fun read(uri: Uri, hosts: Boolean) = work(R.string.backup_invalid, {
+        val bytes = readBytes(uri)
+        if (hosts) bytes to null else null to SettingsBackup.readImport(bytes)
+    }) { (bytes, imported) ->
+        when (imported) {
+            is SettingsBackup.Import.Settings -> settings = imported.values
+            is SettingsBackup.Import.LegacyMenu -> menu = imported.layout
+            null -> encrypted = bytes
+        }
+    }
 
     fun prepare(password: CharArray? = null) = work(task = {
         val bytes = if (password == null) {
@@ -138,6 +152,13 @@ internal class BackupModel(app: Application) : AndroidViewModel(app) {
     }) { encrypted = null; pairing = it }
 
     fun restore() {
+        menu?.let { layout ->
+            work(task = { layout.applyTo(context) }) {
+                menu = null
+                notifyUser(R.string.backup_restored)
+            }
+            return
+        }
         val prefs = settings
         val hosts = pairing
         val binder = manager
@@ -194,6 +215,12 @@ private fun BackupPage(model: BackupModel, back: () -> Unit) {
                     model.prepare(password)
                 } else model.decrypt(password)
             }
+            model.menu != null -> {
+                val cancel = { model.menu = null }
+                AppDialog(stringResource(R.string.menu_import), cancel, summary = stringResource(R.string.menu_confirm)) {
+                    DialogButtons(stringResource(R.string.menu_import), model::restore, stringResource(android.R.string.cancel), cancel)
+                }
+            }
             model.settings != null || model.pairing != null -> {
                 val hosts = model.pairing?.hosts
                 val title = stringResource(if (hosts == null) R.string.backup_import else R.string.backup_load_hosts)
@@ -231,15 +258,18 @@ private fun PasswordDialog(create: Boolean, cancel: () -> Unit, submit: (CharArr
 
 @Composable
 private fun PasswordField(state: TextFieldState, label: String) {
+    val expressive = LocalExpressive.current
     val colors = MiuixTheme.colorScheme
+    val foreground = if (expressive) MaterialTheme.colorScheme.onSurface else colors.onSurface
+    val cursor = if (expressive) MaterialTheme.colorScheme.primary else colors.primary
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MiuixTheme.textStyles.body2)
         BasicSecureTextField(
             state = state,
-            modifier = Modifier.fillMaxWidth().background(colors.onSurface.copy(alpha = 0.07f),
+            modifier = Modifier.fillMaxWidth().background(foreground.copy(alpha = 0.07f),
                 androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(16.dp),
-            textStyle = MiuixTheme.textStyles.body1.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
+            textStyle = (if (expressive) MaterialTheme.typography.bodyLarge else MiuixTheme.textStyles.body1).copy(color = foreground),
+            cursorBrush = SolidColor(cursor),
         )
     }
 }

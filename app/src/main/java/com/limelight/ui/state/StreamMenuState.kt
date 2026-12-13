@@ -33,10 +33,10 @@ internal enum class StreamMenuPage(val depth: Int) {
     val parent get() = if (this == VirtualMouseSensitivity) MouseMode else Main
 }
 
-private const val MENU_ORDER_KEY = "action_order"
-private const val MENU_HIDDEN_KEY = "hidden_actions"
-private const val MENU_TRANSPARENCY_KEY = "transparency"
-private const val MENU_BLUR_AMOUNT_KEY = "blur_amount"
+internal const val MENU_ORDER_KEY = "action_order"
+internal const val MENU_HIDDEN_KEY = "hidden_actions"
+internal const val MENU_TRANSPARENCY_KEY = "transparency"
+internal const val MENU_BLUR_AMOUNT_KEY = "blur_amount"
 internal val menuTransparencyRange = 0..80
 internal val menuBlurRange = 0..100
 

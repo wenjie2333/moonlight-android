@@ -34,6 +34,10 @@ object AddHostUi {
                 onAdd.accept(value)
             }
         }
+        if (com.limelight.ui.expressive.LocalExpressive.current) {
+            com.limelight.ui.expressive.ExpressiveAddHost(address, submit, activity::finish)
+            return@showPage
+        }
         Scaffold(containerColor = Color.Transparent) {
             AppDialog(show = true, title = stringResource(R.string.title_add_pc), onDismissRequest = activity::finish) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

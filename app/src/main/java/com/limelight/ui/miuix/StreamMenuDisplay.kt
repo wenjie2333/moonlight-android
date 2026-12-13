@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
+import com.limelight.preferences.CustomFrameRates
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.ResolutionSource
 import com.limelight.preferences.StreamDisplaySettings
@@ -74,7 +75,7 @@ internal fun ColumnScope.StreamMenuDisplay(
     }.distinct()
     val refreshRate = display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt()
     val frameRates = (stringArrayResource(R.array.fps_values).mapNotNull(String::toIntOrNull) +
-        listOfNotNull(refreshRate, current.fps)).distinct().sorted()
+        CustomFrameRates.read(prefs) + listOfNotNull(refreshRate, current.fps)).distinct().sorted()
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -101,7 +102,7 @@ internal fun ColumnScope.StreamMenuDisplay(
             )
             AppChoice(
                 title = stringResource(R.string.title_fps_list),
-                items = frameRates.map { stringResource(R.string.miuix_perf_integer_fps, it) },
+                items = frameRates.map { CustomFrameRates.label(stringResource(R.string.miuix_perf_integer_fps, it), it, refreshRate) },
                 selectedIndex = frameRates.indexOf(draft.fps),
                 compact = true,
                 onSelectedIndexChange = { index -> draft = draft.copy(fps = frameRates[index]) },

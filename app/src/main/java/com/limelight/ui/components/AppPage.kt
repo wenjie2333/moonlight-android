@@ -1,5 +1,10 @@
 package com.limelight.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,6 +29,7 @@ internal fun AppPage(
     else MiuixPage(title, onBack, actions, scrollHaptics, floatingActionButton, content)
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppDialog(
     title: String?,
@@ -33,6 +39,22 @@ internal fun AppDialog(
     summary: String? = null,
     content: @Composable () -> Unit,
 ) {
+    if (LocalExpressive.current) {
+        if (show) BasicAlertDialog(
+            onDismissRequest = onDismissRequest,
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = modifier.padding(20.dp).widthIn(max = 480.dp).fillMaxWidth(),
+        ) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    title?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
+                    summary?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    content()
+                }
+            }
+        }
+        return
+    }
     OverlayDialog(show = show, title = title, summary = summary, modifier = modifier, onDismissRequest = onDismissRequest) {
         content()
     }
@@ -47,6 +69,11 @@ internal fun AppButton(
     dialogAction: Boolean = false,
     primary: Boolean = false,
 ) {
+    if (LocalExpressive.current) {
+        if (primary) androidx.compose.material3.Button(onClick, modifier, enabled) { Text(text) }
+        else androidx.compose.material3.TextButton(onClick, modifier, enabled) { Text(text) }
+        return
+    }
     when {
         primary -> TextButton(text, onClick = onClick, modifier = modifier, enabled = enabled,
             minHeight = 48.dp, colors = ButtonDefaults.textButtonColorsPrimary())

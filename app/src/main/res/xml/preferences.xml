@@ -90,6 +90,50 @@
             android:summary="@string/summary_checkbox_enable_audiofx"
             android:defaultValue="false" />
     </PreferenceCategory>
+    <PreferenceCategory android:title="@string/category_input_settings"
+        android:key="category_input_settings">
+        <Preference
+            android:key="miuix_virtual_keyboard"
+            android:title="@string/miuix_keys_title"
+            android:summary="@string/miuix_keys_summary" />
+        <ListPreference
+            android:key="list_touchscreen_mode"
+            android:title="@string/miuix_touchscreen_mode"
+            android:entries="@array/touchscreen_mode_names"
+            android:entryValues="@array/touchscreen_mode_values" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_trackpad_sensitivity_x"
+            android:title="@string/miuix_trackpad_sensitivity_x"
+            android:defaultValue="100"
+            android:max="300"
+            seekbar:min="10"
+            seekbar:step="5"
+            android:text="@string/suffix_seekbar_deadzone" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_trackpad_sensitivity_y"
+            android:title="@string/miuix_trackpad_sensitivity_y"
+            android:defaultValue="100"
+            android:max="300"
+            seekbar:min="10"
+            seekbar:step="5"
+            android:text="@string/suffix_seekbar_deadzone" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="seekbar_virtual_wheel_distance"
+            android:title="@string/miuix_virtual_wheel_distance"
+            android:defaultValue="5"
+            android:max="30"
+            seekbar:min="1" />
+        <CheckBoxPreference
+            android:key="checkbox_mouse_nav_buttons"
+            android:title="@string/title_checkbox_mouse_nav_buttons"
+            android:summary="@string/summary_checkbox_mouse_nav_buttons"
+            android:defaultValue="false" />
+        <CheckBoxPreference
+            android:key="checkbox_absolute_mouse_mode"
+            android:title="@string/title_checkbox_absolute_mouse_mode"
+            android:summary="@string/summary_checkbox_absolute_mouse_mode"
+            android:defaultValue="false" />
+    </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_gamepad_settings"
         android:key="category_gamepad_settings">
         <com.limelight.preferences.SeekBarPreference
@@ -160,50 +204,6 @@
             android:key="checkbox_gamepad_motion_fallback"
             android:title="@string/title_checkbox_gamepad_motion_fallback"
             android:summary="@string/summary_checkbox_gamepad_motion_fallback"
-            android:defaultValue="false" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="@string/category_input_settings"
-        android:key="category_input_settings">
-        <Preference
-            android:key="miuix_virtual_keyboard"
-            android:title="@string/miuix_keys_title"
-            android:summary="@string/miuix_keys_summary" />
-        <ListPreference
-            android:key="list_touchscreen_mode"
-            android:title="@string/miuix_touchscreen_mode"
-            android:entries="@array/touchscreen_mode_names"
-            android:entryValues="@array/touchscreen_mode_values" />
-        <com.limelight.preferences.SeekBarPreference
-            android:key="seekbar_trackpad_sensitivity_x"
-            android:title="@string/miuix_trackpad_sensitivity_x"
-            android:defaultValue="100"
-            android:max="300"
-            seekbar:min="10"
-            seekbar:step="5"
-            android:text="@string/suffix_seekbar_deadzone" />
-        <com.limelight.preferences.SeekBarPreference
-            android:key="seekbar_trackpad_sensitivity_y"
-            android:title="@string/miuix_trackpad_sensitivity_y"
-            android:defaultValue="100"
-            android:max="300"
-            seekbar:min="10"
-            seekbar:step="5"
-            android:text="@string/suffix_seekbar_deadzone" />
-        <com.limelight.preferences.SeekBarPreference
-            android:key="seekbar_virtual_wheel_distance"
-            android:title="@string/miuix_virtual_wheel_distance"
-            android:defaultValue="5"
-            android:max="30"
-            seekbar:min="1" />
-        <CheckBoxPreference
-            android:key="checkbox_mouse_nav_buttons"
-            android:title="@string/title_checkbox_mouse_nav_buttons"
-            android:summary="@string/summary_checkbox_mouse_nav_buttons"
-            android:defaultValue="false" />
-        <CheckBoxPreference
-            android:key="checkbox_absolute_mouse_mode"
-            android:title="@string/title_checkbox_absolute_mouse_mode"
-            android:summary="@string/summary_checkbox_absolute_mouse_mode"
             android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_on_screen_controls_settings"
@@ -279,11 +279,6 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_advanced_settings"
         android:key="category_advanced_settings">
-        <CheckBoxPreference
-            android:key="checkbox_unlock_fps"
-            android:title="@string/title_unlock_fps"
-            android:summary="@string/summary_unlock_fps"
-            android:defaultValue="false" />
         <CheckBoxPreference
             android:key="checkbox_reduce_refresh_rate"
             android:title="@string/title_checkbox_reduce_refresh_rate"

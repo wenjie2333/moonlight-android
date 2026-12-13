@@ -1,5 +1,8 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
+import com.limelight.ui.components.AppSection
+import com.limelight.ui.expressive.ExpressiveRow
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppPage
 
@@ -16,8 +19,7 @@ import android.os.Bundle
 import android.view.Display
 import com.limelight.utils.LocalizedActivity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +39,6 @@ import com.limelight.preferences.vulkanVersionString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 
@@ -78,18 +79,16 @@ class CapabilityReportActivity : LocalizedActivity() {
                 ) {
                     val sections = report
                     if (sections == null) {
-                        item { AppCard { BasicComponent(title = stringResource(R.string.miuix_cap_loading)) } }
+                        item {
+                            if (LocalExpressive.current) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                            else AppCard { BasicComponent(title = stringResource(R.string.miuix_cap_loading)) }
+                        }
                     } else {
                         items(sections) { section ->
-                            Column {
-                                SmallTitle(
-                                    section.title,
-                                    insideMargin = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp),
-                                )
-                                AppCard {
-                                    for ((label, value) in section.rows) {
-                                        BasicComponent(title = label, summary = value)
-                                    }
+                            AppSection(section.title) {
+                                for ((label, value) in section.rows) {
+                                    if (LocalExpressive.current) ExpressiveRow(label, value, Modifier, true) {}
+                                    else BasicComponent(title = label, summary = value)
                                 }
                             }
                         }

@@ -2,6 +2,7 @@
 
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppButton
 import com.limelight.ui.components.AppChoice
 import com.limelight.ui.components.AppDialog
@@ -44,14 +45,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
+import com.limelight.preferences.CustomFrameRates
 import com.limelight.preferences.ConfirmDeleteOscPreference
 import com.limelight.preferences.HdrLuminance
 import com.limelight.preferences.SeekBarPreference
 import com.limelight.preferences.StreamHdrMode
 import com.limelight.preferences.WebLauncherPreference
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import com.limelight.ui.components.SettingText as Text
+import com.limelight.ui.components.SettingField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
@@ -98,7 +100,7 @@ private fun SettingsPage(
     var search by remember { mutableStateOf("") }
     val query = search.trim()
     var picker by remember(screen) { mutableStateOf<Preference?>(null) }
-    var customResolution by remember(screen) { mutableStateOf<ListPreference?>(null) }
+    var customChoice by remember(screen) { mutableStateOf<ListPreference?>(null) }
     var calibratingHdr by remember(screen) { mutableStateOf(false) }
     val prefs = rememberDefaultPreferences()
     val display = LocalView.current.display
@@ -107,7 +109,7 @@ private fun SettingsPage(
     val hdrModes = state.hdrModes
     val hdrMode = remember(state, revision) { state.hdrMode }
     val hdrLuminance = remember(state, revision) { state.hdrLuminance }
-    val sections = settingsSections(screen, revision, query)
+    val groups = settingsSections(screen, revision, query)
     AppPage(title = stringResource(R.string.miuix_settings), onBack = onBack, scrollHaptics = true) { insets ->
         AppSearchList(
             insets = insets,
@@ -116,10 +118,11 @@ private fun SettingsPage(
             onQueryChange = { search = it },
             itemSpacing = 8.dp,
         ) {
-            if (query.isNotEmpty() && sections.isEmpty()) item {
-                SmallTitle(stringResource(R.string.miuix_no_matches))
+            if (query.isNotEmpty() && groups.isEmpty()) item {
+                if (LocalExpressive.current) androidx.compose.material3.Text(stringResource(R.string.miuix_no_matches), Modifier.padding(16.dp))
+                else SmallTitle(stringResource(R.string.miuix_no_matches))
             }
-            itemsIndexed(sections) { _, (title, entries) ->
+            itemsIndexed(groups) { _, (title, entries) ->
                 AppSection(title) {
                     entries.forEach { preference ->
                         when (preference.key) {
@@ -167,7 +170,7 @@ private fun SettingsPage(
                             else -> SettingsRow(
                                 preference, revision,
                                 onOpen = { picker = preference },
-                                onCustomResolution = { customResolution = it },
+                                onCustomChoice = { customChoice = it },
                             )
                         }
                     }
@@ -196,8 +199,9 @@ private fun SettingsPage(
                 calibratingHdr = false
             }
         }
-        customResolution?.let { preference ->
-            CustomResolutionDialog(preference) { customResolution = null }
+        customChoice?.let { preference ->
+            if (preference.isFps) FrameRateDialog(preference) { customChoice = null }
+            else CustomResolutionDialog(preference) { customChoice = null }
         }
     }
 }
@@ -207,7 +211,7 @@ private fun SettingsRow(
     preference: Preference,
     revision: Int,
     onOpen: () -> Unit,
-    onCustomResolution: (ListPreference) -> Unit,
+    onCustomChoice: (ListPreference) -> Unit,
 ) {
     val title = preference.title.toString()
     val summary = preference.summary?.toString()?.lineSequence()?.firstOrNull { it.isNotBlank() }
@@ -222,7 +226,7 @@ private fun SettingsRow(
             enabled = preference.isEnabled,
             onCheckedChange = preference::updateChecked,
         )
-        is ListPreference -> ListChoice(preference, revision, onCustomResolution)
+        is ListPreference -> ListChoice(preference, revision, onCustomChoice)
         is SeekBarPreference, is ConfirmDeleteOscPreference -> AppSetting(
             title = title,
             summary = if (preference is SeekBarPreference) null else summary,
@@ -248,24 +252,76 @@ private fun SettingsRow(
 private fun ListChoice(
     preference: ListPreference,
     revision: Int,
-    onCustomResolution: (ListPreference) -> Unit,
+    onCustomChoice: (ListPreference) -> Unit,
 ) {
     val isResolution = preference.isResolution
-    val customLabel = stringResource(R.string.miuix_custom_resolution)
+    val maxFps = if (preference.isFps) LocalView.current.display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt() else null
+    val customLabel = stringResource(if (preference.isFps) R.string.fps_custom else R.string.miuix_custom_resolution)
     val (entries, selectedIndex) = remember(preference, revision, customLabel) {
         preference.choices(customLabel)
     }
     AppChoice(
         title = preference.title.toString(),
-        items = entries.map { it.first },
+        items = entries.map { (label, value) ->
+            if (maxFps != null && value != null) CustomFrameRates.label(label, value.toInt(), maxFps) else label
+        },
         selectedIndex = selectedIndex,
         enabled = preference.isEnabled,
-        maxHeight = if (isResolution) 460.dp else null,
+        maxHeight = if (isResolution || preference.isFps) 460.dp else null,
         onSelectedIndexChange = { index ->
             val value = entries[index].second
-            if (value == null) onCustomResolution(preference) else preference.selectValue(value)
+            if (value == null) onCustomChoice(preference) else preference.selectValue(value)
         },
     )
+}
+
+@Composable
+private fun FrameRateDialog(preference: ListPreference, close: () -> Unit) {
+    val maxFps = LocalView.current.display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt()
+    val rates = remember(preference) { CustomFrameRates.read(preference.sharedPreferences) }
+    var editing by remember { mutableStateOf<Int?>(null) }
+    val input = rememberTextFieldState()
+    val fps = CustomFrameRates.parse(input.text.toString())
+    val duplicate = fps != null && fps != editing &&
+        (fps in rates || preference.findIndexOfValue(fps.toString()) >= 0)
+    AppDialog(stringResource(R.string.fps_custom), close) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                rates.forEach { rate ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(CustomFrameRates.label(stringResource(R.string.miuix_perf_integer_fps, rate), rate, maxFps), Modifier.weight(1f))
+                        AppButton(stringResource(R.string.fps_edit), {
+                            editing = rate
+                            input.edit { replace(0, length, rate.toString()) }
+                        })
+                        AppButton(stringResource(R.string.fps_delete), {
+                            if (preference.value == rate.toString()) preference.selectValue("60")
+                            CustomFrameRates.write(preference.sharedPreferences, rates - rate)
+                            close()
+                        })
+                    }
+                }
+                TextField(input, Modifier.fillMaxWidth(), label = stringResource(R.string.fps_range),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    lineLimits = TextFieldLineLimits.SingleLine)
+                if (duplicate) Text(stringResource(R.string.fps_duplicate))
+            }
+            DialogButtons(
+                positive = stringResource(if (editing == null) R.string.fps_add else R.string.fps_save),
+                onPositive = {
+                    if (fps != null && !duplicate) {
+                        CustomFrameRates.write(preference.sharedPreferences, rates.filterNot { it == editing } + fps)
+                        preference.selectValue(fps.toString())
+                        close()
+                    }
+                },
+                negative = stringResource(android.R.string.cancel), onNegative = close,
+                enabled = fps != null && !duplicate && fps != editing,
+            )
+        }
+    }
 }
 
 @Composable

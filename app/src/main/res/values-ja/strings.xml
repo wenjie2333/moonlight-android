@@ -160,4 +160,13 @@
 \nカスタム解像度を作成することに起因する問題について、私たちは責任を負いません。
 \n
 \nモニターが必要な表示設定をサポートしていない場合もあります。その場合は、仮想モニターを設定してみてください。最後に、デバイスまたはホストPCが特定の解像度またはリフレッシュレートでのストリーミングをサポートしていない場合、残念ながら運が悪かったということになります。</string>
+    <string name="menu_import">配置をインポート</string>
+    <string name="menu_confirm">次にメニューを開くときに順序、非表示項目、透明度、ぼかしを置き換えますか？</string>
+    <string name="fps_custom">カスタムフレームレート</string>
+    <string name="fps_range">フレームレート（1–1000 FPS）</string>
+    <string name="fps_duplicate">登録済みのフレームレートです</string>
+    <string name="fps_add">追加して使用</string>
+    <string name="fps_save">保存して使用</string>
+    <string name="fps_edit">編集</string>
+    <string name="fps_delete">削除</string>
 </resources>

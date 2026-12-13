@@ -1,5 +1,9 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
+import com.limelight.ui.components.AppPage
+import com.limelight.ui.components.AppCard
+import androidx.compose.material3.MaterialTheme
 import com.limelight.ui.components.AppSetting
 
 import android.os.Bundle
@@ -66,6 +70,27 @@ class AboutActivity : LocalizedActivity() {
 
 @Composable
 private fun AboutPage(onBack: () -> Unit) {
+    if (LocalExpressive.current) {
+        AppPage(stringResource(R.string.miuix_about), onBack) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(120.dp),
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
+                    androidx.compose.material3.Text(stringResource(R.string.miuix_about_app_name),
+                        style = MaterialTheme.typography.headlineMedium)
+                    androidx.compose.material3.Text(
+                        stringResource(R.string.miuix_about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(28.dp))
+                    AppCard { ProjectLinks() }
+                    Spacer(Modifier.height(12.dp))
+                    AppCard { LicenseLinks() }
+                }
+            }
+        }
+        return
+    }
     val dark = LocalInterfaceOptions.current.mode.fixedDark ?: isSystemInDarkTheme()
     val colors = MiuixTheme.colorScheme
     val shader = rememberAboutBackgroundShader()
@@ -151,13 +176,11 @@ private fun AboutContent(
                 )
                 Spacer(Modifier.height(spaceAboveLinks))
                 GlassCard(Modifier.fillMaxWidth()) {
-                    AboutLink(stringResource(R.string.miuix_about_source), "$PROJECT/tree/miuix", "GitHub")
-                    AboutLink(stringResource(R.string.miuix_about_upstream), UPSTREAM, "GitHub")
+                    ProjectLinks()
                 }
                 Spacer(Modifier.height(12.dp))
                 GlassCard(Modifier.fillMaxWidth()) {
-                    AboutLink(stringResource(R.string.miuix_about_license), "$PROJECT/blob/miuix/LICENSE.txt", "GPL-3.0")
-                    AboutLink(stringResource(R.string.miuix_about_third_party), "$PROJECT/blob/miuix/docs/upstream-sources.md")
+                    LicenseLinks()
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -169,7 +192,9 @@ private fun AboutContent(
 private fun AboutLink(title: String, url: String, detail: String? = null) {
     val context = LocalContext.current
     val onClick = { HelpLauncher.launchUrl(context, url) }
-    if (detail == null) {
+    if (LocalExpressive.current) {
+        AppSetting(title = title, summary = detail, onClick = onClick)
+    } else if (detail == null) {
         AppSetting(title = title, onClick = onClick)
     } else {
         AppSetting(
@@ -180,4 +205,16 @@ private fun AboutLink(title: String, url: String, detail: String? = null) {
             onClick = onClick,
         )
     }
+}
+
+@Composable
+private fun ProjectLinks() {
+    AboutLink(stringResource(R.string.miuix_about_source), "$PROJECT/tree/miuix", "GitHub")
+    AboutLink(stringResource(R.string.miuix_about_upstream), UPSTREAM, "GitHub")
+}
+
+@Composable
+private fun LicenseLinks() {
+    AboutLink(stringResource(R.string.miuix_about_license), "$PROJECT/blob/miuix/LICENSE.txt", "GPL-3.0")
+    AboutLink(stringResource(R.string.miuix_about_third_party), "$PROJECT/blob/miuix/docs/upstream-sources.md")
 }

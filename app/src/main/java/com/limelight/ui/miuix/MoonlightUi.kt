@@ -6,6 +6,7 @@ import com.limelight.ui.components.AppDialog
 import com.limelight.ui.components.AppSetting
 import com.limelight.ui.components.DialogButtons
 
+import com.limelight.ui.expressive.*
 import android.app.Activity
 import android.app.Dialog
 import android.os.Build
@@ -106,6 +107,7 @@ internal fun ComponentActivity.showPage(
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            val page: @Composable () -> Unit = { LibraryTheme(this@showPage, content) }
             val allowPreview = canPreviewBack()
             if (onBackWithoutPreview != null) {
                 BackHandler(enabled = !options.predictiveBack || !allowPreview, onBack = onBackWithoutPreview)
@@ -116,10 +118,10 @@ internal fun ComponentActivity.showPage(
                     enabled = !isTaskRoot && options.predictiveBack && allowPreview,
                     style = options.backStyle,
                     onBack = onBackWithoutPreview ?: ::finish,
-                    content = content,
+                    content = page,
                 )
             } else {
-                content()
+                page()
             }
         }
     }
@@ -200,6 +202,12 @@ internal val LocalPageBackdrop = compositionLocalOf<Backdrop?> { null }
 
 @Composable
 internal fun TopBarIconButton(symbol: VariableSymbol, label: String, onClick: () -> Unit) {
+    if (LocalExpressive.current) {
+        androidx.compose.material3.IconButton(onClick = onClick) {
+            androidx.compose.material3.Icon(rememberSymbolPainter(symbol), label, Modifier.size(24.dp))
+        }
+        return
+    }
     var pressed by remember { mutableStateOf(false) }
     val overlay = GlassTopAppBarDefaults.buttonPressedOverlay()
     val pressProgress = animateFloatAsState(
@@ -279,6 +287,10 @@ object MiuixPopups {
             }
         },
     ) { close ->
+        if (LocalExpressive.current) {
+            ExpressiveActions(title, actions, close, onSelected::accept)
+            return@show
+        }
         AppDialog(
             show = true,
             title = title,
@@ -316,6 +328,11 @@ object MiuixPopups {
         onNegative: Runnable?,
         dismissible: Boolean
     ): Dialog = show(activity) { close ->
+        if (LocalExpressive.current) {
+            ExpressiveMessage(title, message, { if (dismissible) close() }, positive,
+                { close(); onPositive.run() }, negative, { close(); onNegative?.run() })
+            return@show
+        }
         AppDialog(show = true, title = title, onDismissRequest = { if (dismissible) close() }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(message, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
@@ -338,7 +355,14 @@ object MiuixPopups {
         val dialog = ComponentDialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val compose = ComposeView(activity).apply {
-            setContent { MoonlightTheme { Scaffold(containerColor = Color.Transparent) { content(dialog::dismiss) } } }
+            setContent {
+                MoonlightTheme {
+                    LibraryTheme(activity) {
+                        if (LocalExpressive.current) content(dialog::dismiss)
+                        else Scaffold(containerColor = Color.Transparent) { content(dialog::dismiss) }
+                    }
+                }
+            }
         }
         dialog.setContentView(compose)
         dialog.setCanceledOnTouchOutside(false)
@@ -377,6 +401,10 @@ class MiuixProgress(activity: Activity, title: String, initialMessage: String, o
     private val message = mutableStateOf(initialMessage)
     val dialog: Dialog = MiuixPopups.show(activity) { close ->
         val cancel = { if (onCancel != null) { close(); onCancel.run() } }
+        if (LocalExpressive.current) {
+            ExpressiveProgress(title, message.value, if (onCancel != null) cancel else null)
+            return@show
+        }
         AppDialog(show = true, title = title, onDismissRequest = cancel) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

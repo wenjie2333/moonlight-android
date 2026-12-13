@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -34,8 +36,8 @@ import com.limelight.ui.miuix.AppearanceMode
 import com.limelight.ui.miuix.InterfaceOptions
 import com.limelight.ui.miuix.UiStyle
 
-// Scope the pilot to pages whose entire content supports both renderers.
-private val LocalDark = staticCompositionLocalOf { false }
+// Only enable this on pages that support both renderers.
+internal val LocalDark = staticCompositionLocalOf { false }
 internal val LocalExpressive = staticCompositionLocalOf { false }
 
 @Composable
@@ -129,22 +131,39 @@ internal fun ExpressiveSwitch(title: String, summary: String?, checked: Boolean,
 }
 
 @Composable
+internal fun ExpressiveValue(value: String) {
+    Text(
+        value,
+        modifier = Modifier.layout { measurable, constraints ->
+            val label = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth / 2))
+            layout(label.width, label.height) { label.placeRelative(0, 0) }
+        },
+        textAlign = TextAlign.End,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 internal fun ExpressiveChoice(
     title: String, summary: String?, items: List<String>, selected: Int, enabled: Boolean, select: (Int) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val value = items.getOrNull(selected).orEmpty()
-    Box {
-        ExpressiveRow(title, summary ?: value, Modifier.clickable(enabled) { open = true }, enabled) {}
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.selectableGroup()) {
-            items.forEachIndexed { index, label ->
-                Row(Modifier.fillMaxWidth().selectable(index == selected, role = Role.RadioButton) {
-                    open = false
-                    select(index)
-                }.heightIn(min = 52.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RadioButton(selected = index == selected, onClick = null)
-                    Text(label)
+    val hint = summary?.takeIf { it.isNotBlank() && it != value }
+    ExpressiveRow(title, hint, Modifier.clickable(enabled) { open = true }, enabled) {
+        Box {
+            if (value.isNotBlank()) ExpressiveValue(value)
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.selectableGroup()) {
+                items.forEachIndexed { index, label ->
+                    Row(Modifier.fillMaxWidth().selectable(index == selected, role = Role.RadioButton) {
+                        open = false
+                        select(index)
+                    }.heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RadioButton(selected = index == selected, onClick = null)
+                        Text(label)
+                    }
                 }
             }
         }
