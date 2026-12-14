@@ -56,7 +56,7 @@ Moonlight Aura 是基于 [Moonlight Android](https://github.com/moonlight-stream
 安装支持 Android SDK 37.2 的 Android Studio，并在 SDK Manager 安装 **Android SDK Platform 37.2** 和 **NDK 28.2.13676358**。可使用 Android Studio 自带的 JBR 25 作为 Gradle JDK。
 
 ```sh
-git clone --branch miuix --recurse-submodules https://github.com/wenjie2333/moonlight-android.git
+git clone --branch aura --recurse-submodules https://github.com/wenjie2333/moonlight-android.git
 cd moonlight-android
 ```
 
