@@ -75,7 +75,7 @@ private fun AboutPage(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(120.dp),
+                    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(120.dp),
                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
                     androidx.compose.material3.Text(stringResource(R.string.miuix_about_app_name),
                         style = MaterialTheme.typography.headlineMedium)
@@ -149,7 +149,7 @@ private fun AboutContent(
             ) {
                 Spacer(Modifier.height(spaceAboveLogo))
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
                     contentDescription = null,
                     modifier = Modifier
                         // The launcher foreground has a transparent inset around the mark.

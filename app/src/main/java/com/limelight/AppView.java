@@ -17,7 +17,6 @@ import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
-import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
@@ -31,7 +30,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -109,8 +107,7 @@ public class AppView extends LocalizedActivity {
         }
         AppGridAdapter adapter;
         try {
-            adapter = new AppGridAdapter(this, PreferenceConfiguration.readPreferences(this),
-                    host, local.getUniqueId(), showHiddenApps);
+            adapter = new AppGridAdapter(this, host, local.getUniqueId(), showHiddenApps);
         } catch (Exception e) {
             LimeLog.warning("Could not initialize app list: " + e);
             runOnUiThread(() -> { if (initializer == worker) finish(); });
@@ -146,19 +143,6 @@ public class AppView extends LocalizedActivity {
             gamesUi.showApps(apps == null ? null : adapter);
             startComputerUpdates();
         });
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-
-        // If appGridAdapter is initialized, let it know about the configuration change.
-        // If not, it will pick it up when it initializes.
-        if (appGridAdapter != null) {
-            // Update the app grid adapter to create grid items with the correct layout
-            appGridAdapter.updateLayoutWithPreferences(PreferenceConfiguration.readPreferences(this));
-
-        }
     }
 
     private void startComputerUpdates() {

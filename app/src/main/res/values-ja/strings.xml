@@ -18,11 +18,6 @@
     <string name="wol_no_mac">GFEがMACアドレスを送信しなかったため、コンピュータを起動することができません</string>
     <string name="wol_waking_msg">コンピュータが起動するまで数秒かかる可能性があります。Wake-On-LANが正しく構成されているか確認してください</string>
     <string name="wol_fail">Wake-On-LANパケットの送信に失敗しました</string>
-    <!-- Unpair messages -->
-    <string name="unpairing">ペアリングの解除中</string>
-    <string name="unpair_success">ペアリングの解除に成功しました</string>
-    <string name="unpair_fail">ペアリングの解除に失敗しました</string>
-    <string name="unpair_error">このデバイスはペアリングされませんでした</string>
     <!-- Errors -->
     <string name="error_pc_offline">コンピュータはオフラインです</string>
     <string name="error_manager_not_running">ComputerManagerサービスが動作していません。しばらく待つか、Moonlightを再起動してください</string>
@@ -70,7 +65,6 @@
     <string name="title_checkbox_multi_controller">複数のゲームコントローラ</string>
     <string name="summary_checkbox_multi_controller">チェックを外すと、全てのゲームコントローラが単一の物として認識されます</string>
     <string name="title_seekbar_deadzone">アナログゲームコントローラのデッドゾーン</string>
-    <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/Oneコントローラ</string>
     <string name="summary_checkbox_xb1_driver">XboxゲームコントローラをサポートしないデバイスでXboxゲームコントローラ用のドライバを有効にします</string>
     <string name="category_on_screen_controls_settings">オンスクリーンコントローラ</string>
@@ -88,7 +82,6 @@
     <string name="category_advanced_settings">高度な設定</string>
     <string name="title_video_format">HEVC</string>
     <string name="summary_video_format">HEVCは動画に必要な帯域幅を圧縮します。この機能にはなるべく新しいデバイスが必要です</string>
-    <string name="suffix_osc_opacity">%</string>
     <string name="dialog_title_osc_opacity">透過率</string>
     <string name="summary_osc_opacity">オンスクリーンコントローラの透過率を調整します</string>
     <string name="title_only_l3r3">L3 と R3 のみ表示します</string>

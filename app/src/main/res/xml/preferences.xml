@@ -20,11 +20,9 @@
             android:defaultValue="60" />
         <com.limelight.preferences.SeekBarPreference
             android:key="seekbar_bitrate_kbps"
-            android:dialogMessage="@string/summary_seekbar_bitrate"
             seekbar:min="500"
             android:max="1000000"
             seekbar:step="500"
-            seekbar:keyStep="1000"
             seekbar:divisor="1000"
             android:summary="@string/summary_seekbar_bitrate"
             android:text="@string/suffix_seekbar_bitrate_mbps"
@@ -41,7 +39,6 @@
             seekbar:min="500"
             android:max="1000000"
             seekbar:step="500"
-            seekbar:keyStep="1000"
             seekbar:divisor="1000"
             android:text="@string/suffix_seekbar_bitrate_mbps"
             android:title="@string/miuix_mobile_bitrate" />
@@ -108,7 +105,7 @@
             android:max="300"
             seekbar:min="10"
             seekbar:step="5"
-            android:text="@string/suffix_seekbar_deadzone" />
+            android:text="@string/unit_percent" />
         <com.limelight.preferences.SeekBarPreference
             android:key="seekbar_trackpad_sensitivity_y"
             android:title="@string/miuix_trackpad_sensitivity_y"
@@ -116,7 +113,7 @@
             android:max="300"
             seekbar:min="10"
             seekbar:step="5"
-            android:text="@string/suffix_seekbar_deadzone" />
+            android:text="@string/unit_percent" />
         <com.limelight.preferences.SeekBarPreference
             android:key="seekbar_virtual_wheel_distance"
             android:title="@string/miuix_virtual_wheel_distance"
@@ -141,7 +138,7 @@
             android:defaultValue="7"
             android:max="20"
             android:summary="@string/summary_seekbar_deadzone"
-            android:text="@string/suffix_seekbar_deadzone"
+            android:text="@string/unit_percent"
             android:title="@string/title_seekbar_deadzone"/>
         <CheckBoxPreference
             android:key="checkbox_multi_controller"
@@ -236,22 +233,19 @@
         <com.limelight.preferences.SeekBarPreference
             android:key="seekbar_osc_opacity"
             android:dependency="checkbox_show_onscreen_controls"
-            android:dialogMessage="@string/summary_osc_opacity"
             seekbar:min="0"
             seekbar:step="1"
             android:max="100"
             android:defaultValue="90"
             android:summary="@string/summary_osc_opacity"
-            android:text="@string/suffix_osc_opacity"
+            android:text="@string/unit_percent"
             android:title="@string/dialog_title_osc_opacity" />
         <com.limelight.preferences.ConfirmDeleteOscPreference
             android:title="@string/title_reset_osc"
             android:summary="@string/summary_reset_osc"
             android:dialogTitle="@string/dialog_title_reset_osc"
             android:dialogMessage="@string/dialog_text_reset_osc"
-            android:positiveButtonText="@string/yes"
-            android:negativeButtonText="@string/no"
-            />
+            android:positiveButtonText="@string/yes" />
 
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_host_settings">
@@ -317,21 +311,6 @@
             android:summary="@string/summary_enable_post_stream_toast"
             android:defaultValue="false"/>
     </PreferenceCategory>
-    <!--PreferenceCategory android:title="@string/category_help"
-        android:key="category_help">
-        <com.limelight.preferences.WebLauncherPreference
-            android:title="@string/title_setup_guide"
-            android:summary="@string/summary_setup_guide"
-            url="https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide"/>
-        <com.limelight.preferences.WebLauncherPreference
-            android:title="@string/title_troubleshooting"
-            android:summary="@string/summary_troubleshooting"
-            url="https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting"/>
-        <com.limelight.preferences.WebLauncherPreference
-            android:title="@string/title_privacy_policy"
-            android:summary="@string/summary_privacy_policy"
-            url="https://moonlight-stream.org/privacy.html"/>
-    </PreferenceCategory-->
     <Preference
         android:key="miuix_backup"
         android:title="@string/backup_title"

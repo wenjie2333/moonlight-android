@@ -38,7 +38,6 @@
     <string name="miuix_cap_adaptive_playback">自適應播放 %1$s</string>
     <string name="miuix_cap_width_range">寬度 %1$d–%2$d px</string>
     <string name="miuix_cap_height_range">高度 %1$d–%2$d px</string>
-    <string name="miuix_cap_4k">4K UHD %1$s</string>
     <string name="miuix_cap_declared_modes">解碼器宣告的解析度與幀率</string>
     <string name="miuix_cap_hlg_transfer">HLG 設定請求 %1$s</string>
     <string name="miuix_cap_pq_transfer">PQ 設定請求 %1$s</string>
@@ -49,21 +48,17 @@
     <string name="miuix_cap_storage_path">緩衝區前置條件</string>
     <string name="miuix_cap_max_workgroup">運算工作群組最大呼叫數</string>
     <string name="miuix_cap_shared_memory">運算共用記憶體</string>
-    <string name="miuix_cap_kib">%1$.1f KiB</string>
     <string name="miuix_capability_summary">螢幕、HDR、解碼器與 Pyrowave</string>
     <string name="miuix_cap_copy">複製</string>
     <string name="miuix_cap_loading">正在檢測裝置能力…</string>
     <string name="miuix_cap_unknown">未知</string>
     <string name="miuix_cap_device">裝置</string>
     <string name="miuix_cap_soc">處理器</string>
-    <string name="miuix_cap_android">Android</string>
     <string name="miuix_cap_android_value">%1$s（API %2$d）</string>
     <string name="miuix_cap_abi">CPU 架構</string>
     <string name="miuix_cap_display">螢幕</string>
     <string name="miuix_cap_display_mode_label">目前顯示模式</string>
-    <string name="miuix_cap_display_mode">%1$d × %2$d  %3$.1f Hz</string>
     <string name="miuix_cap_density">螢幕密度</string>
-    <string name="miuix_cap_dpi">%1$d dpi</string>
     <string name="miuix_cap_modes">可用顯示模式</string>
     <string name="miuix_cap_wide_gamut">廣色域</string>
     <string name="miuix_cap_supported">支援</string>
@@ -74,7 +69,6 @@
     <string name="miuix_cap_software">軟體解碼</string>
     <string name="miuix_cap_10bit">10 位元解碼 %1$s</string>
     <string name="miuix_cap_low_latency">低延遲 %1$s</string>
-    <string name="miuix_cap_size_rates">%1$d × %2$d  %3$s FPS</string>
     <string name="miuix_cap_pyrowave_runtime">本版本的 Pyrowave 解碼器</string>
     <string name="miuix_cap_pyrowave_unbundled">未整合</string>
     <string name="miuix_cap_pyrowave_staging">暫存解碼所需條件</string>
@@ -90,7 +84,6 @@
     <string name="miuix_cap_subgroup_range">子群組大小範圍</string>
     <string name="miuix_cap_8bit_storage">8 位元儲存緩衝區</string>
     <string name="miuix_cap_texel_buffer">紋素緩衝區最大元素數</string>
-    <string name="miuix_cap_range">%1$d–%2$d  %3$s</string>
     <string name="miuix_perf_top_bar">效能頂部列</string>
     <string name="miuix_perf_detailed_overlay">詳細效能浮層</string>
     <string name="miuix_perf_top_bar_metrics">頂部列顯示內容</string>
@@ -131,20 +124,9 @@
     <string name="miuix_perf_host_latency">主機處理</string>
     <string name="miuix_perf_audio_queue">音訊佇列</string>
     <string name="miuix_perf_duration">串流時長</string>
-    <string name="miuix_perf_dimensions">%1$d × %2$d</string>
     <string name="miuix_perf_codec_value">%1$s %2$d 位元 %3$s</string>
-    <string name="miuix_perf_integer_fps">%1$d FPS</string>
-    <string name="miuix_perf_fps">%1$.1f FPS</string>
-    <string name="miuix_perf_count">%1$d</string>
-    <string name="miuix_perf_ms">%1$.2f ms</string>
-    <string name="miuix_perf_integer_ms">%1$d ms</string>
-    <string name="miuix_perf_hz">%1$.1f Hz</string>
-    <string name="miuix_perf_percent">%1$d%%</string>
-    <string name="miuix_perf_mbps">%1$.2f Mbps</string>
-    <string name="miuix_perf_kbps">%1$.0f Kbps</string>
     <string name="miuix_perf_loss_value">%1$d 幀\u0020\u0020%2$.2f%%</string>
     <string name="miuix_perf_host_values">%1$.1f ms\u0020\u0020最低 %2$.1f\u0020\u0020最高 %3$.1f</string>
-    <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
     <string-array name="miuix_stream_clock_periods">
         <item>半夜</item>
         <item>凌晨</item>

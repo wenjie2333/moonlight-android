@@ -143,7 +143,7 @@ public class StreamSettings extends LocalizedActivity {
             ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
             String fpsValue = Integer.toString(frameRateRounded);
             String fpsName = getResources().getString(R.string.resolution_prefix_native) +
-                    " (" + fpsValue + " " + getResources().getString(R.string.fps_suffix_fps) + ")";
+                    " (" + getString(R.string.miuix_perf_integer_fps, frameRateRounded) + ")";
 
             // Check if the native frame rate is already present
             for (CharSequence value : pref.getEntryValues()) {
@@ -247,12 +247,6 @@ public class StreamSettings extends LocalizedActivity {
                 category.removePreference(findPreference("checkbox_usb_driver"));
             }
 
-            // Fire TV apps are not allowed to use WebViews or browsers, so hide the Help category
-            /*if (getActivity().getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_help");
-                screen.removePreference(category);
-            }*/
             PreferenceCategory category_gamepad_settings =
                     (PreferenceCategory) findPreference("category_gamepad_settings");
             // Remove the vibration options if the device can't vibrate

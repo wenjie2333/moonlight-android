@@ -50,7 +50,6 @@ import com.limelight.preferences.ConfirmDeleteOscPreference
 import com.limelight.preferences.HdrLuminance
 import com.limelight.preferences.SeekBarPreference
 import com.limelight.preferences.StreamHdrMode
-import com.limelight.preferences.WebLauncherPreference
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import com.limelight.ui.components.SettingText as Text
 import com.limelight.ui.components.SettingField as TextField
@@ -244,7 +243,6 @@ private fun SettingsRow(
             enabled = preference.isEnabled,
             onClick = onOpen,
         )
-        is WebLauncherPreference -> AppSetting(title = title, summary = summary, onClick = preference::onClick)
     }
 }
 

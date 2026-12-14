@@ -31,11 +31,11 @@
         <item>3840x2160</item>
     </string-array>
 
-    <string-array name="fps_names">
-        <item>@string/fps_30</item>
-        <item>@string/fps_60</item>
-        <item>@string/fps_90</item>
-        <item>@string/fps_120</item>
+    <string-array name="fps_names" translatable="false">
+        <item>30 FPS</item>
+        <item>60 FPS</item>
+        <item>90 FPS</item>
+        <item>120 FPS</item>
     </string-array>
     <string-array name="fps_values" translatable="false">
         <item>30</item>

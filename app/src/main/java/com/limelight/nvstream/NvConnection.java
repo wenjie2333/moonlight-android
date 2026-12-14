@@ -245,7 +245,7 @@ public class NvConnection {
                 deviceName = Build.MODEL;
             }
             if (deviceName == null || deviceName.isBlank() || deviceName.equalsIgnoreCase("unknown")) {
-                deviceName = "Moonlight Miuix";
+                deviceName = "Moonlight Aura";
             }
             bitrateSession = h.createStreamBitrateSession(context.streamConfig.getBitrate(),
                     context.streamConfig.isAdaptiveBitrateEnabled());

@@ -490,7 +490,7 @@ internal fun StreamMenuPanel(
                         if (visiblePage == StreamMenuPage.VirtualMouseSensitivity) {
                             val sensitivityRange =
                                 PreferenceConfiguration.MIN_TRACKPAD_SENSITIVITY..PreferenceConfiguration.MAX_TRACKPAD_SENSITIVITY
-                            val percent = stringResource(R.string.suffix_seekbar_deadzone)
+                            val percent = stringResource(R.string.unit_percent)
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_trackpad_sensitivity_x),
                                 value = menu.sensitivityX,
@@ -530,7 +530,7 @@ internal fun StreamMenuPanel(
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_stream_menu_transparency),
                                 value = menu.transparency,
-                                valueText = stringResource(R.string.miuix_stream_percent, menu.transparency),
+                                valueText = stringResource(R.string.miuix_perf_percent, menu.transparency),
                                 range = menuTransparencyRange,
                                 onValueChange = { menu.transparency = it },
                                 onValueChangeFinished = {
@@ -540,7 +540,7 @@ internal fun StreamMenuPanel(
                             StreamMenuSlider(
                                 title = stringResource(R.string.miuix_stream_menu_blur_strength),
                                 value = menu.blurAmount,
-                                valueText = stringResource(R.string.miuix_stream_percent, menu.blurAmount),
+                                valueText = stringResource(R.string.miuix_perf_percent, menu.blurAmount),
                                 range = menuBlurRange,
                                 enabled = canAdjustBlur,
                                 onValueChange = { menu.blurAmount = it },

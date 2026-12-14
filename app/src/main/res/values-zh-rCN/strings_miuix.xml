@@ -38,7 +38,6 @@
     <string name="miuix_cap_adaptive_playback">自适应播放 %1$s</string>
     <string name="miuix_cap_width_range">宽度 %1$d–%2$d px</string>
     <string name="miuix_cap_height_range">高度 %1$d–%2$d px</string>
-    <string name="miuix_cap_4k">4K UHD %1$s</string>
     <string name="miuix_cap_declared_modes">解码器声明的分辨率与帧率</string>
     <string name="miuix_cap_hlg_transfer">HLG 配置请求 %1$s</string>
     <string name="miuix_cap_pq_transfer">PQ 配置请求 %1$s</string>
@@ -49,21 +48,17 @@
     <string name="miuix_cap_storage_path">缓冲区前置条件</string>
     <string name="miuix_cap_max_workgroup">计算工作组最大调用数</string>
     <string name="miuix_cap_shared_memory">计算共享内存</string>
-    <string name="miuix_cap_kib">%1$.1f KiB</string>
     <string name="miuix_capability_summary">屏幕、HDR、解码器和 Pyrowave</string>
     <string name="miuix_cap_copy">复制</string>
     <string name="miuix_cap_loading">正在检测设备能力…</string>
     <string name="miuix_cap_unknown">未知</string>
     <string name="miuix_cap_device">设备</string>
     <string name="miuix_cap_soc">处理器</string>
-    <string name="miuix_cap_android">Android</string>
     <string name="miuix_cap_android_value">%1$s（API %2$d）</string>
     <string name="miuix_cap_abi">CPU 架构</string>
     <string name="miuix_cap_display">屏幕</string>
     <string name="miuix_cap_display_mode_label">当前显示模式</string>
-    <string name="miuix_cap_display_mode">%1$d × %2$d  %3$.1f Hz</string>
     <string name="miuix_cap_density">屏幕密度</string>
-    <string name="miuix_cap_dpi">%1$d dpi</string>
     <string name="miuix_cap_modes">可用显示模式</string>
     <string name="miuix_cap_wide_gamut">广色域</string>
     <string name="miuix_cap_supported">支持</string>
@@ -74,7 +69,6 @@
     <string name="miuix_cap_software">软件解码</string>
     <string name="miuix_cap_10bit">10 位解码 %1$s</string>
     <string name="miuix_cap_low_latency">低延迟 %1$s</string>
-    <string name="miuix_cap_size_rates">%1$d × %2$d  %3$s FPS</string>
     <string name="miuix_cap_pyrowave_runtime">本版本的 Pyrowave 解码器</string>
     <string name="miuix_cap_pyrowave_unbundled">未集成</string>
     <string name="miuix_cap_pyrowave_staging">暂存解码所需条件</string>
@@ -90,7 +84,6 @@
     <string name="miuix_cap_subgroup_range">子组大小范围</string>
     <string name="miuix_cap_8bit_storage">8 位存储缓冲区</string>
     <string name="miuix_cap_texel_buffer">纹素缓冲区最大元素数</string>
-    <string name="miuix_cap_range">%1$d–%2$d  %3$s</string>
     <string name="miuix_perf_top_bar">性能顶部栏</string>
     <string name="miuix_perf_detailed_overlay">详细性能浮层</string>
     <string name="miuix_perf_top_bar_metrics">顶部栏显示内容</string>
@@ -131,21 +124,9 @@
     <string name="miuix_perf_host_latency">主机处理</string>
     <string name="miuix_perf_audio_queue">音频队列</string>
     <string name="miuix_perf_duration">串流时长</string>
-    <string name="miuix_perf_dimensions">%1$d × %2$d</string>
     <string name="miuix_perf_codec_value">%1$s %2$d 位 %3$s</string>
-    <string name="miuix_perf_integer_fps">%1$d FPS</string>
-    <string name="miuix_perf_fps">%1$.1f FPS</string>
-    <string name="miuix_perf_count">%1$d</string>
-    <string name="miuix_perf_ms">%1$.2f ms</string>
-    <string name="miuix_perf_integer_ms">%1$d ms</string>
-    <string name="miuix_perf_hz">%1$.1f Hz</string>
-    <string name="miuix_perf_percent">%1$d%%</string>
-    <string name="miuix_perf_mbps">%1$.2f Mbps</string>
-    <string name="miuix_perf_kbps">%1$.0f Kbps</string>
     <string name="miuix_perf_loss_value">%1$d 帧\u0020\u0020%2$.2f%%</string>
     <string name="miuix_perf_host_values">%1$.1f ms\u0020\u0020最低 %2$.1f\u0020\u0020最高 %3$.1f</string>
-    <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
-    <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
     <string name="miuix_stream_display">显示</string>
     <string name="miuix_stream_display_apply">应用并重连</string>
     <string name="miuix_stream_display_reconnect">短暂重连后应用到本次串流</string>
@@ -221,7 +202,6 @@
     <string name="miuix_stream_menu_blur_strength">模糊度</string>
     <string name="miuix_stream_menu_blur_unavailable">当前设备的窗口模糊不可用</string>
     <string name="miuix_stream_menu_blur_transparency">提高菜单透明度即可看到模糊效果</string>
-    <string name="miuix_stream_percent">%1$d%%</string>
     <string name="miuix_touchscreen_mode">触屏模式</string>
     <string name="miuix_virtual_mouse_sensitivity">虚拟鼠标灵敏度</string>
     <string name="miuix_trackpad_sensitivity_x">触控板 X 轴灵敏度</string>
@@ -245,8 +225,6 @@
         <item>傍晚</item>
         <item>晚上</item>
     </string-array>
-    <string name="miuix_stream_speed_kilobytes">KB/s</string>
-    <string name="miuix_stream_speed_megabytes">MB/s</string>
     <string name="miuix_stream_traffic_receiving">正在下载</string>
     <string name="miuix_stream_traffic_sending">正在上传</string>
     <string name="miuix_stream_traffic_both">正在上传和下载</string>

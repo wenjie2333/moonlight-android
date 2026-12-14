@@ -10,14 +10,10 @@ import com.limelight.ui.components.AppPage
 
 import androidx.core.graphics.scale
 
-import android.content.Context
 import com.limelight.ui.state.GameEntry
 import com.limelight.ui.state.rememberHosts
 import com.limelight.ui.state.rememberGames
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,11 +53,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.limelight.AppView
 import com.limelight.R
 import com.limelight.grid.AppGridAdapter
-import com.limelight.grid.assets.CachedAppAssetLoader
 import com.limelight.grid.PcGridAdapter
 import com.limelight.nvstream.http.ComputerDetails
 import java.util.function.Consumer
@@ -196,22 +191,6 @@ private fun LibraryHint(label: String, modifier: Modifier) {
     else SmallTitle(label, modifier)
 }
 
-private class BoxArtLoaderView(context: Context) : ImageView(context) {
-    val placeholder = TextView(context)
-    var onArtChanged: ((Bitmap?) -> Unit)? = null
-
-    override fun setImageDrawable(drawable: Drawable?) {
-        super.setImageDrawable(drawable)
-        // The box-art loader installs its placeholders as drawables and delivers covers as bitmaps.
-        onArtChanged?.invoke(null)
-    }
-
-    override fun setImageBitmap(bitmap: Bitmap?) {
-        super.setImageBitmap(bitmap)
-        onArtChanged?.invoke(bitmap)
-    }
-}
-
 private fun coverAccent(bitmap: Bitmap): Color? {
     val scale = 48f / maxOf(bitmap.width, bitmap.height)
     val sample = if (scale < 1f) bitmap.scale(
@@ -248,6 +227,10 @@ private fun GameCard(
     entry: GameEntry,
 ) {
     var art by remember(adapter, entry.id) { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(adapter, entry.id) {
+        val cancel = adapter.bindBoxArt(entry.app) { art = it }
+        onDispose { cancel.run() }
+    }
     val cover = remember(art) { art?.asImageBitmap() }
     val accent = art?.let { bitmap ->
         key(bitmap) {
@@ -270,19 +253,6 @@ private fun GameCard(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
                 .then(if (expressive) Modifier else Modifier.clickable(onClick = open)),
         ) {
-            // Keep the existing async box-art loader; Compose draws its bitmap with both effects.
-            AndroidView(
-                factory = ::BoxArtLoaderView,
-                modifier = Modifier.size(0.dp),
-                update = { view ->
-                    view.onArtChanged = { art = it }
-                    adapter.bindBoxArt(entry.app, view, view.placeholder)
-                },
-                onRelease = {
-                    it.onArtChanged = null
-                    CachedAppAssetLoader.releaseImage(it)
-                },
-            )
             if (cover != null) {
                 GameCover(cover, accent, footerHeight, Modifier.matchParentSize())
             }

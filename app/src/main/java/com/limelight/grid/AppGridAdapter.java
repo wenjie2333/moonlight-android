@@ -1,21 +1,15 @@
 package com.limelight.grid;
 
 import android.content.Context;
-import android.graphics.BitmapFactory;
-import android.view.View;
-import android.widget.ImageView;
-import android.widget.ProgressBar;
-import android.widget.TextView;
+import android.graphics.Bitmap;
 
 import com.limelight.AppView;
-import com.limelight.R;
 import com.limelight.grid.assets.CachedAppAssetLoader;
 import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.grid.assets.MemoryAssetLoader;
 import com.limelight.grid.assets.NetworkAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
-import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.utils.ShortcutHelper;
 
 import java.util.ArrayList;
@@ -25,8 +19,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
-@SuppressWarnings("unchecked")
 public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
 
     private final ComputerDetails computer;
@@ -36,17 +30,14 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     private final Set<Integer> hiddenAppIds = new HashSet<>();
     private final Map<Integer, AppView.AppObject> allApps = new HashMap<>();
 
-    public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
-        super(context, getLayoutIdForPreferences(prefs));
-
+    public AppGridAdapter(Context context, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
         this.computer = computer;
         this.showHiddenApps = showHiddenApps;
 
         loader = new CachedAppAssetLoader(computer,
                 new NetworkAssetLoader(context, uniqueId),
                 new MemoryAssetLoader(),
-                new DiskAssetLoader(context),
-                BitmapFactory.decodeResource(context.getResources(), R.drawable.no_app_image));
+                new DiskAssetLoader(context));
     }
 
     public void updateHiddenApps(Set<Integer> newHiddenAppIds, boolean hideImmediately) {
@@ -57,20 +48,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
             app.isHidden = hiddenAppIds.contains(app.app.getAppId());
         }
         if (hideImmediately) rebuildVisibleApps();
-        notifyDataSetChanged();
-    }
-
-    private static int getLayoutIdForPreferences(PreferenceConfiguration prefs) {
-        if (prefs.smallIconMode) {
-            return R.layout.app_grid_item_small;
-        }
-        else {
-            return R.layout.app_grid_item;
-        }
-    }
-
-    public void updateLayoutWithPreferences(PreferenceConfiguration prefs) {
-        setLayoutId(getLayoutIdForPreferences(prefs));
+        notifyChanged();
     }
 
     public void cancelBackgroundLoads() {
@@ -128,38 +106,10 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
                 changed = true;
             }
         }
-        if (changed) notifyDataSetChanged();
+        if (changed) notifyChanged();
     }
 
-    @Override
-    public void clear() {
-        super.clear();
-        allApps.clear();
-    }
-
-    @Override
-    public void populateView(View parentView, ImageView imgView, ProgressBar prgView, TextView txtView, ImageView overlayView, AppView.AppObject obj) {
-        // Let the cached asset loader handle it
-        bindBoxArt(obj, imgView, txtView);
-
-        if (obj.isRunning) {
-            // Show the play button overlay
-            overlayView.setImageResource(R.drawable.ic_play);
-            overlayView.setVisibility(View.VISIBLE);
-        }
-        else {
-            overlayView.setVisibility(View.GONE);
-        }
-
-        if (obj.isHidden) {
-            parentView.setAlpha(0.40f);
-        }
-        else {
-            parentView.setAlpha(1.0f);
-        }
-    }
-
-    public void bindBoxArt(AppView.AppObject app, ImageView art, TextView placeholder) {
-        loader.populateImageView(app.app, art, placeholder);
+    public Runnable bindBoxArt(AppView.AppObject app, Consumer<Bitmap> onLoaded) {
+        return loader.loadCover(app.app, onLoaded);
     }
 }

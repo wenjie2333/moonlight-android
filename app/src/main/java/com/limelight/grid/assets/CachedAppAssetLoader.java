@@ -1,21 +1,16 @@
 package com.limelight.grid.assets;
 
 import android.graphics.Bitmap;
-import android.graphics.drawable.BitmapDrawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
-import android.widget.ImageView;
-import android.widget.TextView;
 
-import com.limelight.R;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.ref.WeakReference;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -39,7 +34,6 @@ public class CachedAppAssetLoader {
             new LinkedBlockingQueue<Runnable>(MAX_PENDING_CACHE_LOADS),
             new ThreadPoolExecutor.DiscardOldestPolicy());
 
-    // Only attached cards enqueue foreground work. releaseImage removes pending work on disposal.
     private final ThreadPoolExecutor foregroundExecutor = new ThreadPoolExecutor(
             MAX_CONCURRENT_DISK_LOADS, MAX_CONCURRENT_DISK_LOADS,
             Long.MAX_VALUE, TimeUnit.DAYS,
@@ -57,16 +51,14 @@ public class CachedAppAssetLoader {
     private final MemoryAssetLoader memoryLoader;
     private final DiskAssetLoader diskLoader;
     private final Set<Integer> checked = ConcurrentHashMap.newKeySet();
-    private final Bitmap noAppImageBitmap;
 
     public CachedAppAssetLoader(ComputerDetails computer,
                                 NetworkAssetLoader networkLoader, MemoryAssetLoader memoryLoader,
-                                DiskAssetLoader diskLoader, Bitmap noAppImageBitmap) {
+                                DiskAssetLoader diskLoader) {
         this.computer = computer;
         this.networkLoader = networkLoader;
         this.memoryLoader = memoryLoader;
         this.diskLoader = diskLoader;
-        this.noAppImageBitmap = noAppImageBitmap;
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -85,17 +77,10 @@ public class CachedAppAssetLoader {
         memoryLoader.clearCache();
     }
 
-    public static void releaseImage(ImageView image) {
-        LoaderTask task = getLoaderTask(image);
-        if (task != null) task.cancel();
-        image.setTag(R.id.grid_image, null);
-        image.setImageDrawable(null);
-    }
-
     private ScaledBitmap doNetworkAssetLoad(LoaderTuple tuple, LoaderTask task) {
         // Try 3 times
         for (int i = 0; i < 3; i++) {
-            // Check again whether we've been cancelled or the image view is gone
+            // Check again whether we've been cancelled or the card is gone
             if (closed || (task != null && task.isCancelled())) {
                 return null;
             }
@@ -137,20 +122,16 @@ public class CachedAppAssetLoader {
     }
 
     private class LoaderTask implements Runnable {
-        private final WeakReference<ImageView> imageViewRef;
-        private final WeakReference<TextView> textViewRef;
+        private final Consumer<Bitmap> onLoaded;
         private final LoaderTuple tuple;
         private volatile boolean cancelled;
         private boolean network;
         private boolean hasCachedArt;
 
-        LoaderTask(ImageView imageView, TextView textView, LoaderTuple tuple) {
-            imageViewRef = new WeakReference<>(imageView);
-            textViewRef = new WeakReference<>(textView);
+        LoaderTask(Consumer<Bitmap> onLoaded, LoaderTuple tuple) {
+            this.onLoaded = onLoaded;
             this.tuple = tuple;
         }
-
-        CachedAppAssetLoader owner() { return CachedAppAssetLoader.this; }
 
         void cancel() {
             cancelled = true;
@@ -159,7 +140,7 @@ public class CachedAppAssetLoader {
         }
 
         boolean isCancelled() {
-            return closed || cancelled || imageViewRef.get() == null || textViewRef.get() == null;
+            return closed || cancelled;
         }
 
         @Override
@@ -167,10 +148,7 @@ public class CachedAppAssetLoader {
             if (isCancelled()) return;
             if (network) {
                 ScaledBitmap fresh = doNetworkAssetLoad(tuple, this);
-                if (!isCancelled()) main.post(() -> {
-                    if (fresh != null) showBitmap(fresh);
-                    else if (getLoaderTask(imageViewRef.get()) == this) cancel();
-                });
+                if (fresh != null && !isCancelled()) main.post(() -> showBitmap(fresh));
                 return;
             }
             ScaledBitmap cached = diskLoader.loadBitmapFromCache(tuple);
@@ -181,7 +159,7 @@ public class CachedAppAssetLoader {
 
         // The host does not expose an artwork revision. Check visible covers once per list visit.
         void displayAndRefresh(ScaledBitmap cached) {
-            if (isCancelled() || getLoaderTask(imageViewRef.get()) != this) return;
+            if (isCancelled()) return;
             hasCachedArt = cached != null;
             if (hasCachedArt) {
                 showBitmap(cached);
@@ -192,37 +170,8 @@ public class CachedAppAssetLoader {
         }
 
         private void showBitmap(ScaledBitmap bitmap) {
-            ImageView image = imageViewRef.get();
-            TextView text = textViewRef.get();
-            if (isCancelled() || text == null || image == null || getLoaderTask(image) != this) return;
-            text.setVisibility(isBitmapPlaceholder(bitmap) ? View.VISIBLE : View.GONE);
-            image.setImageBitmap(bitmap.bitmap);
-            image.setVisibility(View.VISIBLE);
+            if (!isCancelled()) onLoaded.accept(bitmap.bitmap);
         }
-    }
-
-    private static LoaderTask getLoaderTask(ImageView image) {
-        return image == null ? null : (LoaderTask) image.getTag(R.id.grid_image);
-    }
-
-    private boolean cancelPendingLoad(LoaderTuple tuple, ImageView imageView) {
-        final LoaderTask loaderTask = getLoaderTask(imageView);
-
-        // Check if any task was pending for this image view
-        if (loaderTask != null && !loaderTask.isCancelled()) {
-            final LoaderTuple taskTuple = loaderTask.tuple;
-
-            // Cancel the task if it's not already loading the same data
-            if (loaderTask.owner() != this || !taskTuple.equals(tuple)) {
-                loaderTask.cancel();
-            } else {
-                // It's already loading what we want
-                return false;
-            }
-        }
-
-        // Allow the load to proceed
-        return true;
     }
 
     public void queueCacheLoad(NvApp app) {
@@ -237,36 +186,15 @@ public class CachedAppAssetLoader {
         cacheExecutor.execute(() -> doNetworkAssetLoad(tuple, null));
     }
 
-    private boolean isBitmapPlaceholder(ScaledBitmap bitmap) {
-        return (bitmap == null) ||
-                (bitmap.originalWidth == 130 && bitmap.originalHeight == 180) || // GFE 2.0
-                (bitmap.originalWidth == 628 && bitmap.originalHeight == 888); // GFE 3.0
-    }
-
-    public boolean populateImageView(NvApp app, ImageView imgView, TextView textView) {
-        if (closed) return false;
+    // Each visible card owns one request and cancels it when it leaves composition.
+    public Runnable loadCover(NvApp app, Consumer<Bitmap> onLoaded) {
+        if (closed) return () -> {};
         LoaderTuple tuple = new LoaderTuple(computer, app);
-
-        textView.setText(app.getAppName());
-
-        // If there's already a task in progress for this view,
-        // cancel it. If the task is already loading the same image,
-        // we return and let that load finish.
-        if (!cancelPendingLoad(tuple, imgView)) {
-            return true;
-        }
-
-        LoaderTask task = new LoaderTask(imgView, textView, tuple);
-        imgView.setTag(R.id.grid_image, task);
+        LoaderTask task = new LoaderTask(onLoaded, tuple);
         ScaledBitmap cached = memoryLoader.loadBitmapFromCache(tuple);
-        if (cached != null) {
-            task.displayAndRefresh(cached);
-            return true;
-        }
-        textView.setVisibility(View.VISIBLE);
-        imgView.setImageDrawable(new BitmapDrawable(imgView.getResources(), noAppImageBitmap));
-        foregroundExecutor.execute(task);
-        return false;
+        if (cached != null) task.displayAndRefresh(cached);
+        else foregroundExecutor.execute(task);
+        return task::cancel;
     }
 
     public static class LoaderTuple {

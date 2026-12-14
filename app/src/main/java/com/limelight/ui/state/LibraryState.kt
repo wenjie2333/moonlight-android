@@ -2,10 +2,9 @@ package com.limelight.ui.state
 
 import android.database.DataSetObserver
 import android.graphics.Bitmap
-import android.widget.BaseAdapter
+import android.database.DataSetObservable
 import androidx.compose.runtime.*
 import com.limelight.AppView
-import com.limelight.PcView
 import com.limelight.R
 import com.limelight.grid.AppGridAdapter
 import com.limelight.grid.PcGridAdapter
@@ -39,7 +38,7 @@ internal fun rememberHosts(
     val revision = adapterRevision(adapter)
     return remember(adapter, revision, open, more) {
         List(adapter.count) {
-            val item = adapter.getItem(it) as PcView.ComputerObject
+            val item = adapter.getItem(it)
             HostEntry(ComputerDetails(item.details), open, more)
         }
     }
@@ -61,21 +60,21 @@ internal class GameEntry(val app: AppView.AppObject, private val onOpen: (AppVie
 internal fun rememberGames(adapter: AppGridAdapter, onOpen: (AppView.AppObject, Bitmap?) -> Unit): List<GameEntry> {
     val revision = adapterRevision(adapter)
     return remember(adapter, revision, onOpen) {
-        List(adapter.count) { GameEntry(adapter.getItem(it) as AppView.AppObject, onOpen) }
+        List(adapter.count) { GameEntry(adapter.getItem(it), onOpen) }
     }
 }
 
 @Composable
-private fun adapterRevision(adapter: BaseAdapter): Int {
+private fun adapterRevision(adapter: DataSetObservable): Int {
     var revision by remember(adapter) { mutableIntStateOf(0) }
     DisposableEffect(adapter) {
         val observer = object : DataSetObserver() {
             override fun onChanged() { revision++ }
             override fun onInvalidated() { revision++ }
         }
-        adapter.registerDataSetObserver(observer)
+        adapter.registerObserver(observer)
         revision++
-        onDispose { adapter.unregisterDataSetObserver(observer) }
+        onDispose { adapter.unregisterObserver(observer) }
     }
     return revision
 }
