@@ -6,7 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.limelight.ui.expressive.*
-import androidx.compose.foundation.clickable
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.remember
 import com.limelight.ui.miuix.LocalPageBackdrop
 import com.limelight.ui.miuix.streamSidebarCardColors
 import top.yukonga.miuix.kmp.basic.Card
@@ -71,7 +73,9 @@ internal fun AppSetting(
     endActions: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
-    if (LocalExpressive.current) return ExpressiveRow(title, summary, Modifier.clickable(enabled, onClick = onClick), enabled, endActions)
+    if (LocalExpressive.current) {
+        return ExpressiveRow(title, summary, enabled, onClick = onClick, trailing = endActions)
+    }
     if (compact) ArrowPreference(
         title = title, summary = summary, enabled = enabled, endActions = { endActions() },
         insideMargin = compactPadding, onClick = onClick,
@@ -106,6 +110,7 @@ internal fun AppChoice(
     )
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppSlider(
     value: Float,
@@ -116,8 +121,24 @@ internal fun AppSlider(
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
 ) = if (LocalExpressive.current) androidx.compose.material3.Slider(
-    value = value, valueRange = valueRange, onValueChange = onValueChange, modifier = modifier,
-    steps = steps, enabled = enabled, onValueChangeFinished = onValueChangeFinished,
+    state = remember(steps, valueRange) {
+        SliderState(value = value, steps = steps, trackRange = valueRange)
+    }.also { it.value = value },
+    onValueChange = onValueChange, modifier = modifier,
+    enabled = enabled, onValueChangeFinished = onValueChangeFinished,
+    track = { state ->
+        // Compose counts only interior steps. Keep snapping even when the ticks are hidden.
+        if (steps + 2 <= 10) {
+            SliderDefaults.Track(sliderState = state, enabled = enabled)
+        } else {
+            SliderDefaults.Track(sliderState = state, enabled = enabled, drawTick = { offset, color ->
+                // Material draws the end stop separately. Keep the tick at the starting cap.
+                val start = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr)
+                    size.height / 2 else size.width - size.height / 2
+                if (offset.x == start) drawCircle(color, SliderDefaults.TickSize.toPx() / 2, offset)
+            })
+        }
+    },
 ) else Slider(
     value = value, valueRange = valueRange, onValueChange = onValueChange, modifier = modifier,
     steps = steps, enabled = enabled, onValueChangeFinished = onValueChangeFinished,

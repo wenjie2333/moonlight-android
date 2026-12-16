@@ -1,7 +1,8 @@
 package com.limelight.ui.miuix
+import com.limelight.ui.expressive.GroupItem
 
 import com.limelight.ui.components.AppButton
-import com.limelight.ui.components.AppCard
+import com.limelight.ui.components.AppSection
 import com.limelight.ui.components.AppChoice
 import com.limelight.ui.components.AppDialog
 import com.limelight.ui.components.AppPage
@@ -42,7 +43,6 @@ import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import java.io.IOException
@@ -185,7 +185,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
 
     private fun closeEditor() {
         when {
-            editor.panel != null -> editor.panel = null
+            editor.panel != null -> editor.backPanel()
             canvasOpen -> showCanvas(false)
             drafts.isEmpty() -> finish()
             else -> confirmExit = true
@@ -198,7 +198,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
         AppPage(
             title = stringResource(R.string.miuix_keys_title),
             onBack = ::closeEditor,
-            actions = { PageIcon(MiuixIcons.Symbol.Save, stringResource(R.string.miuix_keys_save), ::saveLayout) },
+            actions = { MenuIconButton(MiuixIcons.Symbol.Save, R.drawable.ms_check, stringResource(R.string.miuix_keys_save), action = ::saveLayout) },
         ) { insets ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize().consumeWindowInsets(insets).imePadding(),
@@ -206,28 +206,33 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item("layouts") {
-                    SmallTitle(stringResource(R.string.miuix_keys_layout))
-                    AppCard(sidebar = true) {
-                        AppChoice(
-                            title = stringResource(R.string.miuix_keys_layout),
-                            items = layouts.map { drafts[it.id]?.name ?: it.name },
-                            selectedIndex = layouts.indexOfFirst { it.id == current.id },
-                            onSelectedIndexChange = { selectLayout(layouts[it]) },
-                        )
-                        AppSetting(
-                            title = stringResource(R.string.miuix_keys_edit_layout),
-                            onClick = { showCanvas(true) },
-                        )
-                        KeyboardTextPreference(
-                            title = stringResource(R.string.miuix_keys_create_layout),
-                            value = "",
-                            maxLength = 80,
-                            inputLabel = stringResource(R.string.miuix_keys_name),
-                            confirmLabel = stringResource(R.string.miuix_keys_create),
-                            onChange = ::createLayout,
-                        )
-                        KeyboardTextPreference(R.string.miuix_keys_name, current.name, maxLength = 80) {
-                            changeLayout(layout.copy(name = it))
+                    AppSection(stringResource(R.string.miuix_keys_layout)) {
+                        GroupItem(0, 4) {
+                            AppChoice(
+                                title = stringResource(R.string.miuix_keys_layout),
+                                items = layouts.map { drafts[it.id]?.name ?: it.name },
+                                selectedIndex = layouts.indexOfFirst { it.id == current.id },
+                                onSelectedIndexChange = { selectLayout(layouts[it]) },
+                            )
+                        }
+                        GroupItem(1, 4) {
+                            AppSetting(
+                                title = stringResource(R.string.miuix_keys_edit_layout),
+                                onClick = { showCanvas(true) },
+                            )
+                            KeyboardTextPreference(
+                                title = stringResource(R.string.miuix_keys_create_layout),
+                                value = "",
+                                maxLength = 80,
+                                inputLabel = stringResource(R.string.miuix_keys_name),
+                                confirmLabel = stringResource(R.string.miuix_keys_create),
+                                onChange = ::createLayout,
+                            )
+                        }
+                        GroupItem(3, 4) {
+                            KeyboardTextPreference(R.string.miuix_keys_name, current.name, maxLength = 80) {
+                                changeLayout(layout.copy(name = it))
+                            }
                         }
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(

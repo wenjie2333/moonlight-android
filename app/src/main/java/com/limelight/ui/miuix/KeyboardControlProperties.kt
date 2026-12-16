@@ -1,4 +1,7 @@
 package com.limelight.ui.miuix
+import com.limelight.ui.expressive.GroupItem
+
+import com.limelight.ui.expressive.LocalExpressive
 
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppChoice
@@ -36,10 +39,7 @@ import com.limelight.binding.input.virtual_keyboard.LayerBinding
 import com.limelight.binding.input.virtual_keyboard.SizeReference
 import com.limelight.binding.input.virtual_keyboard.StickDiagonal
 import com.limelight.binding.input.virtual_keyboard.VirtualKey
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 @Composable
@@ -56,72 +56,94 @@ internal fun KeyboardControlProperties(
     val owningLayer = layers.indexOfFirst { layer -> layer.keys.any { it.id == key.id } }
     AppCard(sidebar = true) {
         if (stick == null) {
-            KeyboardTextPreference(R.string.miuix_keys_label, key.label, maxLength = 42, allowBlank = true) {
-                onChange(key.copy(label = it))
+            GroupItem(0, 3) {
+                KeyboardTextPreference(R.string.miuix_keys_label, key.label, maxLength = 42, allowBlank = true) {
+                    onChange(key.copy(label = it))
+                }
             }
-            KeyboardBindingPreference(R.string.miuix_keys_binding, key.keys) { onChange(key.copy(keys = it)) }
-            AppChoice(
-                title = stringResource(R.string.miuix_keys_trigger),
-                summary = if (key.trigger == KeyTrigger.Swipe) stringResource(R.string.miuix_keys_swipe_hint) else null,
-                items = stringArrayResource(R.array.miuix_keys_trigger).toList(),
-                selectedIndex = key.trigger.ordinal,
-                onSelectedIndexChange = { onChange(key.copy(trigger = KeyTrigger.entries[it])) },
-            )
+            GroupItem(1, 3) {
+                KeyboardBindingPreference(R.string.miuix_keys_binding, key.keys) { onChange(key.copy(keys = it)) }
+                AppChoice(
+                    title = stringResource(R.string.miuix_keys_trigger),
+                    summary = if (key.trigger == KeyTrigger.Swipe) stringResource(R.string.miuix_keys_swipe_hint) else null,
+                    items = stringArrayResource(R.array.miuix_keys_trigger).toList(),
+                    selectedIndex = key.trigger.ordinal,
+                    onSelectedIndexChange = { onChange(key.copy(trigger = KeyTrigger.entries[it])) },
+                )
+            }
         } else {
-            KeyboardChoice(R.string.miuix_keys_trigger, R.array.miuix_keys_stick_trigger, stick.trigger) {
-                onChange(key.copy(stick = stick.copy(trigger = it)))
+            GroupItem(0, 3) {
+                KeyboardChoice(R.string.miuix_keys_trigger, R.array.miuix_keys_stick_trigger, stick.trigger) {
+                    onChange(key.copy(stick = stick.copy(trigger = it)))
+                }
             }
-            KeyboardBindingPreference(R.string.miuix_keys_up, stick.up) { onChange(key.copy(stick = stick.copy(up = it))) }
-            KeyboardBindingPreference(R.string.miuix_keys_down, stick.down) { onChange(key.copy(stick = stick.copy(down = it))) }
-            KeyboardBindingPreference(R.string.miuix_keys_left, stick.left) { onChange(key.copy(stick = stick.copy(left = it))) }
-            KeyboardBindingPreference(R.string.miuix_keys_right, stick.right) { onChange(key.copy(stick = stick.copy(right = it))) }
-            KeyboardNumber(R.string.miuix_keys_dead_zone, 100 * stick.deadZone, 0f..90f, "%") {
-                onChange(key.copy(stick = stick.copy(deadZone = it / 100)))
-            }
-            KeyboardNumber(R.string.miuix_keys_knob_size, 100 * stick.knobSize, 10f..90f, "%") {
-                onChange(key.copy(stick = stick.copy(knobSize = it / 100)))
+            GroupItem(1, 3) {
+                KeyboardBindingPreference(R.string.miuix_keys_up, stick.up) { onChange(key.copy(stick = stick.copy(up = it))) }
+                KeyboardBindingPreference(R.string.miuix_keys_down, stick.down) { onChange(key.copy(stick = stick.copy(down = it))) }
+                KeyboardBindingPreference(R.string.miuix_keys_left, stick.left) { onChange(key.copy(stick = stick.copy(left = it))) }
+                KeyboardBindingPreference(R.string.miuix_keys_right, stick.right) { onChange(key.copy(stick = stick.copy(right = it))) }
+                KeyboardNumber(R.string.miuix_keys_dead_zone, 100 * stick.deadZone, 0f..90f, "%") {
+                    onChange(key.copy(stick = stick.copy(deadZone = it / 100)))
+                }
+                KeyboardNumber(R.string.miuix_keys_knob_size, 100 * stick.knobSize, 10f..90f, "%") {
+                    onChange(key.copy(stick = stick.copy(knobSize = it / 100)))
+                }
             }
             val knobRadius = when (stick.knobShape) {
                 KeyShape.Rectangle -> 0f
                 KeyShape.Oval -> 50f
                 KeyShape.Rounded -> stick.knobRadiusPercent ?: 16f
             }
-            KeyboardNumber(R.string.miuix_keys_knob_radius, knobRadius, 0f..50f, "%") {
-                onChange(key.copy(stick = stick.copy(knobShape = KeyShape.Rounded, knobRadiusPercent = it)))
+            GroupItem(2, 3) {
+                KeyboardNumber(R.string.miuix_keys_knob_radius, knobRadius, 0f..50f, "%") {
+                    onChange(key.copy(stick = stick.copy(knobShape = KeyShape.Rounded, knobRadiusPercent = it)))
+                }
             }
             KeyboardEditorOptions(R.string.miuix_keys_diagonals) {
                 val titles = stringArrayResource(R.array.miuix_keys_diagonal_names)
                 StickDiagonal.entries.forEachIndexed { index, direction ->
-                    KeyboardBindingPreference(titles[index], stick.diagonals[direction].orEmpty(),
-                        stringResource(R.string.miuix_keys_diagonal_hint)) { codes ->
-                        val next = if (codes.isEmpty()) stick.diagonals - direction else stick.diagonals + (direction to codes)
-                        onChange(key.copy(stick = stick.copy(diagonals = next)))
+                    GroupItem(index + 1, StickDiagonal.entries.size + 1) {
+                        KeyboardBindingPreference(titles[index], stick.diagonals[direction].orEmpty(),
+                            stringResource(R.string.miuix_keys_diagonal_hint)) { codes ->
+                            val next = if (codes.isEmpty()) stick.diagonals - direction else stick.diagonals + (direction to codes)
+                            onChange(key.copy(stick = stick.copy(diagonals = next)))
+                        }
                     }
                 }
             }
         }
-        KeyboardChoice(R.string.miuix_keys_visibility, R.array.miuix_keys_visibility, key.visibility) {
-            onChange(key.copy(visibility = it))
+        GroupItem(if (stick == null) 1 else 0, 3) {
+            KeyboardChoice(R.string.miuix_keys_visibility, R.array.miuix_keys_visibility, key.visibility) {
+                onChange(key.copy(visibility = it))
+            }
         }
         if (layers.size > 1) {
-            AppChoice(
-                title = stringResource(R.string.miuix_keys_layer),
-                items = layers.map { it.name },
-                selectedIndex = owningLayer.coerceAtLeast(0),
-                onSelectedIndexChange = { if (it != owningLayer) onMove(layers[it].id) },
-            )
+            GroupItem(1, 3) {
+                AppChoice(
+                    title = stringResource(R.string.miuix_keys_layer),
+                    items = layers.map { it.name },
+                    selectedIndex = owningLayer.coerceAtLeast(0),
+                    onSelectedIndexChange = { if (it != owningLayer) onMove(layers[it].id) },
+                )
+            }
         }
-        KeyboardDeletePreference(R.string.miuix_keys_delete_control, onDelete)
+        GroupItem(2, 3) {
+            KeyboardDeletePreference(R.string.miuix_keys_delete_control, onDelete)
+        }
     }
     KeyboardEditorOptions(R.string.miuix_keys_position_and_size) {
-        KeyboardExtent(R.string.miuix_keys_width, R.string.miuix_keys_width_unit, size.width, size.widthReference) { value, unit ->
-            onChange(key.copy(size = size.copy(width = value, widthReference = unit)))
+        GroupItem(1, 3) {
+            KeyboardExtent(R.string.miuix_keys_width, R.string.miuix_keys_width_unit, size.width, size.widthReference) { value, unit ->
+                onChange(key.copy(size = size.copy(width = value, widthReference = unit)))
+            }
+            KeyboardExtent(R.string.miuix_keys_height, R.string.miuix_keys_height_unit, size.height, size.heightReference) { value, unit ->
+                onChange(key.copy(size = size.copy(height = value, heightReference = unit)))
+            }
+            KeyboardNumber(R.string.miuix_keys_x, key.x * 100, 0f..100f, "%") { onChange(key.copy(x = it / 100)) }
         }
-        KeyboardExtent(R.string.miuix_keys_height, R.string.miuix_keys_height_unit, size.height, size.heightReference) { value, unit ->
-            onChange(key.copy(size = size.copy(height = value, heightReference = unit)))
+        GroupItem(2, 3) {
+            KeyboardNumber(R.string.miuix_keys_y, key.y * 100, 0f..100f, "%") { onChange(key.copy(y = it / 100)) }
         }
-        KeyboardNumber(R.string.miuix_keys_x, key.x * 100, 0f..100f, "%") { onChange(key.copy(x = it / 100)) }
-        KeyboardNumber(R.string.miuix_keys_y, key.y * 100, 0f..100f, "%") { onChange(key.copy(y = it / 100)) }
     }
     KeyboardEditorOptions(R.string.miuix_keys_appearance) {
         val corners = when (style.shape) {
@@ -130,54 +152,68 @@ internal fun KeyboardControlProperties(
             KeyShape.Oval -> List(4) { 50f }
         }
         val relative = style.relativeCorners || style.shape == KeyShape.Oval
-        AppSwitch(title = stringResource(R.string.miuix_keys_relative_corners), checked = relative,
-            onCheckedChange = {
-                onChange(key.copy(style = style.copy(shape = KeyShape.Rounded, corners = corners, relativeCorners = it)))
-            })
+        GroupItem(1, 3) {
+            AppSwitch(title = stringResource(R.string.miuix_keys_relative_corners), checked = relative,
+                onCheckedChange = {
+                    onChange(key.copy(style = style.copy(shape = KeyShape.Rounded, corners = corners, relativeCorners = it)))
+                })
+        }
         val unit = if (relative) "%" else "dp"
         val titles = stringArrayResource(R.array.miuix_keys_corners)
         corners.forEachIndexed { index, radius ->
-            KeyboardNumber(titles[index], radius, 0f..100f, unit) { value ->
-                onChange(key.copy(style = style.copy(
-                    shape = KeyShape.Rounded,
-                    relativeCorners = relative,
-                    corners = corners.toMutableList().apply { set(index, value) },
-                )))
+            GroupItem(1, 3) {
+                KeyboardNumber(titles[index], radius, 0f..100f, unit) { value ->
+                    onChange(key.copy(style = style.copy(
+                        shape = KeyShape.Rounded,
+                        relativeCorners = relative,
+                        corners = corners.toMutableList().apply { set(index, value) },
+                    )))
+                }
             }
         }
-        KeyboardColor(R.string.miuix_keys_background, style.background) {
-            onChange(key.copy(style = style.copy(background = it)))
+        GroupItem(1, 3) {
+            KeyboardColor(R.string.miuix_keys_background, style.background) {
+                onChange(key.copy(style = style.copy(background = it)))
+            }
+            KeyboardColor(if (stick == null) R.string.miuix_keys_pressed else R.string.miuix_keys_knob_color, style.pressed) {
+                onChange(key.copy(style = style.copy(pressed = it)))
+            }
+            KeyboardColor(R.string.miuix_keys_border, style.border) { onChange(key.copy(style = style.copy(border = it))) }
         }
-        KeyboardColor(if (stick == null) R.string.miuix_keys_pressed else R.string.miuix_keys_knob_color, style.pressed) {
-            onChange(key.copy(style = style.copy(pressed = it)))
-        }
-        KeyboardColor(R.string.miuix_keys_border, style.border) { onChange(key.copy(style = style.copy(border = it))) }
-        KeyboardNumber(R.string.miuix_keys_border_width, style.borderWidth, 0f..12f, "dp") {
-            onChange(key.copy(style = style.copy(borderWidth = it)))
+        GroupItem(if (stick == null) 1 else 2, 3) {
+            KeyboardNumber(R.string.miuix_keys_border_width, style.borderWidth, 0f..12f, "dp") {
+                onChange(key.copy(style = style.copy(borderWidth = it)))
+            }
         }
         if (stick == null) {
-            KeyboardChoice(R.string.miuix_keys_alignment, R.array.miuix_keys_alignment, style.alignment) {
-                onChange(key.copy(style = style.copy(alignment = it)))
+            GroupItem(1, 3) {
+                KeyboardChoice(R.string.miuix_keys_alignment, R.array.miuix_keys_alignment, style.alignment) {
+                    onChange(key.copy(style = style.copy(alignment = it)))
+                }
+                KeyboardNumber(R.string.miuix_keys_text_size, style.textSize, 5f..40f, "dp") {
+                    onChange(key.copy(style = style.copy(textSize = it)))
+                }
+                KeyboardColor(R.string.miuix_keys_text_color, style.text) { onChange(key.copy(style = style.copy(text = it))) }
             }
-            KeyboardNumber(R.string.miuix_keys_text_size, style.textSize, 5f..40f, "dp") {
-                onChange(key.copy(style = style.copy(textSize = it)))
+            GroupItem(2, 3) {
+                AppSwitch(title = stringResource(R.string.miuix_keys_bold), checked = style.bold,
+                    onCheckedChange = { onChange(key.copy(style = style.copy(bold = it))) })
             }
-            KeyboardColor(R.string.miuix_keys_text_color, style.text) { onChange(key.copy(style = style.copy(text = it))) }
-            AppSwitch(title = stringResource(R.string.miuix_keys_bold), checked = style.bold,
-                onCheckedChange = { onChange(key.copy(style = style.copy(bold = it))) })
         }
     }
     if (stick == null) KeyboardEditorOptions(R.string.miuix_keys_layer_actions) {
         val actions = stringArrayResource(R.array.miuix_keys_layer_actions).toList()
-        layers.forEach { layer ->
+        layers.forEachIndexed { layerIndex, layer ->
             val current = key.layerBindings.firstOrNull { it.layerId == layer.id }
-            AppChoice(
-                title = layer.name, items = actions, selectedIndex = (current?.action?.ordinal ?: -1) + 1,
-                onSelectedIndexChange = { index ->
-                    val remaining = key.layerBindings.filter { it.layerId != layer.id }
-                    val binding = LayerAction.entries.getOrNull(index - 1)?.let { LayerBinding(layer.id, it) }
-                    onChange(key.copy(layerBindings = remaining + listOfNotNull(binding)))
-                })
+            GroupItem(layerIndex + 1, layers.size + 1) {
+                AppChoice(
+                    title = layer.name, items = actions, selectedIndex = (current?.action?.ordinal ?: -1) + 1,
+                    onSelectedIndexChange = { index ->
+                        val remaining = key.layerBindings.filter { it.layerId != layer.id }
+                        val binding = LayerAction.entries.getOrNull(index - 1)?.let { LayerBinding(layer.id, it) }
+                        onChange(key.copy(layerBindings = remaining + listOfNotNull(binding)))
+                    })
+            }
         }
     }
 }
@@ -185,11 +221,10 @@ internal fun KeyboardControlProperties(
 @Composable
 private fun KeyboardEditorOptions(title: Int, content: @Composable () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = streamSidebarCardColors(),
-    ) {
-        AppSetting(title = stringResource(title), onClick = { expanded = !expanded })
+    AppCard(sidebar = true) {
+        GroupItem(0, if (expanded) 2 else 1) {
+            AppSetting(title = stringResource(title), onClick = { expanded = !expanded })
+        }
         if (expanded) content()
     }
 }
@@ -214,9 +249,10 @@ internal fun KeyboardTextPreference(
     title: String, value: String, maxLength: Int, allowBlank: Boolean = false,
     inputLabel: String = title, confirmLabel: String = stringResource(android.R.string.ok),
     enabled: Boolean = true,
+    trigger: (@Composable (() -> Unit) -> Unit)? = null,
     onChange: (String) -> Unit,
 ) = KeyboardEditField(title, value, inputLabel = inputLabel, confirmLabel = confirmLabel,
-    enabled = enabled,
+    enabled = enabled, trigger = trigger,
     parse = { it.trim().takeIf { result -> result.length <= maxLength && (allowBlank || result.isNotEmpty()) } },
     onChange = onChange)
 
@@ -275,10 +311,12 @@ private fun KeyboardNumber(title: String, value: Float, range: ClosedFloatingPoi
 private fun <T : Any> KeyboardEditField(
     title: String, value: String, valueLabel: String = value, hint: String? = null,
     inputLabel: String = title, confirmLabel: String = stringResource(android.R.string.ok),
+    trigger: (@Composable (() -> Unit) -> Unit)? = null,
     keyboardType: KeyboardType = KeyboardType.Text, enabled: Boolean = true, parse: (String) -> T?, onChange: (T) -> Unit,
 ) {
     var show by remember { mutableStateOf(false) }
-    AppSetting(title = title, summary = valueLabel.ifBlank { null }, enabled = enabled, onClick = { show = true })
+    if (trigger != null) trigger { if (enabled) show = true }
+    else AppSetting(title = title, summary = valueLabel.ifBlank { null }, enabled = enabled, onClick = { show = true })
     if (show) {
         val input = rememberTextFieldState(value)
         val parsed = parse(input.text.toString())
@@ -296,11 +334,17 @@ private fun <T : Any> KeyboardEditField(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextField(input, modifier = Modifier.fillMaxWidth(), label = inputLabel,
+                if (LocalExpressive.current) androidx.compose.material3.OutlinedTextField(
+                    state = input, modifier = Modifier.fillMaxWidth(),
+                    label = { androidx.compose.material3.Text(inputLabel) },
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+                    onKeyboardAction = { submit() },
+                ) else TextField(input, modifier = Modifier.fillMaxWidth(), label = inputLabel,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                     onKeyboardAction = { submit() })
-                if (hint != null) Text(hint, style = MiuixTheme.textStyles.body2)
+                if (hint != null) MenuHint(hint)
                 DialogButtons(confirmLabel, submit, stringResource(android.R.string.cancel),
                     onNegative = { keyboard?.hide(); show = false }, enabled = parsed != null)
             }

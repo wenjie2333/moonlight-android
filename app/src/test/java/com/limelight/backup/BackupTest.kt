@@ -28,6 +28,16 @@ class BackupTest {
         assertThrows(Exception::class.java) { SettingsBackup.readImport(legacy.toString().toByteArray()) }
     }
 
+    @Test fun sidebarWidthRoundTripsOnlyWithinSupportedRange() {
+        fun menu(width: Any) = data + ("stream_menu" to mapOf("sidebar_width_percent" to width))
+        for (width in listOf(25, 40, 60)) {
+            assertEquals(menu(width), SettingsBackup.decode(SettingsBackup.encode(menu(width))))
+        }
+        for (invalid in listOf(24, 61, "40")) {
+            assertThrows(IllegalArgumentException::class.java) { SettingsBackup.decode(SettingsBackup.encode(menu(invalid))) }
+        }
+    }
+
     @Test fun customRatesSurviveSettingsBackupAndRejectInvalidEntries() {
         fun rates(input: Set<String>) = data + ("settings" to mapOf("custom_frame_rates" to input))
         val settings = rates(setOf("48", "144", "165"))

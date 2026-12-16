@@ -54,6 +54,13 @@ public final class StreamKeyboardHandler {
         state.sendVirtualKey(code, down, modifierFlags);
     }
 
+    /** Sends a short synthetic combination using the same virtual-key state as the full keyboard. */
+    public void sendKeyCombination(int... keyCodes) {
+        if (keyCodes == null || keyCodes.length == 0) return;
+        for (int keyCode : keyCodes) sendVirtualKey(keyCode, true);
+        for (int i = keyCodes.length - 1; i >= 0; i--) sendVirtualKey(keyCodes[i], false);
+    }
+
     public void removeDevice(int deviceId) {
         if (deviceId != shortcutDevice && !modifierKeys.hasDevice(deviceId)) return;
         modifierKeys.removeDevice(deviceId, key -> {});

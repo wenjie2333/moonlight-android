@@ -1,0 +1,6 @@
+<resources>
+    <string name="editor_layers">控制項圖層</string>
+    <string name="editor_focus">聚焦目前圖層</string>
+    <string name="editor_new">新增</string>
+    <string name="editor_drag">拖曳排序</string>
+</resources>

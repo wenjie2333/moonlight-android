@@ -235,7 +235,6 @@
     <string name="miuix_stream_mobile_signal">Mobile signal, %1$d of 4 bars</string>
     <string name="miuix_stream_mobile_signal_with_type">%1$s mobile signal, %2$d of 4 bars</string>
     <string name="miuix_stream_wifi_signal">Wi-Fi signal, %1$d of 3 bars</string>
-    <string name="miuix_stream_wifi_signal_with_generation">Wi-Fi %1$d signal, %2$d of 3 bars</string>
     <string name="miuix_stream_network_speed">Network speed %1$s %2$s</string>
     <string-array name="miuix_stream_clock_periods">
         <item>Midnight</item>
@@ -248,14 +247,12 @@
     </string-array>
     <string name="miuix_stream_speed_kilobytes">KB/s</string>
     <string name="miuix_stream_speed_megabytes">MB/s</string>
-    <string name="miuix_stream_traffic_receiving">Downloading</string>
-    <string name="miuix_stream_traffic_sending">Uploading</string>
-    <string name="miuix_stream_traffic_both">Uploading and downloading</string>
     <string name="miuix_stream_airplane_mode">Airplane mode</string>
     <string name="miuix_stream_battery">Battery %1$d%%</string>
     <string name="miuix_stream_battery_charging">Battery %1$d%%, charging</string>
     <string name="miuix_stream_keyboard">Keyboard</string>
     <string name="miuix_stream_full_keyboard">Full keyboard</string>
+    <string name="miuix_stream_combo_keys">Keyboard shortcuts</string>
     <string name="miuix_stream_keyboard_settings">Keyboard appearance</string>
     <string name="miuix_stream_keyboard_height">Height %1$d dp</string>
     <string name="miuix_stream_keyboard_transparency">Transparency %1$d%%</string>
@@ -449,4 +446,13 @@
     <string name="fps_edit">Edit</string>
     <string name="fps_delete">Delete</string>
     <string name="settings_stream_profile">Stream profile</string>
+    <string name="stream_sidebar_width">Sidebar width</string>
+    <string name="stream_sidebar_side">Sidebar position</string>
+    <string name="stream_sidebar_left">Left</string>
+    <string name="stream_sidebar_right">Right</string>
+    <string name="combo_edit">Edit shortcuts</string>
+    <string name="combo_add">Add shortcut</string>
+    <string name="combo_hint">Hold and drag to reorder</string>
+    <string name="combo_remove">Remove %1$s</string>
+    <string name="combo_duplicate">Shortcut already exists</string>
 </resources>

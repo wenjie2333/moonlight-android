@@ -1,5 +1,9 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+
 import com.limelight.ui.components.AppSetting
 import com.limelight.ui.components.DialogButtons
 
@@ -72,11 +76,12 @@ internal fun KeyboardBindingPreference(
 }
 
 @Composable
-private fun KeyboardBindingDialog(
+internal fun KeyboardBindingDialog(
     title: String,
     codes: List<Int>,
     hint: String?,
     onDismiss: () -> Unit,
+    keyboardOnly: Boolean = false,
     onConfirm: (List<Int>) -> Unit,
 ) {
     var selected by remember(codes) { mutableStateOf(codes) }
@@ -90,28 +95,31 @@ private fun KeyboardBindingDialog(
             else -> (selected + code).sortedBy { !KeyEvent.isModifierKey(it) }
         }
     }
-    OverlayDialog(
-        show = true,
-        onDismissRequest = onDismiss,
-        maxWidth = 880.dp,
-        insideMargin = DpSize(16.dp, 12.dp),
-    ) {
+    BindingDialogFrame(onDismiss) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(title, style = MiuixTheme.textStyles.title4, maxLines = 1)
-                Text(
-                    text = if (atLimit) stringResource(R.string.miuix_keys_binding_limit, MaxKeysPerBinding)
-                        else bindingText(selected).ifEmpty { hint ?: stringResource(R.string.miuix_keys_no_selection) },
+                if (LocalExpressive.current) androidx.compose.material3.Text(title, style = MaterialTheme.typography.titleMedium)
+                else Text(title, style = MiuixTheme.textStyles.title4, maxLines = 1)
+                val summary = if (atLimit) stringResource(R.string.miuix_keys_binding_limit, MaxKeysPerBinding)
+                        else bindingText(selected).ifEmpty { hint ?: stringResource(R.string.miuix_keys_no_selection) }
+                if (LocalExpressive.current) androidx.compose.material3.Text(
+                    summary, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                ) else Text(
+                    text = summary,
                     modifier = Modifier.weight(1f),
                     style = MiuixTheme.textStyles.footnote1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                TextButton(
+                if (LocalExpressive.current) androidx.compose.material3.TextButton(
+                    onClick = { selected = emptyList() }, enabled = selected.isNotEmpty(),
+                ) { androidx.compose.material3.Text(stringResource(R.string.miuix_keys_clear_binding)) }
+                else TextButton(
                     text = stringResource(R.string.miuix_keys_clear_binding),
                     onClick = { selected = emptyList() },
                     enabled = selected.isNotEmpty(),
@@ -120,11 +128,21 @@ private fun KeyboardBindingDialog(
                     textStyle = MiuixTheme.textStyles.footnote1,
                 )
             }
-            KeyboardTabs(
-                tabs = listOf(
+            if (LocalExpressive.current) {
+                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(R.string.miuix_keys_keyboard_main, R.string.miuix_keys_keyboard_extra,
+                        R.string.miuix_keys_mouse).take(if (keyboardOnly) 2 else 3).forEachIndexed { index, name ->
+                        SegmentedButton(
+                            selected = tab == index, onClick = { tab = index },
+                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, if (keyboardOnly) 2 else 3),
+                        ) { androidx.compose.material3.Text(stringResource(name)) }
+                    }
+                }
+            } else KeyboardTabs(
+                tabs = listOfNotNull(
                     stringResource(R.string.miuix_keys_keyboard_main),
                     stringResource(R.string.miuix_keys_keyboard_extra),
-                    stringResource(R.string.miuix_keys_mouse),
+                    if (!keyboardOnly) stringResource(R.string.miuix_keys_mouse) else null,
                 ),
                 selectedIndex = tab,
                 onSelect = { tab = it },
@@ -152,7 +170,10 @@ private fun KeyboardBindingDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 val rows = if (tab == 0) mainKeyboardRows else extraKeyboardRows
-                                rows.forEach { KeyPickerRow(it, selected, atLimit, toggle) }
+                                val height = if (LocalExpressive.current)
+                                    ((this@BoxWithConstraints.maxHeight - 4.dp * (rows.size - 1)) / rows.size).coerceIn(28.dp, 34.dp)
+                                else 34.dp
+                                rows.forEach { KeyPickerRow(it, selected, atLimit, toggle, height) }
                             }
                         }
                     }
@@ -169,6 +190,28 @@ private fun KeyboardBindingDialog(
 }
 
 @Composable
+private fun BindingDialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    if (LocalExpressive.current) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onDismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.padding(12.dp).widthIn(max = 880.dp).fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
+            }
+        }
+    } else OverlayDialog(
+        show = true, onDismissRequest = onDismiss, maxWidth = 880.dp,
+        insideMargin = DpSize(16.dp, 12.dp),
+    ) { content() }
+}
+
+@Composable
 private fun KeyPickerRow(
     keys: List<PickerKey>,
     selected: List<Int>,
@@ -180,7 +223,21 @@ private fun KeyPickerRow(
     Row(Modifier.fillMaxWidth().height(keyHeight), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         keys.forEach { key ->
             val checked = key.code in selected
-            Card(
+            if (LocalExpressive.current) {
+                val scheme = MaterialTheme.colorScheme
+                androidx.compose.material3.Surface(
+                    checked = checked, onCheckedChange = { toggle(key.code) },
+                    enabled = !atLimit || checked, modifier = Modifier.weight(key.width).fillMaxSize(),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (checked) scheme.primaryContainer else scheme.surfaceContainerHighest,
+                    contentColor = if (checked) scheme.onPrimaryContainer else scheme.onSurface,
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Text(key.label, style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            } else Card(
                 Modifier.weight(key.width).fillMaxSize(),
                 cornerRadius = 8.dp,
                 colors = CardDefaults.defaultColors(
@@ -305,5 +362,9 @@ internal val extraKeyboardRows = listOf(
         PickerKey(KeyEvent.KEYCODE_NUMPAD_0, "0", 3f),
     ),
 )
+
+internal fun comboLabel(codes: List<Int>) = codes.joinToString(" + ") { code ->
+    keyboardLabels[code]?.removePrefix("L ") ?: keyboardCodeName(code)
+}
 
 private val keyboardLabels = (mainKeyboardRows + extraKeyboardRows).flatten().associate { it.code to it.label }

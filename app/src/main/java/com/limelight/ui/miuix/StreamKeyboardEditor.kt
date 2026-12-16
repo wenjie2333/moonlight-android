@@ -46,7 +46,9 @@ class StreamKeyboardEditor(
         view.setContent {
             MoonlightTheme {
                 BackHandler(onBack = ::back)
-                session.Content(liveKeys = keys, modal = { ConfirmExitDialog() }, onSave = ::save)
+                StreamMenuTheme {
+                    session.Content(liveKeys = keys, modal = { ConfirmExitDialog() }, onSave = ::save)
+                }
             }
         }
         frame.addView(view, FrameLayout.LayoutParams(
@@ -73,7 +75,7 @@ class StreamKeyboardEditor(
     private fun back() {
         when {
             confirmExit -> confirmExit = false
-            session.panel != null -> session.panel = null
+            session.panel != null -> session.backPanel()
             layout == original -> discard()
             else -> confirmExit = true
         }

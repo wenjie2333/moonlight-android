@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppSection
 import com.limelight.ui.expressive.ExpressiveRow
@@ -86,8 +88,10 @@ class CapabilityReportActivity : LocalizedActivity() {
                     } else {
                         items(sections) { section ->
                             AppSection(section.title) {
-                                for ((label, value) in section.rows) {
-                                    if (LocalExpressive.current) ExpressiveRow(label, value, Modifier, true) {}
+                                section.rows.forEachIndexed { index, (label, value) ->
+                                    if (LocalExpressive.current) GroupItem(index, section.rows.size) {
+                                        ExpressiveRow(label, value)
+                                    }
                                     else BasicComponent(title = label, summary = value)
                                 }
                             }

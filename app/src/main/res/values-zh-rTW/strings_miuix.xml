@@ -158,4 +158,14 @@
     <string name="fps_save">儲存並使用</string>
     <string name="fps_edit">編輯</string>
     <string name="fps_delete">刪除</string>
+    <string name="stream_sidebar_width">側欄寬度</string>
+    <string name="stream_sidebar_side">側欄位置</string>
+    <string name="stream_sidebar_left">左側</string>
+    <string name="stream_sidebar_right">右側</string>
+    <string name="miuix_stream_combo_keys">組合鍵</string>
+    <string name="combo_edit">編輯組合鍵</string>
+    <string name="combo_add">新增組合鍵</string>
+    <string name="combo_hint">長按拖曳排序</string>
+    <string name="combo_remove">移除 %1$s</string>
+    <string name="combo_duplicate">組合鍵已存在</string>
 </resources>

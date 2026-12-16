@@ -2,6 +2,8 @@
 
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppButton
 import com.limelight.ui.components.AppChoice
@@ -123,54 +125,56 @@ private fun SettingsPage(
             }
             itemsIndexed(groups) { _, (title, entries) ->
                 AppSection(title) {
-                    entries.forEach { preference ->
-                        when (preference.key) {
-                            StreamHdrMode.KEY -> AppChoice(
-                                title = preference.title.toString(),
-                                summary = when {
-                                    hdrMode.foundationRequest != 0 -> stringResource(R.string.miuix_hdr_requires_foundation)
-                                    hdrModes.size == 1 -> stringResource(R.string.miuix_stream_hdr_unavailable)
-                                    else -> null
-                                },
-                                items = hdrModes.map { it.label },
-                                selectedIndex = hdrModes.indexOf(hdrMode),
-                                enabled = hdrModes.size > 1,
-                                onSelectedIndexChange = { index ->
-                                    state.selectHdr(index)
-                                },
-                            )
-                            HDR_CALIBRATION_KEY -> AppSetting(
-                                title = preference.title.toString(),
-                                summary = preference.summary?.toString(),
-                                enabled = hdrMode != StreamHdrMode.SDR,
-                                endActions = {
-                                    Text(
-                                        stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                    )
-                                },
-                                onClick = { calibratingHdr = true },
-                            )
-                            INTERFACE_SETTINGS_KEY ->
-                                AppSetting(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
-                            "miuix_backup" -> AppSetting(title = preference.title.toString(), onClick = openBackup)
-                            ABOUT_KEY ->
-                                AppSetting(title = preference.title.toString(), onClick = openAbout)
-                            CAPABILITY_REPORT_KEY -> AppSetting(
-                                title = preference.title.toString(),
-                                summary = preference.summary?.toString(),
-                                onClick = openCapabilityReport,
-                            )
-                            VIRTUAL_KEYBOARD_KEY -> AppSetting(
-                                title = preference.title.toString(), summary = preference.summary?.toString(),
-                                onClick = openVirtualKeyboard,
-                            )
-                            else -> SettingsRow(
-                                preference, revision,
-                                onOpen = { picker = preference },
-                                onCustomChoice = { customChoice = it },
-                            )
+                    entries.forEachIndexed { index, preference ->
+                        GroupItem(index, entries.size) {
+                            when (preference.key) {
+                                StreamHdrMode.KEY -> AppChoice(
+                                    title = preference.title.toString(),
+                                    summary = when {
+                                        hdrMode.foundationRequest != 0 -> stringResource(R.string.miuix_hdr_requires_foundation)
+                                        hdrModes.size == 1 -> stringResource(R.string.miuix_stream_hdr_unavailable)
+                                        else -> null
+                                    },
+                                    items = hdrModes.map { it.label },
+                                    selectedIndex = hdrModes.indexOf(hdrMode),
+                                    enabled = hdrModes.size > 1,
+                                    onSelectedIndexChange = { index ->
+                                        state.selectHdr(index)
+                                    },
+                                )
+                                HDR_CALIBRATION_KEY -> AppSetting(
+                                    title = preference.title.toString(),
+                                    summary = preference.summary?.toString(),
+                                    enabled = hdrMode != StreamHdrMode.SDR,
+                                    endActions = {
+                                        Text(
+                                            stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = { calibratingHdr = true },
+                                )
+                                INTERFACE_SETTINGS_KEY ->
+                                    AppSetting(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
+                                "miuix_backup" -> AppSetting(title = preference.title.toString(), onClick = openBackup)
+                                ABOUT_KEY ->
+                                    AppSetting(title = preference.title.toString(), onClick = openAbout)
+                                CAPABILITY_REPORT_KEY -> AppSetting(
+                                    title = preference.title.toString(),
+                                    summary = preference.summary?.toString(),
+                                    onClick = openCapabilityReport,
+                                )
+                                VIRTUAL_KEYBOARD_KEY -> AppSetting(
+                                    title = preference.title.toString(), summary = preference.summary?.toString(),
+                                    onClick = openVirtualKeyboard,
+                                )
+                                else -> SettingsRow(
+                                    preference, revision,
+                                    onOpen = { picker = preference },
+                                    onCustomChoice = { customChoice = it },
+                                )
+                            }
                         }
                     }
                 }

@@ -8,12 +8,12 @@
 
 | 场景 | 启用条件 | 关闭或不可用时 |
 | --- | --- | --- |
-| [页面顶栏](../app/src/main/java/com/limelight/ui/miuix/MoonlightUi.kt) | Android 13 及以上、界面模糊开启、支持运行时着色器 | 普通顶栏。Android 12 也走这条路径 |
-| [串流菜单](../app/src/main/java/com/limelight/ui/miuix/StreamMenu.kt) | 系统允许跨窗口模糊、菜单透明度大于 0、模糊度大于 0 | 保留菜单和透明度，模糊半径归零 |
+| [页面顶栏](../../app/src/main/java/com/limelight/ui/miuix/MoonlightUi.kt) | Android 13 及以上、界面模糊开启、支持运行时着色器 | 普通顶栏。Android 12 也走这条路径 |
+| [串流菜单](../../app/src/main/java/com/limelight/ui/miuix/StreamMenu.kt) | 系统允许跨窗口模糊、菜单透明度大于 0、模糊度大于 0 | 保留菜单和透明度，模糊半径归零 |
 
-[InterfaceOptions.kt](../app/src/main/java/com/limelight/ui/miuix/InterfaceOptions.kt) 读取页面模糊偏好。玻璃顶栏启用后固定使用渐进模糊。串流菜单在「菜单外观」中独立调节透明度（0–80%）和模糊度（0–100%）。透明度为 0 或系统不允许跨窗口模糊时，模糊度滑块禁用。模糊度为 0 时仍可调节透明度。
+[InterfaceOptions.kt](../../app/src/main/java/com/limelight/ui/miuix/InterfaceOptions.kt) 读取页面模糊偏好。玻璃顶栏启用后固定使用渐进模糊。串流菜单在「菜单外观」中独立调节透明度（0–80%）和模糊度（0–100%）。透明度为 0 或系统不允许跨窗口模糊时，模糊度滑块禁用。模糊度为 0 时仍可调节透明度。
 
-视频由 `SurfaceView` 呈现。[StreamMenuBlurWindow.kt](../app/src/main/java/com/limelight/ui/miuix/StreamMenuBlurWindow.kt) 使用独立透明窗口，跟随右侧菜单的实际宽度，不接收焦点和触摸。关闭菜单时先将模糊半径归零，随后释放窗口。
+视频由 `SurfaceView` 呈现。[StreamMenuBlurWindow.kt](../../app/src/main/java/com/limelight/ui/miuix/StreamMenuBlurWindow.kt) 使用独立透明窗口，跟随右侧菜单的实际宽度，不接收焦点和触摸。关闭菜单时先将模糊半径归零，随后释放窗口。
 
 ## 验证步骤
 

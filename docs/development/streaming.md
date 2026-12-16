@@ -1,6 +1,6 @@
 # 串流与输入
 
-从 [Game.java](../app/src/main/java/com/limelight/Game.java) 查看 Activity 生命周期和各模块的调用顺序。下表中的控制器位于 [streaming 目录](../app/src/main/java/com/limelight/streaming)。
+从 [Game.java](../../app/src/main/java/com/limelight/Game.java) 查看 Activity 生命周期和各模块的调用顺序。下表中的控制器位于 [streaming 目录](../../app/src/main/java/com/limelight/streaming)。
 
 | 场景 | 主要代码 | 排查重点 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## 输入按下与释放
 
-[StreamMouseButtons](../app/src/main/java/com/limelight/streaming/StreamMouseButtons.java) 按鼠标按钮记录所有仍在按住它的来源。实体设备使用 Android 设备 ID，触控板、直接触控、多手势和手柄模拟鼠标分别持有自己的来源。第一次按下和最后一次松开才向主机发包。新增鼠标输入路径时复用当前串流的同一个实例。
+[StreamMouseButtons](../../app/src/main/java/com/limelight/streaming/StreamMouseButtons.java) 按鼠标按钮记录所有仍在按住它的来源。实体设备使用 Android 设备 ID，触控板、直接触控、多手势和手柄模拟鼠标分别持有自己的来源。第一次按下和最后一次松开才向主机发包。新增鼠标输入路径时复用当前串流的同一个实例。
 
 窗口失焦时释放已转发的输入，取消拖动定时器和原生触点。恢复焦点时，延迟捕获仍要检查连接、前台状态和菜单。三指轻点在最后一指抬起时消费手势，紧接着的普通点击应正常转发。快捷键等待修饰键松开期间，拔出无关设备应保留待执行动作。
 
@@ -30,7 +30,7 @@
 
 ## 重连策略
 
-[重连控制器](../app/src/main/java/com/limelight/streaming/StreamReconnectController.java) 判断连接阶段和错误码，[NvConnection](../app/src/main/java/com/limelight/nvstream/NvConnection.java) 判断主机上的应用能否恢复。自动重连开启时，连续失败最多重试 3 次，分别延迟 1、2、3 秒。到期时仍无网络，每秒复查一次，最多额外等待 30 秒。串流稳定至少 30 秒后再次断线，重试次数重新计算。
+[重连控制器](../../app/src/main/java/com/limelight/streaming/StreamReconnectController.java) 判断连接阶段和错误码，[NvConnection](../../app/src/main/java/com/limelight/nvstream/NvConnection.java) 判断主机上的应用能否恢复。自动重连开启时，连续失败最多重试 3 次，分别延迟 1、2、3 秒。到期时仍无网络，每秒复查一次，最多额外等待 30 秒。串流稳定至少 30 秒后再次断线，重试次数重新计算。
 
 - `INITIAL` 用于用户主动发起的首次连接。
 - `RETRY_QUERY` 用于启动请求发出前的临时网络错误。主机空闲时可启动目标应用，有其他应用运行时停止恢复。

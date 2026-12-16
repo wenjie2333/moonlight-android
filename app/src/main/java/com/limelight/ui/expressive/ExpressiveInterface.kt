@@ -7,14 +7,10 @@ import androidx.compose.foundation.interaction.PressInteraction
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -95,41 +91,60 @@ internal fun ExpressivePage(
     )
 }
 
+private val LocalItemShapes = compositionLocalOf<ListItemShapes?> { null }
+
+@Composable
+internal fun GroupItem(index: Int, count: Int, content: @Composable () -> Unit) {
+    if (!LocalExpressive.current) return content()
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    CompositionLocalProvider(LocalItemShapes provides shapes, content = content)
+}
+
 @Composable
 internal fun ExpressiveCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         content()
     }
 }
 
 @Composable
 internal fun ExpressiveRow(
-    title: String, summary: String?, modifier: Modifier, enabled: Boolean, trailing: @Composable () -> Unit,
+    title: String, summary: String?, enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    checked: Boolean? = null, change: ((Boolean) -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val background = if (LocalDark.current) colors.surfaceContainer else colors.surface
-    Surface(shape = RoundedCornerShape(4.dp), color = background) {
-        Row(modifier.fillMaxWidth().heightIn(min = if (summary == null) 72.dp else 76.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f))
-                if (!summary.isNullOrBlank()) Text(summary, style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant)
-            }
-            trailing()
-        }
+    val sidebar = com.limelight.ui.miuix.LocalStreamSidebarCardOpacity.current != null
+    val background = if (sidebar) com.limelight.ui.miuix.expressiveMenuColor()
+        else if (LocalDark.current) colors.surfaceContainer else colors.surface
+    val palette = ListItemDefaults.segmentedColors(containerColor = background)
+    val shapes = LocalItemShapes.current ?: ListItemDefaults.segmentedShapes(index = 0, count = 1)
+    val supporting: (@Composable () -> Unit)? = if (summary.isNullOrBlank()) null else ({ Text(summary) })
+    when {
+        checked != null && change != null -> SegmentedListItem(
+            onClick = { change(!checked) }, enabled = enabled,
+            modifier = Modifier.semantics {
+                role = Role.Switch
+                toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+            },
+            shapes = shapes, colors = palette, supportingContent = supporting,
+            trailingContent = { Switch(checked, onCheckedChange = null, enabled = enabled) },
+        ) { Text(title) }
+        onClick != null -> SegmentedListItem(
+            onClick = onClick, enabled = enabled, shapes = shapes, colors = palette,
+            supportingContent = supporting, trailingContent = trailing,
+        ) { Text(title) }
+        else -> SegmentedListItem(
+            shapes = shapes, colors = palette, supportingContent = supporting, trailingContent = trailing,
+        ) { Text(title) }
     }
 }
 
 @Composable
 internal fun ExpressiveSwitch(title: String, summary: String?, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    ExpressiveRow(title, summary, Modifier.toggleable(checked, enabled, Role.Switch, onValueChange = change), enabled) {
-        Switch(checked, onCheckedChange = null, enabled = enabled)
-    }
+    ExpressiveRow(title, summary, enabled, checked = checked, change = change)
 }
-
 @Composable
 internal fun ExpressiveValue(value: String) {
     Text(
@@ -151,7 +166,7 @@ internal fun ExpressiveChoice(
     var open by remember { mutableStateOf(false) }
     val value = items.getOrNull(selected).orEmpty()
     val hint = summary?.takeIf { it.isNotBlank() && it != value }
-    ExpressiveRow(title, hint, Modifier.clickable(enabled) { open = true }, enabled) {
+    ExpressiveRow(title, hint, enabled, onClick = { open = true }) {
         Box {
             if (value.isNotBlank()) ExpressiveValue(value)
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.selectableGroup()) {

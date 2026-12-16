@@ -9,6 +9,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.preference.PreferenceManager
 import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutJson
+import com.limelight.ui.state.MENU_LEFT_KEY
+import com.limelight.ui.state.MENU_WIDTH_KEY
+import com.limelight.ui.state.menuWidthRange
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -104,6 +107,8 @@ internal object SettingsBackup {
             "stream_menu" -> require(when (key) {
                 "performance_bar_metrics", "hidden_actions" -> value is Set<*>
                 "performance_bar_enabled", "blur_enabled" -> value is Boolean
+                MENU_LEFT_KEY -> value is Boolean
+                MENU_WIDTH_KEY -> value is Int && value in menuWidthRange
                 "blur_amount", "blur_strength", "transparency" -> value is Int
                 "action_order" -> value is String
                 else -> true

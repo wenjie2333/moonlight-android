@@ -1,0 +1,12 @@
+<resources>
+    <string name="stream_sidebar_width">サイドバーの幅</string>
+    <string name="stream_sidebar_side">サイドバーの位置</string>
+    <string name="stream_sidebar_left">左</string>
+    <string name="stream_sidebar_right">右</string>
+    <string name="combo_edit">ショートカットの編集</string>
+    <string name="combo_add">ショートカットを追加</string>
+    <string name="combo_hint">長押ししてドラッグで並べ替え</string>
+    <string name="combo_remove">%1$s を削除</string>
+    <string name="combo_duplicate">登録済みです</string>
+    <string name="miuix_stream_combo_keys">ショートカット</string>
+</resources>

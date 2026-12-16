@@ -666,7 +666,9 @@ public class Game extends LocalizedActivity implements
 
         menu.show(appName, prefConfig, performance, virtualInput, touchInput.activeMode(), touchInput.isNativeSupported(),
                 streamBitrateKbps, conn.isAdaptiveBitrateSupported(), this::applyStreamDisplaySettings,
-                touchInput::configure, () -> disconnectRequested = true, this::onStreamMenuClosed);
+                touchInput::configure, codes -> {
+                    if (canRestoreStreamInput() && keyboardInput != null) keyboardInput.sendKeyCombination(codes);
+                }, () -> disconnectRequested = true, this::onStreamMenuClosed);
     }
 
     private void applyStreamDisplaySettings(StreamDisplaySettings settings) {

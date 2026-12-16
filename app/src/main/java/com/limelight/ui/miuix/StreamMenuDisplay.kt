@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppChoice
 import com.limelight.ui.components.AppSlider
@@ -34,6 +36,8 @@ import com.limelight.preferences.PreferenceConfiguration.ResolutionSource
 import com.limelight.preferences.StreamDisplaySettings
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
@@ -81,45 +85,60 @@ internal fun ColumnScope.StreamMenuDisplay(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AppCard(Modifier.fillMaxWidth(), sidebar = true) {
-            AppChoice(
-                title = stringResource(R.string.title_resolution_list),
-                items = resolutions.map { (width, height) ->
-                    if ((width to height) == nativeSize) stringResource(R.string.miuix_stream_native_size, width, height)
-                    else stringResource(R.string.miuix_perf_dimensions, width, height)
-                },
-                selectedIndex = resolutions.indexOf(draftSize),
-                compact = true,
-                onSelectedIndexChange = { index ->
-                    val (width, height) = resolutions[index]
-                    val source = when (resolutions[index]) {
-                        nativeSize -> ResolutionSource.NATIVE
-                        in presets -> ResolutionSource.PRESET
-                        currentSize -> current.source
-                        else -> ResolutionSource.CUSTOM
-                    }
-                    draft = draft.copy(width = width, height = height, source = source)
-                },
-            )
-            AppChoice(
-                title = stringResource(R.string.title_fps_list),
-                items = frameRates.map { CustomFrameRates.label(stringResource(R.string.miuix_perf_integer_fps, it), it, refreshRate) },
-                selectedIndex = frameRates.indexOf(draft.fps),
-                compact = true,
-                onSelectedIndexChange = { index -> draft = draft.copy(fps = frameRates[index]) },
-            )
-        }
-        AppCard(Modifier.fillMaxWidth(), sidebar = true) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val label = if (adaptiveBitrate) R.string.miuix_stream_bitrate_limit_label else R.string.miuix_perf_requested_bitrate
-                Text(stringResource(label), style = MiuixTheme.textStyles.body2)
-                TextField(
-                    bitrateInput,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Mbps",
-                    enabled = !closing,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    lineLimits = TextFieldLineLimits.SingleLine,
+            GroupItem(0, 2) {
+                AppChoice(
+                    title = stringResource(R.string.title_resolution_list),
+                    items = resolutions.map { (width, height) ->
+                        if ((width to height) == nativeSize) stringResource(R.string.miuix_stream_native_size, width, height)
+                        else stringResource(R.string.miuix_perf_dimensions, width, height)
+                    },
+                    selectedIndex = resolutions.indexOf(draftSize),
+                    compact = true,
+                    onSelectedIndexChange = { index ->
+                        val (width, height) = resolutions[index]
+                        val source = when (resolutions[index]) {
+                            nativeSize -> ResolutionSource.NATIVE
+                            in presets -> ResolutionSource.PRESET
+                            currentSize -> current.source
+                            else -> ResolutionSource.CUSTOM
+                        }
+                        draft = draft.copy(width = width, height = height, source = source)
+                    },
                 )
+            }
+            GroupItem(1, 2) {
+                AppChoice(
+                    title = stringResource(R.string.title_fps_list),
+                    items = frameRates.map { CustomFrameRates.label(stringResource(R.string.miuix_perf_integer_fps, it), it, refreshRate) },
+                    selectedIndex = frameRates.indexOf(draft.fps),
+                    compact = true,
+                    onSelectedIndexChange = { index -> draft = draft.copy(fps = frameRates[index]) },
+                )
+            }
+        }
+        MenuSliderCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val label = if (adaptiveBitrate) R.string.miuix_stream_bitrate_limit_label else R.string.miuix_perf_requested_bitrate
+                if (LocalExpressive.current) {
+                    androidx.compose.material3.Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.OutlinedTextField(
+                        state = bitrateInput, modifier = Modifier.fillMaxWidth(),
+                        label = { androidx.compose.material3.Text("Mbps") },
+                        enabled = !closing,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                    )
+                } else {
+                    Text(stringResource(label), style = MiuixTheme.textStyles.body2)
+                    TextField(
+                        bitrateInput,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Mbps",
+                        enabled = !closing,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                    )
+                }
                 AppSlider(
                     value = (bitrate ?: current.bitrateKbps).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS).toFloat(),
                     onValueChange = { value ->
@@ -130,18 +149,12 @@ internal fun ColumnScope.StreamMenuDisplay(
                     enabled = !closing,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                 )
-                Text(
-                    stringResource(R.string.miuix_stream_bitrate_range, MAX_BITRATE_KBPS / 1000),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                )
+                MenuHint(stringResource(R.string.miuix_stream_bitrate_range, MAX_BITRATE_KBPS / 1000))
             }
         }
-        Text(
+        MenuHint(
             stringResource(R.string.miuix_stream_display_reconnect),
             modifier = Modifier.padding(horizontal = 4.dp),
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary,
         )
     }
     DialogButtons(

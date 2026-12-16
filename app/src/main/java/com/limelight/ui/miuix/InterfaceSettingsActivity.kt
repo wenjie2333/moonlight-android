@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.expressive.*
 import com.limelight.ui.components.AppChoice
 import com.limelight.ui.components.AppCard
@@ -186,26 +188,31 @@ internal fun InterfaceSettingsPage(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     item {
                         AppSection(stringResource(R.string.miuix_appearance_interaction)) {
+                            val showStyle = options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
                             if (!expressive) AppSwitch(
                                 title = stringResource(R.string.miuix_enable_blur),
                                 summary = stringResource(R.string.miuix_enable_blur_summary),
                                 checked = options.blur,
                                 onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.Blur, it) } },
                             )
-                            AppSwitch(
-                                title = stringResource(R.string.miuix_predictive_back),
-                                checked = options.predictiveBack,
-                                onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
-                            )
-                            if (options.predictiveBack && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                                AppChoice(
-                                    items = listOf("Miuix", "AOSP"),
-                                    selectedIndex = options.backStyle.ordinal,
-                                    title = stringResource(R.string.miuix_back_style),
-                                    onSelectedIndexChange = { index ->
-                                        updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
-                                    },
+                            GroupItem(0, if (showStyle) 2 else 1) {
+                                AppSwitch(
+                                    title = stringResource(R.string.miuix_predictive_back),
+                                    checked = options.predictiveBack,
+                                    onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.PredictiveBack, it) } },
                                 )
+                            }
+                            if (showStyle) {
+                                GroupItem(1, 2) {
+                                    AppChoice(
+                                        items = listOf("Miuix", "AOSP"),
+                                        selectedIndex = options.backStyle.ordinal,
+                                        title = stringResource(R.string.miuix_back_style),
+                                        onSelectedIndexChange = { index ->
+                                            updatePreferences { putString(InterfaceOptionKeys.BackStyle, BackStyle.entries[index].name) }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -216,29 +223,33 @@ internal fun InterfaceSettingsPage(
                         val names = stringArrayResource(R.array.language_names)
                         val tag = languageTag.substringBefore(',').ifBlank { "default" }
                         val index = tags.indexOfFirst { it.equals(tag, ignoreCase = true) }
-                        if (showLanguagePicker) {
-                            AppChoice(
-                                title = stringResource(R.string.title_language_list),
-                                items = names.toList(),
-                                selectedIndex = index.coerceAtLeast(0),
-                                onSelectedIndexChange = { index ->
-                                    onLanguageSelected(tags[index].takeUnless { it == "default" }.orEmpty())
-                                },
-                            )
-                        } else {
-                            AppSetting(
-                                title = stringResource(R.string.title_language_list),
-                                endActions = {
-                                    if (expressive) ExpressiveValue(names.getOrNull(index) ?: tag)
-                                },
-                                onClick = { showLanguagePicker = !openLanguage() },
+                        GroupItem(0, 2) {
+                            if (showLanguagePicker) {
+                                AppChoice(
+                                    title = stringResource(R.string.title_language_list),
+                                    items = names.toList(),
+                                    selectedIndex = index.coerceAtLeast(0),
+                                    onSelectedIndexChange = { index ->
+                                        onLanguageSelected(tags[index].takeUnless { it == "default" }.orEmpty())
+                                    },
+                                )
+                            } else {
+                                AppSetting(
+                                    title = stringResource(R.string.title_language_list),
+                                    endActions = {
+                                        if (expressive) ExpressiveValue(names.getOrNull(index) ?: tag)
+                                    },
+                                    onClick = { showLanguagePicker = !openLanguage() },
+                                )
+                            }
+                        }
+                        GroupItem(1, 2) {
+                            AppSwitch(
+                                title = stringResource(R.string.title_checkbox_small_icon_mode),
+                                checked = options.smallIcons,
+                                onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.SmallIcons, it) } },
                             )
                         }
-                        AppSwitch(
-                            title = stringResource(R.string.title_checkbox_small_icon_mode),
-                            checked = options.smallIcons,
-                            onCheckedChange = { updatePreferences { putBoolean(InterfaceOptionKeys.SmallIcons, it) } },
-                        )
                     }
                 }
             }

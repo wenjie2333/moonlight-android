@@ -1,4 +1,12 @@
 package com.limelight.ui.miuix
+import com.limelight.ui.expressive.GroupItem
+
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.selection.toggleable
 
 import com.limelight.ui.components.AppButton
 import com.limelight.ui.components.AppCard
@@ -45,6 +53,34 @@ import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EditorActionRow(miuixModifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    val expressive = LocalExpressive.current
+    Row(
+        modifier = if (expressive) Modifier.fillMaxWidth() else miuixModifier,
+        horizontalArrangement = Arrangement.spacedBy(if (expressive) ButtonGroupDefaults.ConnectedSpaceBetween else 8.dp),
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EditorActionButton(text: String, leading: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    if (LocalExpressive.current) {
+        androidx.compose.material3.FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = if (leading) ButtonGroupDefaults.connectedLeadingButtonShape
+                else ButtonGroupDefaults.connectedTrailingButtonShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        ) { androidx.compose.material3.Text(text) }
+    } else {
+        AppButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
+    }
+}
+
 internal class KeyboardEditorSession(
     private val readLayout: () -> KeyboardLayout,
     private val writeLayout: (KeyboardLayout) -> Unit,
@@ -69,7 +105,11 @@ internal class KeyboardEditorSession(
         val current = layout
         val layer = current.layers.first { it.id == layerId }
         val key = layer.keys.firstOrNull { it.id == keyId }
+        var hidden by remember(current.id) { mutableStateOf(emptySet<String>()) }
+        var focused by remember(current.id) { mutableStateOf(false) }
+        val visible = current.layers.map { it.id }.filter { it !in hidden && (!focused || it == layer.id) }.toSet()
         KeyboardFullscreenEditor(
+            editorLayers = visible,
             layout = current,
             layer = layer,
             selected = key,
@@ -97,13 +137,33 @@ internal class KeyboardEditorSession(
                         selectLayer(target, key.id)
                     },
                 )
+            } else if (displayedPanel == KeyboardEditorPanel.Manager) {
+                LayerManager(
+                    layers = current.layers, selected = layerId, hidden = hidden, focused = focused,
+                    onFocus = { focused = !focused }, onBack = ::backPanel,
+                    onHide = { id -> hidden = if (id in hidden) hidden - id else hidden + id },
+                    onSelect = { selectLayer(it) },
+                    onAttributes = { selectLayer(it); panel = KeyboardEditorPanel.Attributes },
+                    onMove = ::moveLayer,
+                    onCreate = { name ->
+                        val next = KeyboardLayer(name = name)
+                        changeLayout(layout.copy(layers = layout.layers + next))
+                        selectLayer(next.id)
+                    },
+                )
+            } else if (displayedPanel == KeyboardEditorPanel.Attributes) {
+                LayerAttributes(current, layer)
             } else if (displayedPanel == KeyboardEditorPanel.Layers) {
                 LayersAndControls(current, layer, key)
                 AppCard(sidebar = true) {
-                    AppSwitch(title = stringResource(R.string.miuix_keys_snap), checked = snap,
-                        onCheckedChange = { snap = it })
-                    AppSwitch(title = stringResource(R.string.miuix_keys_guides), checked = guides,
-                        onCheckedChange = { guides = it })
+                    GroupItem(0, 2) {
+                        AppSwitch(title = stringResource(R.string.miuix_keys_snap), checked = snap,
+                            onCheckedChange = { snap = it })
+                    }
+                    GroupItem(1, 2) {
+                        AppSwitch(title = stringResource(R.string.miuix_keys_guides), checked = guides,
+                            onCheckedChange = { guides = it })
+                    }
                 }
             }
         }
@@ -114,12 +174,12 @@ internal class KeyboardEditorSession(
         AppCard(sidebar = true) {
             val canAdd = current.layers.sumOf { it.keys.size } < MaxKeyboardControls
             val newKeyLabel = stringResource(R.string.miuix_keys_button)
-            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(stringResource(R.string.miuix_keys_add_button), enabled = canAdd,
+            EditorActionRow(Modifier.padding(12.dp)) {
+                EditorActionButton(stringResource(R.string.miuix_keys_add_button), leading = true, enabled = canAdd,
                     modifier = Modifier.weight(1f), onClick = {
                         addControl(VirtualKey(label = newKeyLabel, style = KeyStyle(borderWidth = 0f)))
                     })
-                AppButton(stringResource(R.string.miuix_keys_add_stick), enabled = canAdd,
+                EditorActionButton(stringResource(R.string.miuix_keys_add_stick), leading = false, enabled = canAdd,
                     modifier = Modifier.weight(1f), onClick = {
                         addControl(VirtualKey(size = KeySize(128f, 128f),
                             style = KeyStyle(shape = KeyShape.Oval), stick = KeyStick()))
@@ -137,46 +197,44 @@ internal class KeyboardEditorSession(
             }
         }
         AppCard(sidebar = true) {
-            AppChoice(
-                title = stringResource(R.string.miuix_keys_layer),
-                items = current.layers.map { it.name },
-                selectedIndex = current.layers.indexOf(layer),
-                onSelectedIndexChange = { selectLayer(current.layers[it].id) },
-            )
-            KeyboardTextPreference(R.string.miuix_keys_name, layer.name, maxLength = 64) { name ->
-                changeLayer { it.copy(name = name) }
+            AppSetting(title = stringResource(R.string.editor_layers), summary = layer.name) {
+                panel = KeyboardEditorPanel.Manager
             }
-            AppSwitch(title = stringResource(R.string.miuix_keys_layer_visible), checked = layer.visible,
-                onCheckedChange = { value -> changeLayer { it.copy(visible = value) } })
-            KeyboardChoice(R.string.miuix_keys_visibility, R.array.miuix_keys_visibility, layer.visibility) { value ->
-                changeLayer { it.copy(visibility = value) }
-            }
-            AppSwitch(title = stringResource(R.string.miuix_keys_hide_mouse), checked = layer.hideWithMouse,
-                onCheckedChange = { value -> changeLayer { it.copy(hideWithMouse = value) } })
-            AppSwitch(title = stringResource(R.string.miuix_keys_hide_gamepad), checked = layer.hideWithGamepad,
-                onCheckedChange = { value -> changeLayer { it.copy(hideWithGamepad = value) } })
-            val index = current.layers.indexOf(layer)
-            if (current.layers.size > 1) {
-                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppButton(stringResource(R.string.miuix_keys_layer_backward), enabled = index > 0,
-                        modifier = Modifier.weight(1f), onClick = { moveLayer(index, index - 1) })
-                    AppButton(stringResource(R.string.miuix_keys_layer_forward), enabled = index < current.layers.lastIndex,
-                        modifier = Modifier.weight(1f), onClick = { moveLayer(index, index + 1) })
+        }
+    }
+
+    @Composable
+    private fun LayerAttributes(current: KeyboardLayout, layer: KeyboardLayer) {
+        AppCard(sidebar = true) {
+            GroupItem(0, 3) {
+                KeyboardTextPreference(R.string.miuix_keys_name, layer.name, maxLength = 64) { name ->
+                    changeLayer { it.copy(name = name) }
                 }
-                DeleteLayerPreference(current.layers)
             }
-            KeyboardTextPreference(
-                title = stringResource(R.string.miuix_keys_add_layer),
-                value = "",
-                maxLength = 64,
-                inputLabel = stringResource(R.string.miuix_keys_name),
-                confirmLabel = stringResource(R.string.miuix_keys_create),
-                enabled = current.layers.size < MaxKeyboardLayers,
-            ) { name ->
-                val newLayer = KeyboardLayer(name = name)
-                changeLayout(layout.copy(layers = layout.layers + newLayer))
-                selectLayer(newLayer.id)
+            GroupItem(1, 3) {
+                AppSwitch(title = stringResource(R.string.miuix_keys_layer_visible), checked = layer.visible,
+                    onCheckedChange = { value -> changeLayer { it.copy(visible = value) } })
+                KeyboardChoice(R.string.miuix_keys_visibility, R.array.miuix_keys_visibility, layer.visibility) { value ->
+                    changeLayer { it.copy(visibility = value) }
+                }
+                AppSwitch(title = stringResource(R.string.miuix_keys_hide_mouse), checked = layer.hideWithMouse,
+                    onCheckedChange = { value -> changeLayer { it.copy(hideWithMouse = value) } })
             }
+            GroupItem(2, 3) {
+                AppSwitch(title = stringResource(R.string.miuix_keys_hide_gamepad), checked = layer.hideWithGamepad,
+                    onCheckedChange = { value -> changeLayer { it.copy(hideWithGamepad = value) } })
+            }
+        }
+        if (current.layers.size > 1) AppCard(sidebar = true) {
+            DeleteLayerPreference(current.layers)
+        }
+    }
+
+    fun backPanel() {
+        panel = when (panel) {
+            KeyboardEditorPanel.Attributes -> KeyboardEditorPanel.Manager
+            KeyboardEditorPanel.Manager -> KeyboardEditorPanel.Layers
+            else -> null
         }
     }
 
@@ -186,12 +244,28 @@ internal class KeyboardEditorSession(
         val title = stringResource(R.string.miuix_keys_delete_layer)
         AppSetting(title = title, onClick = { show = true })
         if (show) {
-            var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+            var selectedIds by remember { mutableStateOf(setOf(layerId)) }
             val selectionSize = layers.count { it.id in selectedIds }
             val allSelected = selectionSize == layers.size
             AppDialog(show = true, title = title, onDismissRequest = { show = false }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Card(
+                    if (LocalExpressive.current) {
+                        Column(Modifier.heightIn(max = LocalWindowInfo.current.containerDpSize.height * .42f)
+                            .verticalScroll(rememberScrollState())) {
+                            layers.forEach { layer ->
+                                val checked = layer.id in selectedIds
+                                androidx.compose.material3.ListItem(
+                                    headlineContent = { androidx.compose.material3.Text(layer.name) },
+                                    trailingContent = { androidx.compose.material3.Checkbox(checked, null) },
+                                    modifier = Modifier.toggleable(checked, role = androidx.compose.ui.semantics.Role.Checkbox) {
+                                        selectedIds = if (it) selectedIds + layer.id else selectedIds - layer.id
+                                    },
+                                    colors = androidx.compose.material3.ListItemDefaults.colors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                )
+                            }
+                        }
+                    } else Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.defaultColors(
                             color = MiuixTheme.colorScheme.secondaryVariant,
@@ -217,7 +291,8 @@ internal class KeyboardEditorSession(
                         }
                     }
                     if (allSelected) {
-                        Text(
+                        if (LocalExpressive.current) MenuHint(stringResource(R.string.miuix_keys_keep_one_layer))
+                        else Text(
                             stringResource(R.string.miuix_keys_keep_one_layer),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -229,6 +304,7 @@ internal class KeyboardEditorSession(
                         onPositive = {
                             show = false
                             deleteLayers(selectedIds)
+                            panel = KeyboardEditorPanel.Manager
                         },
                         negative = stringResource(android.R.string.cancel),
                         onNegative = { show = false },

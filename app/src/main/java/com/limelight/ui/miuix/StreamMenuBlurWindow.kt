@@ -35,8 +35,10 @@ internal class StreamMenuBlurWindow(private val activity: Activity) {
         }
     }
 
-    fun update(sidebarWidth: Int, blurRadius: Int) {
+    fun update(sidebarWidth: Int, blurRadius: Int, onLeft: Boolean) {
         val window = dialog?.window ?: return
+        val gravity = Gravity.TOP or (if (onLeft) Gravity.LEFT else Gravity.RIGHT)
+        if (window.attributes.gravity != gravity) window.setGravity(gravity)
         if (blurRadius != radius) {
             radius = blurRadius
             window.setBackgroundBlurRadius(radius)

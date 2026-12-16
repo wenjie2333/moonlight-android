@@ -1,9 +1,8 @@
 package com.limelight.ui.miuix
 
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
-import android.net.ConnectivityManager
-import android.net.Network
 import android.net.TrafficStats
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Spacer
@@ -11,15 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -28,54 +24,24 @@ import com.limelight.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Icon
-
-internal enum class NetworkActivity { Idle, Receiving, Sending, Both }
-
-internal data class StreamMenuTraffic(
-    val bytesPerSecond: Double? = 0.0,
-    val mobile: NetworkActivity = NetworkActivity.Idle,
-    val wifi: NetworkActivity = NetworkActivity.Idle,
-    val wifiNetwork: Network? = null,
-)
 
 @Composable
-internal fun rememberStreamMenuTraffic(wifiNetwork: Network?, preview: Boolean): StreamMenuTraffic {
-    if (preview) return StreamMenuTraffic(2.57 * 1024 * 1024, NetworkActivity.Sending, NetworkActivity.Both)
-
-    val context = LocalContext.current
-    val latestWifi by rememberUpdatedState(wifiNetwork)
-    val traffic by produceState(StreamMenuTraffic(), context) {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        var previous = withContext(Dispatchers.IO) { readTrafficSample(connectivity, latestWifi) }
-        var speedBaseline = previous
+internal fun rememberNetworkSpeed(preview: Boolean): Double {
+    if (preview) return 2.57 * 1024 * 1024
+    val speed by produceState(0.0) {
+        var previous = withContext(Dispatchers.IO) { readTrafficCounters() }
+        var lastTime = SystemClock.elapsedRealtime()
         while (true) {
             delay(1_000)
-            val sample = withContext(Dispatchers.IO) { readTrafficSample(connectivity, latestWifi) }
-            val elapsed = sample.timeMillis - speedBaseline.timeMillis
-            val bytesPerSecond = if (sample.total == null) {
-                null
-            } else if (speedBaseline.total == null || elapsed >= 4_000) {
-                val delta = speedBaseline.total?.let { sample.total.deltaFrom(it) }
-                speedBaseline = sample
-                if (delta != null && elapsed > 0) delta.total * 1_000.0 / elapsed else 0.0
-            } else {
-                value.bytesPerSecond
-            }
-            value = StreamMenuTraffic(
-                bytesPerSecond = bytesPerSecond,
-                mobile = networkActivity(sample.mobile, previous.mobile),
-                wifi = if (sample.wifiNetwork == previous.wifiNetwork && sample.wifiInterface == previous.wifiInterface) {
-                    networkActivity(sample.wifi, previous.wifi)
-                } else {
-                    NetworkActivity.Idle
-                },
-                wifiNetwork = sample.wifiNetwork,
-            )
-            previous = sample
+            val current = withContext(Dispatchers.IO) { readTrafficCounters() }
+            val now = SystemClock.elapsedRealtime()
+            val delta = previous?.let { current?.deltaFrom(it) }
+            value = if (delta == null || now <= lastTime) 0.0 else delta.total * 1_000.0 / (now - lastTime)
+            previous = current
+            lastTime = now
         }
     }
-    return if (traffic.wifiNetwork == wifiNetwork) traffic else traffic.copy(wifi = NetworkActivity.Idle)
+    return speed
 }
 
 private data class TrafficCounters(val received: Long, val sent: Long) {
@@ -87,27 +53,9 @@ private data class TrafficCounters(val received: Long, val sent: Long) {
     }
 }
 
-private data class TrafficSample(
-    val timeMillis: Long,
-    val total: TrafficCounters?,
-    val mobile: TrafficCounters?,
-    val wifi: TrafficCounters?,
-    val wifiNetwork: Network?,
-    val wifiInterface: String?,
-)
-
-private fun readTrafficSample(connectivity: ConnectivityManager?, wifi: Network?): TrafficSample {
-    val total = trafficCounters(TrafficStats.getTotalRxBytes(), TrafficStats.getTotalTxBytes())
-    val loopback = interfaceCounters("lo")
-    val wifiInterface = wifi?.let { connectivity?.getLinkProperties(it)?.interfaceName }
-    return TrafficSample(
-        timeMillis = SystemClock.elapsedRealtime(),
-        total = if (loopback != null) total?.deltaFrom(loopback) ?: total else total,
-        mobile = trafficCounters(TrafficStats.getMobileRxBytes(), TrafficStats.getMobileTxBytes()),
-        wifi = wifiInterface?.let(::interfaceCounters),
-        wifiNetwork = wifi,
-        wifiInterface = wifiInterface,
-    )
+private fun readTrafficCounters(): TrafficCounters? {
+    val total = trafficCounters(TrafficStats.getTotalRxBytes(), TrafficStats.getTotalTxBytes()) ?: return null
+    return interfaceCounters("lo")?.let { total.deltaFrom(it) } ?: total
 }
 
 private fun interfaceCounters(name: String): TrafficCounters? = try {
@@ -118,27 +66,6 @@ private fun interfaceCounters(name: String): TrafficCounters? = try {
 
 private fun trafficCounters(received: Long, sent: Long): TrafficCounters? =
     if (received >= 0 && sent >= 0) TrafficCounters(received, sent) else null
-
-private fun networkActivity(current: TrafficCounters?, previous: TrafficCounters?): NetworkActivity {
-    val delta = previous?.let { current?.deltaFrom(it) } ?: return NetworkActivity.Idle
-    return when {
-        delta.received > 0 && delta.sent > 0 -> NetworkActivity.Both
-        delta.received > 0 -> NetworkActivity.Receiving
-        delta.sent > 0 -> NetworkActivity.Sending
-        else -> NetworkActivity.Idle
-    }
-}
-
-@Composable
-internal fun NetworkActivityIcon(activity: NetworkActivity, tint: Color, modifier: Modifier = Modifier) {
-    val (icon, description) = when (activity) {
-        NetworkActivity.Idle -> return
-        NetworkActivity.Receiving -> R.drawable.stream_status_traffic_in to R.string.miuix_stream_traffic_receiving
-        NetworkActivity.Sending -> R.drawable.stream_status_traffic_out to R.string.miuix_stream_traffic_sending
-        NetworkActivity.Both -> R.drawable.stream_status_traffic_inout to R.string.miuix_stream_traffic_both
-    }
-    Icon(painterResource(icon), stringResource(description), modifier, tint = tint)
-}
 
 @Composable
 internal fun NetworkSpeedIndicator(bytesPerSecond: Double, tint: Color) {
@@ -156,7 +83,7 @@ internal fun NetworkSpeedIndicator(bytesPerSecond: Double, tint: Color) {
     val description = stringResource(R.string.miuix_stream_network_speed, number, unit)
 
     Spacer(
-        Modifier.size(width = 24.dp, height = 20.dp)
+        Modifier.size(width = 20.dp, height = 12.dp)
             .semantics { contentDescription = description }
             .drawWithCache {
                 val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -166,12 +93,15 @@ internal fun NetworkSpeedIndicator(bytesPerSecond: Double, tint: Color) {
                     color = tint.toArgb()
                 }
                 val unitPaint = Paint(numberPaint).apply { textSize = 6.4.dp.toPx() }
-                val numberMetrics = numberPaint.fontMetrics
-                val unitMetrics = unitPaint.fontMetrics
-                val numberBaseline = (size.height - numberMetrics.top - numberMetrics.bottom) / 2f -
-                    4.6.dp.roundToPx()
-                val unitBaseline = (size.height - unitMetrics.top - unitMetrics.bottom) / 2f +
-                    3.8.dp.roundToPx()
+                // Align the visible glyphs with the top and bottom of the 12 dp signal bars.
+                val bounds = Rect()
+                if (numberPaint.measureText(number) > size.width) {
+                    numberPaint.textSize *= size.width / numberPaint.measureText(number)
+                }
+                numberPaint.getTextBounds(number, 0, number.length, bounds)
+                val numberBaseline = -bounds.top.toFloat()
+                unitPaint.getTextBounds(unit, 0, unit.length, bounds)
+                val unitBaseline = size.height - bounds.bottom
                 onDrawBehind {
                     drawIntoCanvas { canvas ->
                         canvas.nativeCanvas.drawText(number, size.width / 2f, numberBaseline, numberPaint)
@@ -182,4 +112,4 @@ internal fun NetworkSpeedIndicator(bytesPerSecond: Double, tint: Color) {
     )
 }
 
-private val speedTypeface by lazy { Typeface.create("mipro-bold", Typeface.BOLD) }
+private val speedTypeface by lazy { Typeface.DEFAULT_BOLD }

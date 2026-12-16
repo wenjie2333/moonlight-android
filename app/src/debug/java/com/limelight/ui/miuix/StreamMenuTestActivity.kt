@@ -221,6 +221,9 @@ class StreamMenuTestActivity : LocalizedActivity() {
                 performanceBar = it
                 refreshPerformanceDisplay()
             },
+            onCombo = { _, label ->
+                Toast.makeText(this, getString(R.string.miuix_stream_menu_simulated, label), Toast.LENGTH_SHORT).show()
+            },
             closeForAction = ::simulateAction,
             onClosed = { action ->
                 dialog = null

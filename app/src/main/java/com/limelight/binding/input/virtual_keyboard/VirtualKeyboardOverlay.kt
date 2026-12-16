@@ -43,7 +43,7 @@ class VirtualKeyboardOverlay(
     private var cursorCaptured = true
     private var hasSwipeKeys = false
     private var editing = false
-    private var editLayer: String? = null
+    private var editLayers: Set<String>? = null
 
     init {
         isMotionEventSplittingEnabled = true
@@ -97,7 +97,7 @@ class VirtualKeyboardOverlay(
     internal fun finishEditing(saved: KeyboardLayout, layerVisibility: Map<String, Boolean>) {
         updateLayout(saved)
         visibleLayers.putAll(layerVisibility)
-        showEditLayer(null)
+        showEditLayers(null)
         setEditingMode(false)
     }
 
@@ -111,9 +111,9 @@ class VirtualKeyboardOverlay(
             if (view.layer.id == selectedLayer || isShownInStream(view)) view.layer.id to view.key else null
         }
 
-    internal fun showEditLayer(layerId: String?) {
-        if (editLayer == layerId) return
-        editLayer = layerId
+    internal fun showEditLayers(ids: Set<String>?) {
+        if (editLayers == ids) return
+        editLayers = ids
         updateVisibility()
     }
 
@@ -163,7 +163,7 @@ class VirtualKeyboardOverlay(
     private fun updateVisibility() {
         for (index in 0 until childCount) {
             val child = getChildAt(index) as KeyView
-            val show = (editing && child.layer.id == editLayer) || isShownInStream(child)
+            val show = if (editing && editLayers != null) child.layer.id in editLayers!! else isShownInStream(child)
             if (!show && child.isVisible) {
                 child.visibility = INVISIBLE
                 for (index in swipeOrigins.size - 1 downTo 0) {

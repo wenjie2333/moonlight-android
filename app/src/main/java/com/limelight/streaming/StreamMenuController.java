@@ -43,12 +43,12 @@ public final class StreamMenuController {
                      VirtualInputController input,
                      TouchscreenMode touchMode, boolean nativeTouchSupported, int bitrate, boolean adaptive,
                      Consumer<StreamDisplaySettings> applyDisplay, Consumer<TouchscreenMode> changeTouchMode,
-                     Runnable requestDisconnect, Consumer<StreamAction> onClosed) {
+                     Consumer<int[]> sendCombo, Runnable requestDisconnect, Consumer<StreamAction> onClosed) {
         dialog = StreamMenu.show(activity, zoom.isZoomModeEnabled(), appName, prefs.enablePerfOverlay,
                 input.controlsVisible(), input.controlsMode(), input.bindingsVisible(),
                 touchMode, nativeTouchSupported,
                 prefs.absoluteMouseMode, prefs, new StreamDisplaySettings(prefs, bitrate), adaptive,
-                applyDisplay, performance.getOptions(), performance::setOptions, action -> {
+                applyDisplay, performance.getOptions(), performance::setOptions, (codes, label) -> sendCombo.accept(codes), action -> {
                     if (action.getTouchscreenMode() != null) {
                         changeTouchMode.accept(action.getTouchscreenMode());
                         return false;
@@ -71,6 +71,8 @@ public final class StreamMenuController {
                         case Disconnect:
                             requestDisconnect.run();
                             return true;
+                        case ComboKeys:
+                            return false;
                         default:
                             return true;
                     }

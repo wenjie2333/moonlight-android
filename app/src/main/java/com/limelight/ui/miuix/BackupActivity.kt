@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.expressive.LocalExpressive
 import androidx.compose.material3.MaterialTheme
 import android.app.Application
@@ -194,14 +196,18 @@ private fun BackupPage(model: BackupModel, back: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(insets)),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppSection(stringResource(R.string.backup_settings)) {
-                AppSetting(stringResource(R.string.backup_export), stringResource(R.string.backup_scope)) { model.prepare() }
-                AppSetting(stringResource(R.string.backup_import)) { openSettings.launch(arrayOf("*/*")) }
+                GroupItem(0, 2) {
+                    AppSetting(stringResource(R.string.backup_export), stringResource(R.string.backup_scope)) { model.prepare() }
+                }
+                GroupItem(1, 2) { AppSetting(stringResource(R.string.backup_import)) { openSettings.launch(arrayOf("*/*")) } }
             }
             AppSection(stringResource(R.string.backup_hosts)) {
-                AppSetting(stringResource(R.string.backup_save_hosts), stringResource(R.string.backup_scope_hosts)) {
-                    model.creatingPassword = true
+                GroupItem(0, 2) {
+                    AppSetting(stringResource(R.string.backup_save_hosts), stringResource(R.string.backup_scope_hosts)) {
+                        model.creatingPassword = true
+                    }
                 }
-                AppSetting(stringResource(R.string.backup_load_hosts)) { openHosts.launch(arrayOf("*/*")) }
+                GroupItem(1, 2) { AppSetting(stringResource(R.string.backup_load_hosts)) { openHosts.launch(arrayOf("*/*")) } }
             }
         }
         when {

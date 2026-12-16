@@ -1,5 +1,12 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.LocalExpressive
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -63,7 +70,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
-internal enum class KeyboardEditorPanel { Layers, Control }
+internal enum class KeyboardEditorPanel { Layers, Control, Manager, Attributes }
 
 @Composable
 internal fun KeyboardFullscreenEditor(
@@ -71,6 +78,7 @@ internal fun KeyboardFullscreenEditor(
     layer: KeyboardLayer,
     selected: VirtualKey?,
     panel: KeyboardEditorPanel?,
+    editorLayers: Set<String>,
     snap: Boolean,
     guides: Boolean,
     onSelect: (String, String?) -> Unit,
@@ -83,14 +91,15 @@ internal fun KeyboardFullscreenEditor(
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (liveKeys != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+        containerColor = if (liveKeys != null) Color.Transparent else if (LocalExpressive.current) MaterialTheme.colorScheme.surface else MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (liveKeys != null) SideEffect { liveKeys.showEditLayer(layer.id) }
+            if (liveKeys != null) SideEffect { liveKeys.showEditLayers(editorLayers) }
             KeyboardLayoutCanvas(
                 layout = layout,
                 selectedLayer = layer.id,
+                editorLayers = editorLayers,
                 selectedKey = selected?.id,
                 snap = snap,
                 showGuides = guides,
@@ -100,7 +109,7 @@ internal fun KeyboardFullscreenEditor(
                 modifier = Modifier.matchParentSize(),
             )
             val compact = maxWidth < 600.dp
-            val sidebarWidth = if (compact) .64f else StreamSidebarWidth
+            val sidebarWidth = if (compact) .64f else .4f
             FloatingEditorActions(
                 hasSelection = selected != null,
                 panel = panel,
@@ -128,18 +137,28 @@ internal fun KeyboardFullscreenEditor(
                     transitionSpec = { (fadeIn(tween(180)) togetherWith fadeOut(tween(120))) using null },
                     label = "Layout editor panel",
                 ) { displayedPanel ->
-                    StreamSidebar(Modifier.fillMaxWidth()) {
+                    StreamSidebar(Modifier.fillMaxWidth(), backgroundColor = streamMenuBackground()) {
+                        if (displayedPanel == KeyboardEditorPanel.Manager) {
+                            if (compact) androidx.compose.foundation.layout.Spacer(Modifier.size(60.dp))
+                            panelContent(displayedPanel)
+                            return@StreamSidebar
+                        }
                         Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (compact) 60.dp else 8.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (displayedPanel == KeyboardEditorPanel.Control && selected != null) selected.controlTitle()
-                                    else stringResource(R.string.miuix_keys_editor_tools),
+                            val title = if (displayedPanel == KeyboardEditorPanel.Control && selected != null) selected.controlTitle()
+                                else if (displayedPanel == KeyboardEditorPanel.Attributes) layer.name
+                                else stringResource(R.string.miuix_keys_editor_tools)
+                            if (LocalExpressive.current) androidx.compose.material3.Text(
+                                title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            ) else Text(
+                                text = title,
                                 modifier = Modifier.weight(1f),
                                 style = MiuixTheme.textStyles.title3,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            PageIcon(MiuixIcons.Symbol.Close1, stringResource(android.R.string.cancel)) { onPanel(null) }
+                            MenuIconButton(MiuixIcons.Symbol.Close1, R.drawable.ms_close, stringResource(android.R.string.cancel)) { onPanel(if (displayedPanel == KeyboardEditorPanel.Attributes) KeyboardEditorPanel.Manager else null) }
                         }
                         key(selected?.id.takeIf { displayedPanel == KeyboardEditorPanel.Control }) {
                             Column(
@@ -175,7 +194,9 @@ private fun FloatingEditorActions(
         val verticalTravel = with(density) { (maxHeight - buttonSize).roundToPx().coerceAtLeast(0) }
         Row(
             Modifier.offset { IntOffset((x * horizontalTravel).roundToInt(), (y * verticalTravel).roundToInt()) }
-                .squircleSurface(colors.color, buttonSize / 2)
+                .then(if (LocalExpressive.current) Modifier.clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    else Modifier.squircleSurface(colors.color, buttonSize / 2))
                 .pointerInput(horizontalTravel, verticalTravel, direction) {
                     detectDragGesturesAfterLongPress { change, delta ->
                         change.consume()
@@ -207,6 +228,24 @@ private fun FloatingEditorButton(
     active: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (LocalExpressive.current) {
+        val drawable = when (label) {
+            R.string.miuix_keys_editor_tools -> R.drawable.ms_dashboard
+            R.string.miuix_keys_edit_control -> R.drawable.ms_edit
+            else -> R.drawable.ms_check
+        }
+        val scheme = MaterialTheme.colorScheme
+        androidx.compose.material3.IconButton(
+            onClick = onClick, modifier = modifier, enabled = enabled,
+            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+                containerColor = if (active) scheme.primaryContainer else Color.Transparent,
+                contentColor = if (active) scheme.onPrimaryContainer else scheme.onSurface,
+            ),
+        ) {
+            androidx.compose.material3.Icon(painterResource(drawable), stringResource(label))
+        }
+        return
+    }
     val colors = streamSidebarCardColors(active)
     IconButton(
         onClick = onClick,

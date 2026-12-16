@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
@@ -41,22 +40,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.limelight.R
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Show
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 @Composable
 internal fun ColumnScope.StreamMenuOrderEditor(
     tiles: List<StreamMenuTile>,
     initiallyHidden: Set<String>,
+    columns: Int,
+    compact: Boolean,
+    editingCombos: Boolean = false,
     onCancel: () -> Unit,
     onSave: (List<StreamMenuTile>, Set<String>) -> Unit,
 ) {
@@ -98,29 +96,38 @@ internal fun ColumnScope.StreamMenuOrderEditor(
     }
 
     StreamMenuSubpageHeader(
-        title = stringResource(R.string.miuix_stream_edit_order),
-        navigation = { PageIcon(MiuixIcons.Symbol.Close1, stringResource(android.R.string.cancel), onCancel) },
+        title = stringResource(if (editingCombos) R.string.combo_edit else R.string.miuix_stream_edit_order),
+        navigation = { MenuIconButton(MiuixIcons.Symbol.Close1, R.drawable.ms_close, stringResource(android.R.string.cancel), action = onCancel) },
         actions = {
-            IconButton(
-                onClick = { onSave(order, hiddenActions) },
-                enabled = drag == null,
-                modifier = Modifier.size(42.dp),
-            ) {
-                Icon(
-                    rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-                    stringResource(R.string.miuix_stream_save_order),
-                    Modifier.size(24.dp),
-                )
-            }
+            MenuIconButton(MiuixIcons.Symbol.Ok, R.drawable.ms_check, stringResource(R.string.miuix_stream_save_order),
+                enabled = drag == null) { onSave(order, hiddenActions) }
         },
     )
-    Text(stringResource(R.string.miuix_stream_reorder_hint),
-        modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceSecondary)
+    if (editingCombos) {
+        var picking by remember { mutableStateOf(false) }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        StreamActionCard(
+            StreamMenuTile(com.limelight.ui.state.StreamAction.ComboKeys, R.string.combo_add, MiuixIcons.Symbol.Keyboard),
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) { picking = true }
+        if (picking) KeyboardBindingDialog(
+            stringResource(R.string.combo_add), emptyList(), null, onDismiss = { picking = false },
+            keyboardOnly = true,
+        ) { codes ->
+            if (codes.isNotEmpty() && order.none { it.combo == codes }) {
+                order = order + comboTile(codes)
+                picking = false
+            } else {
+                android.widget.Toast.makeText(context, if (codes.isEmpty()) R.string.miuix_keys_no_selection
+                    else R.string.combo_duplicate, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    MenuHint(stringResource(if (editingCombos) R.string.combo_hint else R.string.miuix_stream_reorder_hint),
+        modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
     Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(columns),
             state = grid,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -130,7 +137,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                     val pressed = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
                     val item = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.contains(pressed.position) }
                         ?: return@awaitEachGesture
-                    val tile = order.firstOrNull { it.action.name == item.key } ?: return@awaitEachGesture
+                    val tile = order.firstOrNull { it.orderKey == item.key } ?: return@awaitEachGesture
                     val topLeft = Offset(item.offset.x.toFloat(), item.offset.y.toFloat())
                     pointerPosition = pressed.position
                     drag = OrderDrag(tile, pressed.position - topLeft, item.size.width)
@@ -142,7 +149,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                             if (pointer.changedToUpIgnoreConsumed()) {
                                 val target = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.contains(pointer.position) }
                                 if (target != null) {
-                                    move(order.indexOfFirst { it.action == tile.action }, target.index)
+                                    move(order.indexOfFirst { it.orderKey == tile.orderKey }, target.index)
                                 }
                                 pointer.consume()
                                 break
@@ -157,10 +164,10 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                 }
             },
         ) {
-            itemsIndexed(order, key = { _, tile -> tile.action.name }) { index, tile ->
+            itemsIndexed(order, key = { _, tile -> tile.orderKey }) { index, tile ->
                 val earlier = stringResource(R.string.miuix_stream_move_earlier)
                 val later = stringResource(R.string.miuix_stream_move_later)
-                val name = tile.action.name
+                val name = tile.orderKey
                 val hidden = name in hiddenActions
                 val highlighted = hovered == name
                 val visibilityLabel = stringResource(
@@ -171,7 +178,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                     tile.copy(active = highlighted),
                     Modifier.height(58.dp)
                         .alpha(when {
-                            drag?.tile?.action == tile.action -> 0f
+                            drag?.tile?.orderKey == tile.orderKey -> 0f
                             hidden -> 0.55f
                             else -> 1f
                         })
@@ -181,18 +188,17 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                                 if (index < order.lastIndex) add(CustomAccessibilityAction(later) { move(index, index + 1); true })
                             }
                         },
+                    compact = compact,
                     trailing = {
-                        IconButton(
-                            onClick = {
-                                hiddenActions = if (name in hiddenActions) hiddenActions - name else hiddenActions + name
-                            },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                rememberSymbolPainter(if (hidden) MiuixIcons.Symbol.Hide else MiuixIcons.Symbol.Show),
-                                contentDescription = visibilityLabel,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        if (editingCombos) {
+                            MenuIconButton(MiuixIcons.Symbol.Close1, R.drawable.ms_close,
+                                stringResource(R.string.combo_remove, comboLabel(requireNotNull(tile.combo))), size = 32.dp) {
+                                order = order - tile
+                            }
+                        } else MenuIconButton(if (hidden) MiuixIcons.Symbol.Hide else MiuixIcons.Symbol.Show,
+                            if (hidden) R.drawable.ms_visibility_off else R.drawable.ms_visibility,
+                            visibilityLabel, size = 28.dp) {
+                            hiddenActions = if (name in hiddenActions) hiddenActions - name else hiddenActions + name
                         }
                     },
                 )
@@ -204,7 +210,7 @@ internal fun ColumnScope.StreamMenuOrderEditor(
                     val topLeft = pointerPosition - it.grabOffset
                     IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt())
                 }
-                    .width(with(density) { it.width.toDp() }).height(58.dp))
+                    .width(with(density) { it.width.toDp() }).height(58.dp), compact = compact)
         }
     }
 }

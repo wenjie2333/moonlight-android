@@ -1,5 +1,7 @@
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.GroupItem
+
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppPage
 import com.limelight.ui.components.AppCard
@@ -31,7 +33,11 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -75,8 +81,14 @@ private fun AboutPage(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(120.dp),
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
+                    val context = LocalContext.current
+                    val iconSize = 80.dp
+                    val pixels = with(LocalDensity.current) { iconSize.roundToPx() }
+                    val launcherIcon = remember(context, LocalConfiguration.current, pixels) {
+                        requireNotNull(context.getDrawable(R.mipmap.ic_launcher))
+                            .toBitmap(pixels, pixels).asImageBitmap()
+                    }
+                    Image(launcherIcon, null, Modifier.padding(vertical = 20.dp).size(iconSize))
                     androidx.compose.material3.Text(stringResource(R.string.miuix_about_app_name),
                         style = MaterialTheme.typography.headlineMedium)
                     androidx.compose.material3.Text(
@@ -209,12 +221,12 @@ private fun AboutLink(title: String, url: String, detail: String? = null) {
 
 @Composable
 private fun ProjectLinks() {
-    AboutLink(stringResource(R.string.miuix_about_source), "$PROJECT/tree/miuix", "GitHub")
-    AboutLink(stringResource(R.string.miuix_about_upstream), UPSTREAM, "GitHub")
+    GroupItem(0, 2) { AboutLink(stringResource(R.string.miuix_about_source), "$PROJECT/tree/miuix", "GitHub") }
+    GroupItem(1, 2) { AboutLink(stringResource(R.string.miuix_about_upstream), UPSTREAM, "GitHub") }
 }
 
 @Composable
 private fun LicenseLinks() {
-    AboutLink(stringResource(R.string.miuix_about_license), "$PROJECT/blob/miuix/LICENSE.txt", "GPL-3.0")
-    AboutLink(stringResource(R.string.miuix_about_third_party), "$PROJECT/blob/miuix/docs/upstream-sources.md")
+    GroupItem(0, 2) { AboutLink(stringResource(R.string.miuix_about_license), "$PROJECT/blob/miuix/LICENSE.txt", "GPL-3.0") }
+    GroupItem(1, 2) { AboutLink(stringResource(R.string.miuix_about_third_party), "$PROJECT/blob/miuix/docs/upstream-sources.md") }
 }

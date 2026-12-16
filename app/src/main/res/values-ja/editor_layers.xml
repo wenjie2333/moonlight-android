@@ -1,0 +1,6 @@
+<resources>
+    <string name="editor_layers">コントロールレイヤー</string>
+    <string name="editor_focus">選択レイヤーに集中</string>
+    <string name="editor_new">新規作成</string>
+    <string name="editor_drag">ドラッグで並べ替え</string>
+</resources>

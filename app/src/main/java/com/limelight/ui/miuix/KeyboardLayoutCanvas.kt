@@ -39,6 +39,7 @@ private const val GridDp = 8f
 internal fun KeyboardLayoutCanvas(
     layout: KeyboardLayout,
     selectedLayer: String,
+    editorLayers: Set<String>,
     selectedKey: String?,
     snap: Boolean,
     showGuides: Boolean,
@@ -47,8 +48,8 @@ internal fun KeyboardLayoutCanvas(
     liveKeys: VirtualKeyboardOverlay?,
     modifier: Modifier = Modifier,
 ) {
-    val controls = liveKeys?.editableKeys(selectedLayer) ?: layout.layers
-        .filter { it.visible || it.id == selectedLayer }
+    val controls = layout.layers
+        .filter { it.id in editorLayers }
         .flatMap { layer -> layer.keys.map { layer.id to it } }
     val currentControls by rememberUpdatedState(controls)
     val currentKey by rememberUpdatedState(selectedKey)

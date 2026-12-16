@@ -214,7 +214,6 @@
     <string name="miuix_stream_mobile_signal">移动信号，%1$d 格，共 4 格</string>
     <string name="miuix_stream_mobile_signal_with_type">%1$s 移动信号，%2$d 格，共 4 格</string>
     <string name="miuix_stream_wifi_signal">Wi-Fi 信号，%1$d 格，共 3 格</string>
-    <string name="miuix_stream_wifi_signal_with_generation">Wi-Fi %1$d 信号，%2$d 格，共 3 格</string>
     <string name="miuix_stream_network_speed">网络速率 %1$s %2$s</string>
     <string-array name="miuix_stream_clock_periods">
         <item>半夜</item>
@@ -225,14 +224,12 @@
         <item>傍晚</item>
         <item>晚上</item>
     </string-array>
-    <string name="miuix_stream_traffic_receiving">正在下载</string>
-    <string name="miuix_stream_traffic_sending">正在上传</string>
-    <string name="miuix_stream_traffic_both">正在上传和下载</string>
     <string name="miuix_stream_airplane_mode">飞行模式</string>
     <string name="miuix_stream_battery">电量 %1$d%%</string>
     <string name="miuix_stream_battery_charging">电量 %1$d%%，正在充电</string>
     <string name="miuix_stream_keyboard">弹出键盘</string>
     <string name="miuix_stream_full_keyboard">全键盘</string>
+    <string name="miuix_stream_combo_keys">组合键</string>
     <string name="miuix_stream_keyboard_settings">键盘外观</string>
     <string name="miuix_stream_keyboard_height">高度 %1$d dp</string>
     <string name="miuix_stream_keyboard_transparency">透明度 %1$d%%</string>
@@ -425,4 +422,13 @@
     <string name="fps_edit">编辑</string>
     <string name="fps_delete">删除</string>
     <string name="settings_stream_profile">串流方案</string>
+    <string name="stream_sidebar_width">侧栏宽度</string>
+    <string name="stream_sidebar_side">侧栏位置</string>
+    <string name="stream_sidebar_left">左侧</string>
+    <string name="stream_sidebar_right">右侧</string>
+    <string name="combo_edit">编辑组合键</string>
+    <string name="combo_add">添加组合键</string>
+    <string name="combo_hint">长按拖动排序</string>
+    <string name="combo_remove">移除 %1$s</string>
+    <string name="combo_duplicate">组合键已存在</string>
 </resources>

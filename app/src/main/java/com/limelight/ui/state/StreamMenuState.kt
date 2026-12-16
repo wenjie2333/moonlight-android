@@ -14,7 +14,7 @@ import java.util.function.Predicate
 enum class StreamAction(val touchscreenMode: TouchscreenMode? = null) {
     Dismiss, Keyboard, VirtualKeyboard, EditVirtualKeyboard, Statistics, Controls, Disconnect,
     ControlLayout, MoveControls, ResizeControls, SaveControls,
-    MouseMode, Display, ApplyDisplay, FullKeyboard, Zoom, Appearance,
+    MouseMode, Display, ApplyDisplay, FullKeyboard, ComboKeys, Zoom, Appearance,
     NativeTouch(TouchscreenMode.NATIVE_TOUCH),
     TouchDirectMouse(TouchscreenMode.DIRECT_MOUSE),
     TouchTrackpad(TouchscreenMode.TRACKPAD),
@@ -27,14 +27,22 @@ enum class StreamAction(val touchscreenMode: TouchscreenMode? = null) {
 }
 
 internal enum class StreamMenuPage(val depth: Int) {
-    Main(0), ControlLayout(1), MouseMode(1), VirtualMouseSensitivity(2),
+    Main(0), ControlLayout(1), MouseMode(1), ComboKeys(1), EditCombos(2), VirtualMouseSensitivity(2),
     Display(1), Statistics(1), Appearance(1), EditOrder(1);
 
-    val parent get() = if (this == VirtualMouseSensitivity) MouseMode else Main
+    val parent get() = when (this) {
+        VirtualMouseSensitivity -> MouseMode
+        EditCombos -> ComboKeys
+        else -> Main
+    }
 }
 
 internal const val MENU_ORDER_KEY = "action_order"
 internal const val MENU_HIDDEN_KEY = "hidden_actions"
+internal const val MENU_LEFT_KEY = "sidebar_left"
+internal const val MENU_WIDTH_KEY = "sidebar_width_percent"
+internal const val DEFAULT_MENU_WIDTH = 40
+internal val menuWidthRange = 25..60
 internal const val MENU_TRANSPARENCY_KEY = "transparency"
 internal const val MENU_BLUR_AMOUNT_KEY = "blur_amount"
 internal val menuTransparencyRange = 0..80
@@ -112,7 +120,32 @@ internal fun orderedActions(saved: List<String>, available: List<StreamAction>):
 
 internal class StreamMenuPreferences(private val context: Context, private val input: PreferenceConfiguration?) {
     private val preferences = context.getSharedPreferences("stream_menu", Context.MODE_PRIVATE)
+    var combos by mutableStateOf(StreamCombos.decode(preferences.getString("key_combos", null)))
+        private set
+
+    fun saveCombos(updated: List<List<Int>>) {
+        preferences.edit { putString("key_combos", updated.joinToString(";") { it.joinToString(",") }) }
+        combos = updated
+    }
+
     private val legacyBlur = if (preferences.getBoolean("blur_enabled", false)) preferences.getInt("blur_strength", 40) else 0
+    var onLeft by mutableStateOf(preferences.getBoolean(MENU_LEFT_KEY, false))
+        private set
+
+    fun saveSide(left: Boolean) {
+        onLeft = left
+        preferences.edit { putBoolean(MENU_LEFT_KEY, left) }
+    }
+
+
+    var widthPercent by mutableIntStateOf(preferences.getInt(MENU_WIDTH_KEY, DEFAULT_MENU_WIDTH).coerceIn(menuWidthRange))
+        private set
+
+    fun saveWidth(percent: Int) {
+        widthPercent = percent.coerceIn(menuWidthRange)
+        preferences.edit { putInt(MENU_WIDTH_KEY, widthPercent) }
+    }
+
     var transparency by mutableIntStateOf(preferences.getInt(MENU_TRANSPARENCY_KEY, 0).coerceIn(menuTransparencyRange))
     var blurAmount by mutableIntStateOf(preferences.getInt(MENU_BLUR_AMOUNT_KEY, legacyBlur).coerceIn(menuBlurRange))
     var sensitivityX by mutableIntStateOf(input?.trackpadSensitivityX ?: PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY)

@@ -41,7 +41,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 internal fun LibraryTheme(activity: Activity, content: @Composable () -> Unit) {
     if (activity is PcView || activity is AppView || activity is AddComputerManually ||
         activity is StreamSettings || activity is BackupActivity || activity is CapabilityReportActivity ||
-        activity is AboutActivity
+        activity is AboutActivity || activity is com.limelight.ui.miuix.KeyboardLayoutEditorActivity
     ) {
         val options = LocalInterfaceOptions.current
         InterfaceTheme(options, options.mode.fixedDark ?: isSystemInDarkTheme(), content)
@@ -50,17 +50,9 @@ internal fun LibraryTheme(activity: Activity, content: @Composable () -> Unit) {
 
 @Composable
 internal fun ExpressiveHost(host: HostEntry, status: String) {
-    Surface(onClick = host::open, shape = RoundedCornerShape(20.dp),
-        color = if (LocalDark.current) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(start = 20.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(host.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = host::more) {
-                Icon(rememberSymbolPainter(MiuixIcons.Symbol.More), stringResource(R.string.miuix_more), Modifier.size(24.dp))
-            }
+    ExpressiveRow(host.name, status, onClick = host::open) {
+        IconButton(onClick = host::more) {
+            Icon(rememberSymbolPainter(MiuixIcons.Symbol.More), stringResource(R.string.miuix_more), Modifier.size(24.dp))
         }
     }
 }
@@ -125,10 +117,9 @@ internal fun ExpressiveActions(title: String, items: List<MenuAction>, close: ()
         TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) }
     }) {
         ExpressiveCard(Modifier) {
-            items.forEach { item ->
-                Surface(onClick = { close(); select(item) }, shape = RoundedCornerShape(4.dp),
-                    color = MaterialTheme.colorScheme.surface) {
-                    Text(item.title, Modifier.fillMaxWidth().padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+            items.forEachIndexed { index, item ->
+                GroupItem(index, items.size) {
+                    ExpressiveRow(item.title, null, onClick = { close(); select(item) })
                 }
             }
         }

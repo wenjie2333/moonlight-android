@@ -26,7 +26,7 @@ Moonlight Aura 是基于 [Moonlight Android](https://github.com/moonlight-stream
 | Miuix | 默认风格。可选择主题色或开启系统动态取色，支持顶栏渐进模糊。 |
 | Material 3 Expressive | 使用系统动态取色。已适配主机列表、添加与配对、游戏库与封面操作、设置与搜索、备份与恢复、能力检测和关于页面。 |
 
-串流侧栏和虚拟按键编辑器仍使用 Miuix。深色模式可选择浅色、深色或跟随系统。支持预测性返回的设备还可选择 Miuix 或 AOSP 返回动画。
+串流侧栏、二级页面和菜单编辑跟随界面风格，虚拟按键编辑器仍使用 Miuix。深色模式可选择浅色、深色或跟随系统。支持预测性返回的设备还可选择 Miuix 或 AOSP 返回动画。
 
 ## 串流与输入
 
@@ -69,9 +69,9 @@ cd moonlight-android
 
 APK 输出到 `app/build/outputs/apk/nonRoot/debug/`。安装 Debug 版后，可从应用列表打开「串流菜单测试」，无需连接主机即可操作侧栏。
 
-## 开发文档
+## 文档导航
 
-[构建与测试](docs/build-and-preview.md) · [串流与输入](docs/streaming.md) · [界面规范](docs/ui-guidelines.md) · [玻璃与渲染](docs/miuix-glass.md)
+[文档首页](docs/README.md) · [用户指南](docs/guide/README.md) · [构建与测试](docs/development/build-and-preview.md) · [串流与输入](docs/development/streaming.md) · [界面规范](docs/development/ui-guidelines.md) · [玻璃与渲染](docs/development/miuix-glass.md)
 
 ## 上游与许可证
 
