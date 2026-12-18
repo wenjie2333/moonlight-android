@@ -6,6 +6,7 @@ import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.preference.ListPreference
 import android.preference.Preference
+import android.preference.PreferenceCategory
 import android.preference.PreferenceGroup
 import android.preference.PreferenceScreen
 import android.preference.TwoStatePreference
@@ -73,7 +74,7 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
             PreferenceConfiguration.BITRATE_PREF_STRING, "checkbox_separate_mobile_bitrate",
             PreferenceConfiguration.MOBILE_BITRATE_PREF_STRING, "checkbox_adaptive_bitrate")
         val sections = screen?.children()?.mapNotNull { section ->
-            val group = section as? PreferenceGroup
+            val group = section as? PreferenceCategory
             val matches = if (group != null) {
                 group.children().filter {
                     (it.key in profileKeys && profile.contains(query, ignoreCase = true)) ||
@@ -82,7 +83,7 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
                             keyword.contains(query, ignoreCase = true)
                         })
                 }
-            } else listOf(section).filter { it.matches(query) }
+            } else listOf(section).filter { it.matches(query) || (it is PreferenceScreen && it.hasMatchingControls(query)) }
             matches.takeIf { it.isNotEmpty() }?.let { (if (group != null) group.title?.toString() else null) to it }
         }.orEmpty()
         val controls = sections.flatMap { it.second }.filter { it.key in profileKeys }
@@ -94,6 +95,10 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
 }
 
 private fun PreferenceGroup.children() = List(preferenceCount) { getPreference(it) }
+internal fun PreferenceScreen.hasMatchingControls(query: String) = children().any { section ->
+    section.matches(query) || (section is PreferenceCategory && section.children().any { it.matches(query) })
+}
+
 private fun Preference.matches(query: String) = query.isEmpty() ||
     title.toString().contains(query, ignoreCase = true) || summary?.contains(query, ignoreCase = true) == true
 

@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_input_controls">輸入與控制</string>
+    <string name="miuix_search_settings">搜尋設定</string>
+    <string name="miuix_no_matches">沒有符合的結果</string>
+    <string name="miuix_back">返回</string>
+    <string name="search_clear">清除搜尋</string>
+    <string name="settings_input_controls_summary">觸控、滑鼠、虛擬按鍵和手把</string>
+    <string name="miuix_keys_title">虛擬按鍵</string>
+    <string name="miuix_keys_summary">編輯螢幕按鍵或匯入 Zalith JSON</string>
     <string name="miuix_about">關於</string>
     <string name="miuix_about_source">檢視原始碼</string>
     <string name="miuix_about_upstream">上游專案</string>

@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.Icon as MaterialIcon
 import com.limelight.ui.expressive.ExpressiveHost
+import com.limelight.ui.expressive.ExpressiveTopBarAction
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppPage
@@ -90,9 +91,7 @@ object LibraryUi {
             title = stringResource(R.string.miuix_hosts),
             actions = {
                 if (LocalExpressive.current) {
-                    androidx.compose.material3.FilledTonalIconButton(onClick = settings::run, modifier = Modifier.padding(end = 12.dp)) {
-                        MaterialIcon(rememberSymbolPainter(MiuixIcons.Symbol.Settings), stringResource(R.string.miuix_settings), Modifier.size(24.dp))
-                    }
+                    ExpressiveTopBarAction(R.drawable.ms_settings, stringResource(R.string.miuix_settings), settings::run)
                 } else PageIcon(MiuixIcons.Symbol.Settings, stringResource(R.string.miuix_settings), settings::run)
             },
             floatingActionButton = {

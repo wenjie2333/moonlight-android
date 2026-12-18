@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_input_controls">输入与控制</string>
+    <string name="settings_input_controls_summary">触屏、鼠标、虚拟按键和手柄</string>
     <string name="miuix_about">关于</string>
     <string name="miuix_about_source">查看源码</string>
     <string name="miuix_about_upstream">上游项目</string>
@@ -159,6 +161,7 @@
     <string name="miuix_no_matches">没有匹配的结果</string>
     <string name="miuix_settings">设置</string>
     <string name="miuix_search_settings">搜索设置</string>
+    <string name="search_clear">清空搜索</string>
     <string name="miuix_dynamic_colors">动态取色</string>
     <string name="miuix_light_mode">浅色模式</string>
     <string name="miuix_dark_mode">深色模式</string>

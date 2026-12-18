@@ -5,6 +5,7 @@ import com.limelight.ui.expressive.GroupItem
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppSection
 import com.limelight.ui.expressive.ExpressiveRow
+import com.limelight.ui.expressive.ExpressiveTopBarAction
 import com.limelight.ui.components.AppCard
 import com.limelight.ui.components.AppPage
 
@@ -63,7 +64,8 @@ class CapabilityReportActivity : LocalizedActivity() {
                 scrollHaptics = true,
                 actions = {
                     report?.let { sections ->
-                        TopBarIconButton(MiuixIcons.Symbol.Copy, stringResource(R.string.miuix_cap_copy)) {
+                        val label = stringResource(R.string.miuix_cap_copy)
+                        val copyReport: () -> Unit = {
                             val text = sections.joinToString("\n\n") { section ->
                                 listOf(section.title).plus(section.rows.map { (label, value) -> "$label  $value" })
                                     .joinToString("\n")
@@ -71,6 +73,8 @@ class CapabilityReportActivity : LocalizedActivity() {
                             getSystemService(ClipboardManager::class.java)
                                 ?.setPrimaryClip(ClipData.newPlainText(title, text))
                         }
+                        if (LocalExpressive.current) ExpressiveTopBarAction(R.drawable.ms_content_copy, label, copyReport)
+                        else TopBarIconButton(MiuixIcons.Symbol.Copy, label, copyReport)
                     }
                 },
             ) { insets ->

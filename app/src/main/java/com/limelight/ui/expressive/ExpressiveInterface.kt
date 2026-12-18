@@ -5,6 +5,7 @@ package com.limelight.ui.expressive
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import android.os.SystemClock
+import androidx.annotation.DrawableRes
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalConfiguration
@@ -21,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +55,7 @@ internal fun ExpressivePage(
 ) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val colors = MaterialTheme.colorScheme
-    val background = if (LocalDark.current) colors.surface else colors.surfaceContainer
+    val background = colors.surfaceContainer
     val expanded = LocalConfiguration.current.screenHeightDp >= 500
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
@@ -91,6 +93,13 @@ internal fun ExpressivePage(
     )
 }
 
+@Composable
+internal fun ExpressiveTopBarAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.padding(end = 12.dp)) {
+        Icon(painterResource(icon), label, Modifier.size(24.dp))
+    }
+}
+
 private val LocalItemShapes = compositionLocalOf<ListItemShapes?> { null }
 
 @Composable
@@ -117,8 +126,11 @@ internal fun ExpressiveRow(
     val colors = MaterialTheme.colorScheme
     val sidebar = com.limelight.ui.miuix.LocalStreamSidebarCardOpacity.current != null
     val background = if (sidebar) com.limelight.ui.miuix.expressiveMenuColor()
-        else if (LocalDark.current) colors.surfaceContainer else colors.surface
-    val palette = ListItemDefaults.segmentedColors(containerColor = background)
+        else if (LocalDark.current) colors.surfaceBright else colors.surface
+    val palette = ListItemDefaults.segmentedColors(
+        containerColor = background,
+        disabledContainerColor = background,
+    )
     val shapes = LocalItemShapes.current ?: ListItemDefaults.segmentedShapes(index = 0, count = 1)
     val supporting: (@Composable () -> Unit)? = if (summary.isNullOrBlank()) null else ({ Text(summary) })
     when {
@@ -155,7 +167,6 @@ internal fun ExpressiveValue(value: String) {
         },
         textAlign = TextAlign.End,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

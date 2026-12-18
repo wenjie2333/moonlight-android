@@ -202,12 +202,6 @@ internal val LocalPageBackdrop = compositionLocalOf<Backdrop?> { null }
 
 @Composable
 internal fun TopBarIconButton(symbol: VariableSymbol, label: String, onClick: () -> Unit) {
-    if (LocalExpressive.current) {
-        androidx.compose.material3.IconButton(onClick = onClick) {
-            androidx.compose.material3.Icon(rememberSymbolPainter(symbol), label, Modifier.size(24.dp))
-        }
-        return
-    }
     var pressed by remember { mutableStateOf(false) }
     val overlay = GlassTopAppBarDefaults.buttonPressedOverlay()
     val pressProgress = animateFloatAsState(

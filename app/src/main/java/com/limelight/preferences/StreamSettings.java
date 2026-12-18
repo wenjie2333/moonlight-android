@@ -30,6 +30,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class StreamSettings extends LocalizedActivity {
+    public static final String INPUT_CONTROLS_KEY = "input_controls";
+    public static final String EXTRA_INPUT_QUERY = "input_query";
     private static final String SETTINGS_MODEL_TAG = "settings_model";
     private SettingsUi settingsUi;
     private int previousDisplayPixelCount;
@@ -216,12 +218,13 @@ public class StreamSettings extends LocalizedActivity {
 
             addPreferencesFromResource(R.xml.preferences);
             PreferenceScreen screen = getPreferenceScreen();
+            PreferenceScreen inputScreen = (PreferenceScreen) findPreference(INPUT_CONTROLS_KEY);
 
             // hide on-screen controls category on non touch screen devices
             if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_onscreen_controls");
-                screen.removePreference(category);
+                inputScreen.removePreference(category);
             }
 
             // NVIDIA SHIELD supports raw mouse input in pointer capture mode.
@@ -262,6 +265,12 @@ public class StreamSettings extends LocalizedActivity {
             else if (!((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl() ) {
                 // Remove the vibration strength selector of the device doesn't have amplitude control
                 category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
+            }
+
+            StreamSettings activity = (StreamSettings) getActivity();
+            if (activity.getIntent().hasExtra(EXTRA_INPUT_QUERY)) {
+                if (activity.settingsUi != null) activity.settingsUi.show(inputScreen);
+                return;
             }
 
             Display display = getActivity().getWindowManager().getDefaultDisplay();
@@ -466,7 +475,6 @@ public class StreamSettings extends LocalizedActivity {
                     return true;
                 }
             });
-            StreamSettings activity = (StreamSettings) getActivity();
             if (activity.settingsUi != null) activity.settingsUi.show(screen);
         }
     }

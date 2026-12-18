@@ -1,4 +1,15 @@
 <resources>
+    <string name="settings_input_controls">入力と操作</string>
+    <string name="miuix_search_settings">設定を検索</string>
+    <string name="miuix_no_matches">一致する項目はありません</string>
+    <string name="miuix_back">戻る</string>
+    <string name="search_clear">検索をクリア</string>
+    <string name="settings_input_controls_summary">タッチ、マウス、仮想ボタン、ゲームパッド</string>
+    <string name="category_input_settings">入力設定</string>
+    <string name="category_gamepad_settings">ゲームパッド設定</string>
+    <string name="miuix_keys_title">仮想ボタン</string>
+    <string name="miuix_keys_summary">ボタンの配置を編集、または Zalith JSON を読み込む</string>
+    <string name="miuix_cap_copy">コピー</string>
     <string name="stream_sidebar_width">サイドバーの幅</string>
     <string name="stream_sidebar_side">サイドバーの位置</string>
     <string name="stream_sidebar_left">左</string>

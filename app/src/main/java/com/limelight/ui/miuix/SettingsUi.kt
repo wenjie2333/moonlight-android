@@ -2,13 +2,12 @@
 
 package com.limelight.ui.miuix
 
+import com.limelight.ui.expressive.ExpressiveValue
 import com.limelight.ui.expressive.GroupItem
-
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppButton
 import com.limelight.ui.components.AppChoice
 import com.limelight.ui.components.AppDialog
-import com.limelight.ui.components.AppPage
 import com.limelight.ui.components.AppSearchList
 import com.limelight.ui.components.AppSection
 import com.limelight.ui.components.AppSetting
@@ -52,6 +51,7 @@ import com.limelight.preferences.ConfirmDeleteOscPreference
 import com.limelight.preferences.HdrLuminance
 import com.limelight.preferences.SeekBarPreference
 import com.limelight.preferences.StreamHdrMode
+import com.limelight.preferences.StreamSettings
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import com.limelight.ui.components.SettingText as Text
 import com.limelight.ui.components.SettingField as TextField
@@ -65,7 +65,12 @@ class SettingsUi(activity: ComponentActivity) {
         activity.showPage(onBackWithoutPreview = activity::finish, previewPreviousPage = true) {
             SettingsPage(
                 screen = screen,
+                inputQuery = activity.intent.getStringExtra(StreamSettings.EXTRA_INPUT_QUERY),
                 onBack = activity::finish,
+                openInputControls = { query ->
+                    activity.startActivity(Intent(activity, StreamSettings::class.java)
+                        .putExtra(StreamSettings.EXTRA_INPUT_QUERY, query))
+                },
                 openVirtualKeyboard = {
                     activity.startActivity(Intent(activity, KeyboardLayoutEditorActivity::class.java))
                 },
@@ -91,15 +96,17 @@ class SettingsUi(activity: ComponentActivity) {
 @Composable
 private fun SettingsPage(
     screen: PreferenceScreen?,
+    inputQuery: String?,
     onBack: () -> Unit,
+    openInputControls: (String) -> Unit,
     openInterfaceSettings: () -> Unit,
     openVirtualKeyboard: () -> Unit,
     openCapabilityReport: () -> Unit,
     openBackup: () -> Unit,
     openAbout: () -> Unit,
 ) {
-    var search by remember { mutableStateOf("") }
-    val query = search.trim()
+    val search = rememberTextFieldState(inputQuery.orEmpty())
+    val query = search.text.toString().trim()
     var picker by remember(screen) { mutableStateOf<Preference?>(null) }
     var customChoice by remember(screen) { mutableStateOf<ListPreference?>(null) }
     var calibratingHdr by remember(screen) { mutableStateOf(false) }
@@ -111,14 +118,14 @@ private fun SettingsPage(
     val hdrMode = remember(state, revision) { state.hdrMode }
     val hdrLuminance = remember(state, revision) { state.hdrLuminance }
     val groups = settingsSections(screen, revision, query)
-    AppPage(title = stringResource(R.string.miuix_settings), onBack = onBack, scrollHaptics = true) { insets ->
-        AppSearchList(
-            insets = insets,
-            label = stringResource(R.string.miuix_search_settings),
-            query = search,
-            onQueryChange = { search = it },
-            itemSpacing = 8.dp,
-        ) {
+    val pageTitle = if (inputQuery == null) R.string.miuix_settings else R.string.settings_input_controls
+    AppSearchList(
+        title = stringResource(pageTitle),
+        onBack = onBack,
+        label = stringResource(R.string.miuix_search_settings),
+        search = search,
+        itemSpacing = 8.dp,
+        content = {
             if (query.isNotEmpty() && groups.isEmpty()) item {
                 if (LocalExpressive.current) androidx.compose.material3.Text(stringResource(R.string.miuix_no_matches), Modifier.padding(16.dp))
                 else SmallTitle(stringResource(R.string.miuix_no_matches))
@@ -147,16 +154,22 @@ private fun SettingsPage(
                                     summary = preference.summary?.toString(),
                                     enabled = hdrMode != StreamHdrMode.SDR,
                                     endActions = {
-                                        Text(
+                                        PreferenceValue(
                                             stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                         )
                                     },
                                     onClick = { calibratingHdr = true },
                                 )
                                 INTERFACE_SETTINGS_KEY ->
                                     AppSetting(title = preference.title.toString().trim(), onClick = openInterfaceSettings)
+                                StreamSettings.INPUT_CONTROLS_KEY -> AppSetting(
+                                    title = preference.title.toString(),
+                                    summary = preference.summary?.toString(),
+                                    onClick = {
+                                        val input = preference as PreferenceScreen
+                                        openInputControls(query.takeIf { input.hasMatchingControls(it) }.orEmpty())
+                                    },
+                                )
                                 "miuix_backup" -> AppSetting(title = preference.title.toString(), onClick = openBackup)
                                 ABOUT_KEY ->
                                     AppSetting(title = preference.title.toString(), onClick = openAbout)
@@ -179,7 +192,8 @@ private fun SettingsPage(
                     }
                 }
             }
-        }
+        },
+    ) {
         when (val preference = picker) {
             is SeekBarPreference -> SliderDialog(preference) { picker = null }
             is ConfirmDeleteOscPreference -> AppDialog(
@@ -236,18 +250,24 @@ private fun SettingsRow(
             endActions = {
                 if (preference is SeekBarPreference) {
                     val value = remember(preference, revision) { preference.formatValue(preference.currentSetting) }
-                    val colors = MiuixTheme.colorScheme
-                    Text(
-                        text = value,
-                        style = MiuixTheme.textStyles.body2,
-                        color = if (preference.isEnabled) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant,
-                    )
+                    PreferenceValue(value, preference.isEnabled)
                 }
             },
             enabled = preference.isEnabled,
             onClick = onOpen,
         )
     }
+}
+
+@Composable
+private fun PreferenceValue(value: String, enabled: Boolean = true) {
+    if (LocalExpressive.current) return ExpressiveValue(value)
+    val colors = MiuixTheme.colorScheme
+    Text(
+        text = value,
+        style = MiuixTheme.textStyles.body2,
+        color = if (enabled) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant,
+    )
 }
 
 @Composable
