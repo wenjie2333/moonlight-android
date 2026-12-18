@@ -1,6 +1,6 @@
 # 构建、预览与验证
 
-当前版本为 `1.0`，内部版本号为 `316`。版本、包名和依赖以 [app/build.gradle](../../app/build.gradle) 为准。项目仅保留 `nonRoot` 变体，单个 APK 同时包含 `arm64-v8a` 和 `x86_64`。
+当前版本为 `1.0`，内部版本号为 `1`。版本、包名和依赖以 [app/build.gradle](../../app/build.gradle) 为准。项目仅保留 `nonRoot` 变体，单个 APK 同时包含 `arm64-v8a` 和 `x86_64`。
 
 ## 构建环境
 
@@ -21,8 +21,8 @@ git submodule update --init --recursive
 
 | 构建 | 包名 | `app/build/outputs/apk/` 下的产物 |
 | --- | --- | --- |
-| Debug | `com.limelight.miuix.debug` | `nonRoot/debug/app-nonRoot-debug.apk` |
-| Release | `com.limelight.miuix.unofficial` | `nonRoot/release/app-nonRoot-release-unsigned.apk` |
+| Debug | `com.limelight.aura.debug` | `nonRoot/debug/app-nonRoot-debug.apk` |
+| Release | `com.limelight.aura` | `nonRoot/release/app-nonRoot-release-unsigned.apk` |
 
 Release 默认未签名，安装前需要签名。两个包名不同，配对记录和偏好各自保存。验证覆盖升级时使用同一包名和签名，检查「设置 → 关于」中的版本及已有主机列表。
 
@@ -47,7 +47,7 @@ Release 默认未签名，安装前需要签名。两个包名不同，配对记
 $serial = 'emulator-5554'
 adb -s $serial install -r app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk
 adb -s $serial install -r app/build/outputs/apk/androidTest/nonRoot/debug/app-nonRoot-debug-androidTest.apk
-adb -s $serial shell am instrument -w com.limelight.miuix.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb -s $serial shell am instrument -w com.limelight.aura.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 手动验证见 [串流与输入](streaming.md)、[界面规范](ui-guidelines.md) 和 [玻璃与渲染](miuix-glass.md)。记录测试设备、系统版本、操作路径和实际结果，区分模拟事件与真实硬件测试。

@@ -4,7 +4,7 @@ Moonlight Aura 是基于 [Moonlight Android](https://github.com/moonlight-stream
 
 > **由 AI 编写**　Moonlight Aura 在上游项目基础上新增和修改的代码由 OpenAI 的 GPT 模型编写。
 
-**当前版本**　1.0（316）
+**当前版本**　1.0（内部版本号 1）
 
 **运行要求**　Android 12（API 31）或更新版本，`arm64-v8a` 或 `x86_64`。普通安装包无需 Root。
 
@@ -40,7 +40,7 @@ Moonlight Aura 是基于 [Moonlight Android](https://github.com/moonlight-stream
 
 ## 备份与恢复
 
-在「设置 → 备份与恢复」中分别管理应用设置和主机配对。换机时，若要同时迁移两者，请分别导出并在新设备上恢复这两个文件。
+新版使用独立包名 `com.limelight.aura`，可与旧版并存。换机或从旧版迁移时，在原应用的「设置 → 备份与恢复」中分别导出应用设置和主机配对，再在新应用中恢复这两个文件。
 
 | 备份文件 | 包含内容 | 恢复方式 |
 | --- | --- | --- |
