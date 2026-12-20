@@ -262,7 +262,7 @@ internal fun KeyboardDeletePreference(title: Int, onDelete: () -> Unit) {
     val label = stringResource(title)
     AppSetting(title = label, onClick = { show = true })
     if (show) AppDialog(show = true, title = label, onDismissRequest = { show = false }) {
-        DialogButtons(stringResource(R.string.miuix_keys_delete), { show = false; onDelete() },
+        DialogButtons(stringResource(R.string.action_delete), { show = false; onDelete() },
             stringResource(android.R.string.cancel), { show = false })
     }
 }

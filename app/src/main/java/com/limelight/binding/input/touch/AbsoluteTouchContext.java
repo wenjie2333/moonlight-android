@@ -15,7 +15,6 @@ public class AbsoluteTouchContext implements TouchContext {
     private int lastTouchUpX = 0;
     private int lastTouchUpY = 0;
     private long lastTouchUpTime = 0;
-    private int lastTouchLocationX = 0;
     private int lastTouchLocationY = 0;
     private boolean cancelled;
     private boolean confirmedLongPress;
@@ -104,7 +103,7 @@ public class AbsoluteTouchContext implements TouchContext {
             handler.removeCallbacks(leftButtonUpRunnable);
             leftButtonUpRunnable.run();
         }
-        lastTouchLocationX = lastTouchDownX = eventX;
+        lastTouchDownX = eventX;
         lastTouchLocationY = lastTouchDownY = eventY;
         lastTouchDownTime = eventTime;
         cancelled = confirmedTap = confirmedLongPress = false;
@@ -167,7 +166,7 @@ public class AbsoluteTouchContext implements TouchContext {
             }
         }
 
-        lastTouchLocationX = lastTouchUpX = eventX;
+        lastTouchUpX = eventX;
         lastTouchLocationY = lastTouchUpY = eventY;
         lastTouchUpTime = eventTime;
     }
@@ -230,7 +229,6 @@ public class AbsoluteTouchContext implements TouchContext {
             conn.sendMouseHighResScroll((short)((eventY - lastTouchLocationY) * SCROLL_SPEED_FACTOR));
         }
 
-        lastTouchLocationX = eventX;
         lastTouchLocationY = eventY;
 
         return true;

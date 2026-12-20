@@ -55,7 +55,7 @@ public class StreamSessionTest {
                 when(f.video.switchRenderTarget(any())).thenReturn(true);
                 f.session.enterBackground(true);
                 verify(f.audio).setMuted(mode != KEEP_AUDIO);
-                verify(f.video).notifyVideoBackground();
+                verify(f.video).setVideoOutputHidden(true);
                 f.session.surfaceDestroyed(f.holder);
                 verify(f.video).switchRenderTarget(null);
                 if (resumeFirst) f.session.resume(f.restored::add);
@@ -67,7 +67,6 @@ public class StreamSessionTest {
                 f.session.resume(f.restored::add);
                 verify(f.video).setVideoOutputHidden(false);
                 verify(f.audio, times(mode == KEEP_AUDIO ? 2 : 1)).setMuted(false);
-                verify(f.video).notifyVideoForeground();
                 assertEquals(List.of(true), f.restored);
                 assertTrue(f.lost.isEmpty());
                 verify(f.conn).start(f.audio, f.video, f.game);

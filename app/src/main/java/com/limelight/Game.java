@@ -15,6 +15,7 @@ import com.limelight.binding.input.virtual_keyboard.VirtualMouseBinding;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 import com.limelight.binding.video.PerfOverlayListener;
 import com.limelight.binding.video.PerformanceMetric;
+import com.limelight.nvstream.ConnectionStage;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
@@ -26,7 +27,6 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.PreferenceConfiguration.BackgroundStreamBehavior;
 import com.limelight.preferences.StreamDisplaySettings;
 import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode;
-import com.limelight.ui.GameGestures;
 import com.limelight.streaming.StreamConfigFactory;
 import com.limelight.streaming.StreamLaunchController;
 import com.limelight.streaming.StreamStatisticsReporter;
@@ -48,10 +48,10 @@ import com.limelight.streaming.StreamMenuController;
 import com.limelight.streaming.StreamPerformanceController;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamZoomGestureView;
+import com.limelight.ui.components.StreamConnectionScreen;
 import com.limelight.ui.state.StreamAction;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ShortcutHelper;
-import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
 import android.annotation.SuppressLint;
@@ -96,7 +96,7 @@ import java.util.Locale;
 
 public class Game extends LocalizedActivity implements
         OnGenericMotionListener, OnTouchListener, NvConnectionListener,
-        OnSystemUiVisibilityChangeListener, GameGestures, StreamView.InputCallbacks,
+        OnSystemUiVisibilityChangeListener, StreamView.InputCallbacks,
         PerfOverlayListener, View.OnKeyListener {
 
     private StreamTouchDispatcher touchInput;
@@ -120,7 +120,7 @@ public class Game extends LocalizedActivity implements
 
     private NvConnection conn;
 
-    private SpinnerDialog spinner;
+    private StreamConnectionScreen connectionScreen;
     private boolean displayedFailureDialog = false;
 
     private boolean resumed;
@@ -211,13 +211,7 @@ public class Game extends LocalizedActivity implements
         // Inflate the content
         setContentView(R.layout.activity_game);
 
-        // Start the spinner
-        if (retry.attempt() != 0) {
-            showReconnectSpinner(retry.attempt());
-        } else {
-            spinner = SpinnerDialog.displayDialog(this, getString(R.string.conn_establishing_title),
-                    getString(R.string.conn_establishing_msg), this::cancelConnection);
-        }
+        showConnectionScreen(retry.attempt());
 
         sessionSettings = StreamSessionSettings.restore(this, savedInstanceState, getIntent().getStringExtra(EXTRA_PC_UUID));
         prefConfig = sessionSettings.getPreferences();
@@ -346,7 +340,7 @@ public class Game extends LocalizedActivity implements
         StreamMouseButtons mouseButtons = new StreamMouseButtons(conn);
         touchInput = new StreamTouchDispatcher(conn, mouseButtons, streamView, prefConfig, mapper, this::toggleKeyboard);
 
-        controllerHandler = new ControllerHandler(this, conn, mouseButtons, this, prefConfig);
+        controllerHandler = new ControllerHandler(this, conn, mouseButtons, prefConfig);
         keyboardTranslator = new KeyboardTranslator() {
             @Override
             public void onInputDeviceRemoved(int deviceId) {
@@ -376,10 +370,7 @@ public class Game extends LocalizedActivity implements
         }
 
         if (!decoderRenderer.isAvcSupported()) {
-            if (spinner != null) {
-                spinner.dismiss();
-                spinner = null;
-            }
+            dismissConnectionScreen();
 
             // If we can't find an AVC decoder, we can't proceed
             Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title),
@@ -421,12 +412,11 @@ public class Game extends LocalizedActivity implements
         super.onMultiWindowModeChanged(isInMultiWindowMode);
 
         immersiveMode.setMultiWindow(isInMultiWindowMode);
-        if (isInMultiWindowMode) decoderRenderer.notifyVideoBackground();
-        else decoderRenderer.notifyVideoForeground();
     }
 
     @Override
     protected void onDestroy() {
+        dismissConnectionScreen();
         immersiveMode.dispose();
         retry.pause();
         stopConnection();
@@ -534,8 +524,7 @@ public class Game extends LocalizedActivity implements
         retainStreamForReturn();
 
         dismissStreamMenu();
-        SpinnerDialog.closeDialogs(this);
-        spinner = null;
+        dismissConnectionScreen();
         Dialog.closeDialogs();
 
         virtualInput.hideControls();
@@ -623,8 +612,7 @@ public class Game extends LocalizedActivity implements
         return keyboardInput != null && keyboardInput.handleKeyMultiple(event);
     }
 
-    @Override
-    public void toggleKeyboard() {
+    private void toggleKeyboard() {
         LimeLog.info("Toggling keyboard overlay");
         InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         inputManager.toggleSoftInput(0, 0);
@@ -842,18 +830,20 @@ public class Game extends LocalizedActivity implements
 
     @Override
     public void stageStarting(final String stage) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if (spinner != null) {
-                    spinner.setMessage(getResources().getString(R.string.conn_starting) + " " + stage);
-                }
+        runOnUiThread(() -> {
+            if (connectionScreen != null && session.isConnecting() && !retry.pending()) {
+                connectionScreen.setMessage(getString(R.string.conn_starting) + " " + stage);
             }
         });
     }
 
     @Override
-    public void stageComplete(String stage) {
+    public void stageComplete(ConnectionStage stage) {
+        runOnUiThread(() -> {
+            if (connectionScreen != null && session.isConnecting() && !retry.pending()) {
+                connectionScreen.advance(stage);
+            }
+        });
     }
 
     private void stopConnection() {
@@ -886,21 +876,25 @@ public class Game extends LocalizedActivity implements
         }
     }
 
-    private void showReconnectSpinner(int attempt) {
-        spinner = SpinnerDialog.displayDialog(this, getString(R.string.miuix_reconnecting_title),
-                getString(R.string.miuix_reconnect_attempt, attempt, StreamReconnectController.MAX_RECONNECT_ATTEMPTS), this::cancelConnection);
+    private void showConnectionScreen(int attempt) {
+        connectionScreen = new StreamConnectionScreen(this, getIntent().getStringExtra(EXTRA_PC_UUID),
+                getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID),
+                getString(attempt == 0 ? R.string.conn_establishing_title : R.string.miuix_reconnecting_title),
+                attempt == 0 ? getString(R.string.conn_establishing_msg) :
+                        getString(R.string.miuix_reconnect_attempt, attempt, StreamReconnectController.MAX_RECONNECT_ATTEMPTS),
+                this::cancelConnection);
     }
 
-    private void dismissConnectionSpinner() {
-        if (spinner != null) {
-            spinner.dismiss();
-            spinner = null;
+    private void dismissConnectionScreen() {
+        if (connectionScreen != null) {
+            connectionScreen.dismiss();
+            connectionScreen = null;
         }
     }
 
     private void scheduleReconnect() {
         retry.schedule(attempt -> {
-            if (spinner == null) showReconnectSpinner(attempt);
+            if (connectionScreen == null) showConnectionScreen(attempt);
         });
     }
 
@@ -908,7 +902,7 @@ public class Game extends LocalizedActivity implements
         // The old Activity loses its surface during recreation, even with background disconnect enabled.
         recreatingStream = true;
         retry.pause();
-        dismissConnectionSpinner();
+        dismissConnectionScreen();
         stopConnection();
         recreate();
     }
@@ -936,7 +930,7 @@ public class Game extends LocalizedActivity implements
             safeAudio = true;
             retryQuery = false;
             retry.retain(true);
-            dismissConnectionSpinner();
+            dismissConnectionScreen();
             stopConnection();
             scheduleReconnect();
         });
@@ -948,7 +942,7 @@ public class Game extends LocalizedActivity implements
             return false;
         }
         if (!retry.planRetry(session.isConnected(), streamStartedAt)) return false;
-        dismissConnectionSpinner();
+        dismissConnectionScreen();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         stopConnection();
         scheduleReconnect();
@@ -982,7 +976,7 @@ public class Game extends LocalizedActivity implements
                 return;
             }
             displayedFailureDialog = true;
-            dismissConnectionSpinner();
+            dismissConnectionScreen();
             connectionErrors.stageFailed(stage, portFlags, errorCode);
         });
     }
@@ -1001,7 +995,7 @@ public class Game extends LocalizedActivity implements
             displayedFailureDialog = true;
             LimeLog.severe("Connection terminated: " + errorCode);
             stopConnection();
-            dismissConnectionSpinner();
+            dismissConnectionScreen();
             if (errorCode == MoonBridge.ML_ERROR_GRACEFUL_TERMINATION) {
                 finish();
                 return;
@@ -1023,7 +1017,7 @@ public class Game extends LocalizedActivity implements
                 if (session.isStopped() || isFinishing() || isDestroyed()) {
                     return;
                 }
-                dismissConnectionSpinner();
+                dismissConnectionScreen();
                 retryQuery = false;
                 session.onConnected();
                 streamStartedAt = SystemClock.elapsedRealtime();

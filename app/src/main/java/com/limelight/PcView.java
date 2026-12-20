@@ -276,7 +276,7 @@ public class PcView extends LocalizedActivity {
             actions.add(new MenuAction(FULL_APP_LIST_ID, getString(R.string.pcview_menu_app_list)));
         }
         actions.add(new MenuAction(TEST_NETWORK_ID, getString(R.string.pcview_menu_test_network)));
-        actions.add(new MenuAction(VIEW_DETAILS_ID, getString(R.string.pcview_menu_details)));
+        actions.add(new MenuAction(VIEW_DETAILS_ID, getString(R.string.action_view_details)));
         actions.add(new MenuAction(DELETE_ID, getString(R.string.pcview_menu_delete_pc)));
         if (computer.state != ComputerDetails.State.ONLINE || computer.nvidiaServer) {
             actions.add(new MenuAction(GAMESTREAM_EOL_ID, getString(R.string.pcview_menu_eol)));
@@ -287,7 +287,7 @@ public class PcView extends LocalizedActivity {
 
     private void doPair(final ComputerDetails computer) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
+            Toast.makeText(PcView.this, getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
             return;
         }
         if (managerBinder == null) {

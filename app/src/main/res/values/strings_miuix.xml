@@ -9,7 +9,7 @@
     <string name="audio_passthrough">Audio passthrough</string>
     <string name="audio_passthrough_summary">Requires Foundation Sunshine, up to 5.1</string>
     <string name="audio_codec">Audio format</string>
-    <string name="audio_codec_auto">Automatic</string>
+    <string name="option_automatic">Automatic</string>
     <string name="audio_codec_opus">Opus (local decoding)</string>
     <string name="audio_buffer">Passthrough buffer</string>
     <string name="audio_buffer_low">Low latency · 8 KB</string>
@@ -331,7 +331,7 @@
     <string name="miuix_keys_edit_control">Edit the selected control</string>
     <string name="miuix_keys_discard_title">Discard unsaved changes?</string>
     <string name="miuix_keys_discard">Discard</string>
-    <string name="miuix_keys_delete">Delete</string>
+    <string name="action_delete">Delete</string>
     <string name="miuix_keys_label">Button label</string>
     <string name="miuix_keys_binding">Keyboard binding</string>
     <string name="miuix_keys_keyboard_main">Main keyboard</string>
@@ -425,7 +425,6 @@
     </string-array>
     <string name="miuix_stream_hdr_format">HDR format</string>
     <string name="miuix_stream_hdr_calibration">HDR calibration</string>
-    <string name="miuix_hdr_auto">Automatic</string>
     <string name="miuix_hdr_manual">Manual</string>
     <string name="miuix_hdr_peak_nits">Peak luminance (nits)</string>
     <string name="miuix_hdr_full_nits">Full-screen luminance (nits)</string>
@@ -466,7 +465,6 @@
     <string name="fps_add">Add and use</string>
     <string name="fps_save">Save and use</string>
     <string name="fps_edit">Edit</string>
-    <string name="fps_delete">Delete</string>
     <string name="settings_stream_profile">Stream profile</string>
     <string name="stream_sidebar_width">Sidebar width</string>
     <string name="stream_sidebar_side">Sidebar position</string>

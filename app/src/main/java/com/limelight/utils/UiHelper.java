@@ -13,7 +13,6 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 
-import com.limelight.Game;
 import com.limelight.R;
 import com.limelight.ui.miuix.MiuixPopups;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -53,21 +52,6 @@ public class UiHelper {
 
     public static void notifyStreamEnded(Context context) {
         setGameModeStatus(context, false, false);
-    }
-
-    public static void applyStatusBarPadding(View view) {
-        // This applies the padding that we omitted in notifyNewRootView() on Q
-        view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            @Override
-            public WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
-                view.setPadding(view.getPaddingLeft(),
-                        view.getPaddingTop(),
-                        view.getPaddingRight(),
-                        windowInsets.getTappableElementInsets().bottom);
-                return windowInsets;
-            }
-        });
-        view.requestApplyInsets();
     }
 
     public static void notifyNewRootView(final Activity activity)

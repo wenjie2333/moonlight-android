@@ -28,12 +28,16 @@ public class MemoryAssetLoader {
     };
     private static final ConcurrentHashMap<String, SoftReference<ScaledBitmap>> evictionCache = new ConcurrentHashMap<>();
 
-    private static String constructKey(CachedAppAssetLoader.LoaderTuple tuple) {
-        return tuple.computer.uuid+"-"+tuple.app.getAppId();
+    private static String constructKey(String computerUuid, int appId) {
+        return computerUuid + "-" + appId;
+    }
+
+    public static ScaledBitmap peekCover(String computerUuid, int appId) {
+        return memoryCache.get(constructKey(computerUuid, appId));
     }
 
     public ScaledBitmap loadBitmapFromCache(CachedAppAssetLoader.LoaderTuple tuple) {
-        final String key = constructKey(tuple);
+        final String key = constructKey(tuple.computer.uuid, tuple.app.getAppId());
 
         ScaledBitmap bmp = memoryCache.get(key);
         if (bmp != null) {
@@ -63,7 +67,7 @@ public class MemoryAssetLoader {
     }
 
     public void populateCache(CachedAppAssetLoader.LoaderTuple tuple, ScaledBitmap bitmap) {
-        memoryCache.put(constructKey(tuple), bitmap);
+        memoryCache.put(constructKey(tuple.computer.uuid, tuple.app.getAppId()), bitmap);
     }
 
     public void clearCache() {

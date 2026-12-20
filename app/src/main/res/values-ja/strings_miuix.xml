@@ -8,7 +8,7 @@
     <string name="audio_passthrough">音声パススルー</string>
     <string name="audio_passthrough_summary">Foundation Sunshine が必要です（最大 5.1ch）</string>
     <string name="audio_codec">音声形式</string>
-    <string name="audio_codec_auto">自動</string>
+    <string name="option_automatic">自動</string>
     <string name="audio_codec_opus">Opus（端末でデコード）</string>
     <string name="audio_buffer">パススルーバッファ</string>
     <string name="audio_buffer_low">低遅延 · 8 KB</string>

@@ -80,6 +80,7 @@ android {
             resValue "string", "app_label", "Moonlight Aura"
 
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

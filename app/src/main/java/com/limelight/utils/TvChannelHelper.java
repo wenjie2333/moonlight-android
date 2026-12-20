@@ -1,7 +1,6 @@
 package com.limelight.utils;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -284,11 +283,6 @@ public class TvChannelHelper {
 
         public PreviewProgramBuilder setIntent(Intent intent) {
             mValues.put(TvContract.PreviewPrograms.COLUMN_INTENT_URI, toUriString(intent));
-            return this;
-        }
-
-        public PreviewProgramBuilder setIntentUri(Uri uri) {
-            mValues.put(TvContract.PreviewPrograms.COLUMN_INTENT_URI, toValueString(uri));
             return this;
         }
 

@@ -67,8 +67,8 @@ class Ac3Iec61937Packetizer {
     }
 
     companion object {
-        const val SAMPLES_PER_FRAME = 1536
-        const val BURST_BYTES = 6144
+        private const val SAMPLES_PER_FRAME = 1536
+        const val BURST_BYTES = SAMPLES_PER_FRAME * 4
         fun frameSize(header: ByteArray): Int {
             val code = header[4].toInt() and 255
             val bsid = (header[5].toInt() and 255) ushr 3

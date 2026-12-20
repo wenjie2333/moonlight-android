@@ -340,6 +340,20 @@ object MiuixPopups {
         }
     }.apply { setCancelable(dismissible) }
 
+    @JvmStatic
+    fun progress(activity: Activity, title: String, message: String): Dialog = show(activity) {
+        if (LocalExpressive.current) {
+            ExpressiveProgress(title, message)
+            return@show
+        }
+        AppDialog(show = true, title = title, onDismissRequest = {}) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+                Text(message, Modifier.weight(1f))
+            }
+        }
+    }.apply { setCancelable(false) }
+
     internal fun show(
         activity: Activity,
         onDismiss: Runnable? = null,
@@ -388,34 +402,5 @@ private fun Modifier.clipMenuPanelToSafeHeight(): Modifier {
         if (clipTop < clipBottom) {
             clipRect(top = clipTop, bottom = clipBottom) { this@drawWithContent.drawContent() }
         }
-    }
-}
-
-class MiuixProgress(activity: Activity, title: String, initialMessage: String, onCancel: Runnable?) {
-    private val message = mutableStateOf(initialMessage)
-    val dialog: Dialog = MiuixPopups.show(activity) { close ->
-        val cancel = { if (onCancel != null) { close(); onCancel.run() } }
-        if (LocalExpressive.current) {
-            ExpressiveProgress(title, message.value, if (onCancel != null) cancel else null)
-            return@show
-        }
-        AppDialog(show = true, title = title, onDismissRequest = cancel) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text(message.value, Modifier.weight(1f))
-                }
-                if (onCancel != null) {
-                    AppButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }.apply {
-        setCancelable(onCancel != null)
-        setOnCancelListener { onCancel?.run() }
-    }
-
-    fun update(text: String) {
-        message.value = text
     }
 }

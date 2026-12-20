@@ -167,7 +167,7 @@ private fun SettingsPage(
                                     enabled = hdrMode != StreamHdrMode.SDR,
                                     endActions = {
                                         PreferenceValue(
-                                            stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
+                                            stringResource(if (hdrLuminance == null) R.string.option_automatic else R.string.miuix_hdr_manual),
                                             enabled = hdrMode != StreamHdrMode.SDR,
                                         )
                                     },
@@ -344,7 +344,7 @@ private fun FrameRateDialog(preference: ListPreference, close: () -> Unit) {
                             editing = rate
                             input.edit { replace(0, length, rate.toString()) }
                         })
-                        AppButton(stringResource(R.string.fps_delete), {
+                        AppButton(stringResource(R.string.action_delete), {
                             if (preference.value == rate.toString()) preference.selectValue("60")
                             CustomFrameRates.write(preference.sharedPreferences, rates - rate)
                             close()

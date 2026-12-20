@@ -43,7 +43,6 @@ import com.limelight.binding.input.virtual_keyboard.KeySize
 import com.limelight.binding.input.virtual_keyboard.KeyStick
 import com.limelight.binding.input.virtual_keyboard.KeyStyle
 import com.limelight.binding.input.virtual_keyboard.MaxKeyboardControls
-import com.limelight.binding.input.virtual_keyboard.MaxKeyboardLayers
 import com.limelight.binding.input.virtual_keyboard.VirtualKey
 import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay
 import top.yukonga.miuix.kmp.basic.Card
@@ -299,7 +298,7 @@ internal class KeyboardEditorSession(
                         )
                     }
                     DialogButtons(
-                        positive = if (selectionSize == 0) stringResource(R.string.miuix_keys_delete)
+                        positive = if (selectionSize == 0) stringResource(R.string.action_delete)
                             else pluralStringResource(R.plurals.miuix_keys_delete_selected_layers, selectionSize, selectionSize),
                         onPositive = {
                             show = false

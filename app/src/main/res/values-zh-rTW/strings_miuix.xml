@@ -9,7 +9,7 @@
     <string name="audio_passthrough">音訊直通</string>
     <string name="audio_passthrough_summary">需 Foundation Sunshine，最高支援 5.1</string>
     <string name="audio_codec">音訊格式</string>
-    <string name="audio_codec_auto">自動</string>
+    <string name="option_automatic">自動</string>
     <string name="audio_codec_opus">Opus（本機解碼）</string>
     <string name="audio_buffer">直通緩衝區</string>
     <string name="audio_buffer_low">低延遲 · 8 KB</string>
@@ -165,7 +165,6 @@
     </string-array>
     <string name="miuix_stream_hdr_format">HDR 格式</string>
     <string name="miuix_stream_hdr_calibration">HDR 校準</string>
-    <string name="miuix_hdr_auto">自動</string>
     <string name="miuix_hdr_manual">手動</string>
     <string name="miuix_hdr_peak_nits">峰值亮度（nit）</string>
     <string name="miuix_hdr_full_nits">全螢幕亮度（nit）</string>
@@ -184,7 +183,6 @@
     <string name="fps_add">新增並使用</string>
     <string name="fps_save">儲存並使用</string>
     <string name="fps_edit">編輯</string>
-    <string name="fps_delete">刪除</string>
     <string name="stream_sidebar_width">側欄寬度</string>
     <string name="stream_sidebar_side">側欄位置</string>
     <string name="stream_sidebar_left">左側</string>

@@ -77,7 +77,7 @@
     <string name="miuix_keys_create_layout">建立配置</string>
     <string name="miuix_keys_dead_zone">搖桿死區</string>
     <string name="miuix_keys_default">WASD 範本</string>
-    <string name="miuix_keys_delete">刪除</string>
+    <string name="action_delete">刪除</string>
     <string name="miuix_keys_delete_control">刪除控制項</string>
     <string name="miuix_keys_delete_layer">刪除圖層</string>
     <string name="miuix_keys_diagonal_hint">留空時會組合兩個方向的按鍵。</string>

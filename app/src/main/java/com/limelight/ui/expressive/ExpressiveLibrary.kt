@@ -24,10 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.limelight.AppView
+import com.limelight.Game
 import com.limelight.PcView
+import com.limelight.ShortcutTrampoline
 import com.limelight.R
 import com.limelight.preferences.AddComputerManually
 import com.limelight.ui.miuix.LocalInterfaceOptions
@@ -39,7 +40,8 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 @Composable
 internal fun LibraryTheme(activity: Activity, content: @Composable () -> Unit) {
-    if (activity is PcView || activity is AppView || activity is AddComputerManually ||
+    if (activity is Game || activity is ShortcutTrampoline || activity is PcView || activity is AppView ||
+        activity is AddComputerManually ||
         activity is StreamSettings || activity is BackupActivity || activity is CapabilityReportActivity ||
         activity is AboutActivity || activity is com.limelight.ui.miuix.KeyboardLayoutEditorActivity
     ) {
@@ -137,12 +139,20 @@ internal fun ExpressiveMessage(title: String, message: String, dismiss: () -> Un
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ExpressiveProgress(title: String, message: String, cancel: (() -> Unit)?) {
-    LibraryPanel(title, cancel, actions = {
-        if (cancel != null) TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
-    }) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun ExpressiveProgress(title: String, message: String) {
+    LibraryPanel(title, null, actions = {}) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            LoadingIndicator(
+                modifier = Modifier.size(48.dp),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

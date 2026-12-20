@@ -275,7 +275,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
             }
             if (confirmRemoval) AppDialog(show = true, title = stringResource(R.string.miuix_keys_remove_layout),
                 onDismissRequest = { confirmRemoval = false }) {
-                DialogButtons(stringResource(R.string.miuix_keys_delete), {
+                DialogButtons(stringResource(R.string.action_delete), {
                     val removedId = layoutId
                     if (savedLayouts.any { it.id == removedId } && !store.remove(removedId)) {
                         report(R.string.miuix_keys_store_unreadable)

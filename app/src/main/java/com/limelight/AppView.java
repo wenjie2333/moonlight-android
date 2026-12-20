@@ -22,7 +22,6 @@ import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
-import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
 import com.limelight.utils.LocalizedActivity;
@@ -307,7 +306,6 @@ public class AppView extends LocalizedActivity {
         if (appGridAdapter != null) appGridAdapter.close();
         super.onDestroy();
 
-        SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
     }
 
@@ -350,7 +348,7 @@ public class AppView extends LocalizedActivity {
             actions.add(new MenuAction(HIDE_APP_ID,
                     getString(app.isHidden ? R.string.miuix_show_app : R.string.applist_menu_hide_app)));
         }
-        actions.add(new MenuAction(VIEW_DETAILS_ID, getString(R.string.applist_menu_details)));
+        actions.add(new MenuAction(VIEW_DETAILS_ID, getString(R.string.action_view_details)));
         if (art != null) {
             actions.add(new MenuAction(CREATE_SHORTCUT_ID, getString(R.string.applist_menu_scut)));
         }

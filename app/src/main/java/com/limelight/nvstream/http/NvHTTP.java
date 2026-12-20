@@ -1,7 +1,5 @@
 package com.limelight.nvstream.http;
 
-import android.os.Build;
-
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,8 +33,6 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509KeyManager;
@@ -541,24 +537,9 @@ public class NvHTTP {
                 PairState.PAIRED : PairState.NOT_PAIRED;
     }
     
-    public long getMaxLumaPixelsH264(String serverInfo) throws XmlPullParserException, IOException {
-        // MaxLumaPixelsH264 wasn't present on old GFE versions
-        String str = getXmlString(serverInfo, "MaxLumaPixelsH264", false);
-        if (str != null) {
-            return Long.parseLong(str);
-        } else {
-            return 0;
-        }
-    }
-    
-    public long getMaxLumaPixelsHEVC(String serverInfo) throws XmlPullParserException, IOException {
-        // MaxLumaPixelsHEVC wasn't present on old GFE versions
-        String str = getXmlString(serverInfo, "MaxLumaPixelsHEVC", false);
-        if (str != null) {
-            return Long.parseLong(str);
-        } else {
-            return 0;
-        }
+    public boolean isFoundationSunshine(String serverInfo) throws XmlPullParserException, IOException {
+        String capabilityVersion = getXmlString(serverInfo, "FsCapabilityVersion", false);
+        return capabilityVersion != null && !capabilityVersion.isBlank() && !capabilityVersion.equals("0");
     }
 
     // Possible meaning of bits
@@ -569,11 +550,6 @@ public class NvHTTP {
     // Bit 9: HEVC Main10
     // Bit 10: HEVC Main10 4:4:4
     // Bit 11: ???
-    public boolean isFoundationSunshine(String serverInfo) throws XmlPullParserException, IOException {
-        String capabilityVersion = getXmlString(serverInfo, "FsCapabilityVersion", false);
-        return capabilityVersion != null && !capabilityVersion.isBlank() && !capabilityVersion.equals("0");
-    }
-
     public long getServerCodecModeSupport(String serverInfo) throws XmlPullParserException, IOException {
         // ServerCodecModeSupport wasn't present on old GFE versions
         String str = getXmlString(serverInfo, "ServerCodecModeSupport", false);
@@ -584,11 +560,6 @@ public class NvHTTP {
         }
     }
     
-    public String getGpuType(String serverInfo) throws XmlPullParserException, IOException {
-        // ServerCodecModeSupport wasn't present on old GFE versions
-        return getXmlString(serverInfo, "gputype", false);
-    }
-
     public String getGfeVersion(String serverInfo) throws XmlPullParserException, IOException {
         // ServerCodecModeSupport wasn't present on old GFE versions
         return getXmlString(serverInfo, "GfeVersion", false);
@@ -643,28 +614,10 @@ public class NvHTTP {
     }
 
     /**
-     * Get an app by ID
-     * @param appId The ID of the app
-     * @see #getAppByName(String) for alternative.
-     * @return app details, or null if no app with that ID exists
-     */
-    public NvApp getAppById(int appId) throws IOException, XmlPullParserException {
-        LinkedList<NvApp> appList = getAppList();
-        for (NvApp appFromList : appList) {
-            if (appFromList.getAppId() == appId) {
-                return appFromList;
-            }
-        }
-        return null;
-    }
-
-    /**
      * Get an app by name
      * NOTE: It is perfectly valid for multiple apps to have the same name,
      * this function will only return the first one it finds.
-     * Consider using getAppById instead.
      * @param appName The name of the app
-     * @see #getAppById(int) for alternative.
      * @return app details, or null if no app with that name exists
      */
     public NvApp getAppByName(String appName) throws IOException, XmlPullParserException {

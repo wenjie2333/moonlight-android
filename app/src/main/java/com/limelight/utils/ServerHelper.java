@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.widget.Toast;
 
+import androidx.activity.ComponentActivity;
+
 import com.limelight.AppView;
 import com.limelight.Game;
 import com.limelight.R;
@@ -77,20 +79,19 @@ public class ServerHelper {
     public static void doStart(Activity parent, NvApp app, ComputerDetails computer,
                                ComputerManagerService.ComputerManagerBinder managerBinder) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
-            Toast.makeText(parent, parent.getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
+            Toast.makeText(parent, parent.getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
             return;
         }
         parent.startActivity(createStartIntent(parent, app, computer, managerBinder));
     }
 
-    public static void doNetworkTest(final Activity parent) {
+    public static void doNetworkTest(final ComponentActivity parent) {
         new Thread(new Runnable() {
             @Override
             public void run() {
                 SpinnerDialog spinnerDialog = SpinnerDialog.displayDialog(parent,
                         parent.getResources().getString(R.string.nettest_title_waiting),
-                        parent.getResources().getString(R.string.nettest_text_waiting),
-                        false);
+                        parent.getResources().getString(R.string.nettest_text_waiting));
 
                 int ret = MoonBridge.testClientConnectivity(CONNECTION_TEST_SERVER, 443, MoonBridge.ML_PORT_FLAG_ALL);
                 spinnerDialog.dismiss();

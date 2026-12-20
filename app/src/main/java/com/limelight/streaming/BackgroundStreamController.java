@@ -28,7 +28,6 @@ public final class BackgroundStreamController {
         restoreInputAfterBackground = restoreInput;
         streamInBackground = true;
         decoderRenderer.setVideoOutputHidden(true);
-        decoderRenderer.notifyVideoBackground();
         audioRenderer.setMuted(behavior != BackgroundStreamBehavior.KEEP_AUDIO);
     }
 
@@ -39,7 +38,6 @@ public final class BackgroundStreamController {
         if (!connected) return;
         audioRenderer.setMuted(false);
         decoderRenderer.setVideoOutputHidden(!surfaceCreated);
-        decoderRenderer.notifyVideoForeground();
         restoreInput.accept(restoreInputAfterBackground);
     }
 

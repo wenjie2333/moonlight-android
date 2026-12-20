@@ -14,10 +14,9 @@
     <string name="pcview_menu_pair_pc"> 和电脑配对 </string>
     <string name="pcview_menu_send_wol"> 发送 Wake-On-LAN 请求 </string>
     <string name="pcview_menu_delete_pc"> 删除电脑 </string>
-    <string name="pcview_menu_details"> 查看详情 </string>
+    <string name="action_view_details"> 查看详情 </string>
     <!-- Pair messages -->
     <string name="pairing"> 配对中…… </string>
-    <string name="pair_pc_offline"> 电脑离线中 </string>
     <string name="pair_pc_ingame">电脑正在游戏中，在配对之前你必须先退出游戏。</string>
     <string name="pair_pairing_title"> 配对中 </string>
     <string name="pair_pairing_msg"> 请在目标电脑上输入以下PIN码： </string>
@@ -65,7 +64,6 @@
     <string name="applist_menu_resume"> 恢复串流 </string>
     <string name="applist_menu_quit"> 退出串流 </string>
     <string name="applist_menu_quit_and_start"> 退出当前游戏并开始这个游戏 </string>
-    <string name="applist_menu_details"> 查看详情 </string>
     <string name="applist_menu_scut"> 创建快捷方式 </string>
     <string name="applist_quit_app"> 退出中 </string>
     <string name="applist_quit_success"> 成功退出串流 </string>

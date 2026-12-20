@@ -44,7 +44,6 @@ import com.limelight.nvstream.input.ControllerPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.ui.GameGestures;
 import com.limelight.utils.Vector2d;
 
 import org.cgutman.shieldcontrollerextensions.SceChargingState;
@@ -115,7 +114,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Activity activityContext;
     private final double stickDeadzone;
     private final InputDeviceContext defaultContext = new InputDeviceContext();
-    private final GameGestures gestures;
     private final InputManager inputManager;
     private final Vibrator deviceVibrator;
     private final VibratorManager deviceVibratorManager;
@@ -124,7 +122,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Handler mainThreadHandler;
     private final HandlerThread backgroundHandlerThread;
     private final Handler backgroundThreadHandler;
-    private boolean hasGameController;
     private boolean stopped = false;
     private volatile boolean streamInputSuspended;
     private volatile boolean onScreenControllerEnabled;
@@ -132,11 +129,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
 
-    public ControllerHandler(Activity activityContext, NvConnection conn, StreamMouseButtons mouseButtons, GameGestures gestures, PreferenceConfiguration prefConfig) {
+    public ControllerHandler(Activity activityContext, NvConnection conn, StreamMouseButtons mouseButtons, PreferenceConfiguration prefConfig) {
         this.activityContext = activityContext;
         this.conn = conn;
         this.mouseButtons = mouseButtons;
-        this.gestures = gestures;
         this.prefConfig = prefConfig;
         this.onScreenControllerEnabled = prefConfig.onscreenController;
 		
@@ -157,24 +153,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         this.sceManager.start();
 
         int deadzonePercentage = prefConfig.deadzonePercentage;
-
-        int[] ids = InputDevice.getDeviceIds();
-        for (int id : ids) {
-            InputDevice dev = InputDevice.getDevice(id);
-            if (dev == null) {
-                // This device was removed during enumeration
-                continue;
-            }
-            if ((dev.getSources() & InputDevice.SOURCE_JOYSTICK) != 0 ||
-                    (dev.getSources() & InputDevice.SOURCE_GAMEPAD) != 0) {
-                // This looks like a gamepad, but we'll check X and Y to be sure
-                if (getMotionRangeForJoystickAxis(dev, MotionEvent.AXIS_X) != null &&
-                    getMotionRangeForJoystickAxis(dev, MotionEvent.AXIS_Y) != null) {
-                    // This is a gamepad
-                    hasGameController = true;
-                }
-            }
-        }
 
         // 1% is the lowest possible deadzone we support
         if (deadzonePercentage <= 0) {
@@ -746,8 +724,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         context.leftStickYAxis = MotionEvent.AXIS_Y;
         if (getMotionRangeForJoystickAxis(dev, context.leftStickXAxis) != null &&
                 getMotionRangeForJoystickAxis(dev, context.leftStickYAxis) != null) {
-            // This is a gamepad
-            hasGameController = true;
             context.hasJoystickAxes = true;
         }
 

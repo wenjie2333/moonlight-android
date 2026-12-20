@@ -6,6 +6,7 @@ import android.preference.PreferenceManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
 import android.view.KeyEvent
+import android.view.inspector.WindowInspector
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.binding.audio.AudioSettings
@@ -16,6 +17,7 @@ import com.limelight.preferences.StreamDisplaySettings
 import com.limelight.preferences.StreamSettings
 import com.limelight.streaming.StreamSessionSettings
 import com.limelight.ui.miuix.*
+import com.limelight.utils.SpinnerDialog
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -71,6 +73,26 @@ class InterfaceParityDeviceTest {
         await("return to ${parent.javaClass.simpleName}") { parent.hasWindowFocus() && !parent.isFinishing }
     }
 
+    private fun checkHostLookup(add: AddComputerManually) {
+        val title = add.getString(R.string.title_add_pc)
+        val message = add.getString(R.string.msg_add_pc)
+        await("add PC") { find(title) != null }
+        // Both windows have the same title. Wait for focus to return before sending Back.
+        val form = WindowInspector.getGlobalWindowViews().toList()
+        fun formFocused() = form.any { it.hasWindowFocus() }
+        await("host form focus") { formFocused() }
+        val progress = SpinnerDialog.displayDialog(add, title, message)
+        try {
+            await("lookup progress focus") { !formFocused() && find(message) != null }
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            ui.waitForIdle(200, 1500)
+            assertNotNull("Back must not cancel a pending host lookup", find(message))
+        } finally {
+            progress.dismiss()
+        }
+        await("return to add PC") { formFocused() && find(message) == null && find(title) != null }
+    }
+
     private fun streamValues() = PreferenceConfiguration.readPreferences(context).run {
         listOf(width, height, fps, bitrate, mobileBitrate, separateMobileBitrate, adaptiveBitrate, hdrMode)
     }
@@ -80,8 +102,10 @@ class InterfaceParityDeviceTest {
     }
 
     private fun scrollForward() {
-        nodes(ui.rootInActiveWindow).filter { it.isVisibleToUser && it.isScrollable }
-            .any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+        for (node in nodes(ui.rootInActiveWindow)) {
+            if (node.isVisibleToUser && node.isScrollable &&
+                node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
+        }
         Thread.sleep(330)
     }
 
@@ -300,9 +324,7 @@ class InterfaceParityDeviceTest {
                     back(settings)
                     android.util.Log.i("AuraParity", "$style ${type.simpleName} OK")
                 }
-                val add = open(AddComputerManually::class.java, settings)
-                await("add PC") { find(add.getString(R.string.title_add_pc)) != null }
-                Thread.sleep(400)
+                checkHostLookup(open(AddComputerManually::class.java, settings) as AddComputerManually)
                 back(settings)
                 val current = hosts()
                 assertEquals(savedHosts.keys, current.keys)

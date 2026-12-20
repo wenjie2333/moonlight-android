@@ -57,7 +57,7 @@
         <item>714</item>
     </string-array>
     <string-array name="audio_codec_names">
-        <item>@string/audio_codec_auto</item>
+        <item>@string/option_automatic</item>
         <item>PCM 16-bit</item>
         <item>AC-3</item>
         <item>E-AC-3</item>

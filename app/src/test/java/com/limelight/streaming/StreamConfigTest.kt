@@ -1,5 +1,6 @@
 package com.limelight.streaming
 
+import com.limelight.nvstream.ConnectionStage
 import com.limelight.nvstream.jni.MoonBridge.*
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceConfiguration.*
@@ -8,6 +9,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StreamConfigTest {
+    @Test fun connectionProgressIncludesLaunchAndAllNativeStages() {
+        assertEquals(0f, ConnectionStage.WAITING.progress, 0f)
+        assertNull(ConnectionStage.fromNative(0))
+        assertEquals(ConnectionStage.PLATFORM_INIT, ConnectionStage.fromNative(1))
+        assertEquals(ConnectionStage.RTSP_HANDSHAKE, ConnectionStage.fromNative(4))
+        var previous = ConnectionStage.APP_READY.progress
+        for (id in 1..11) {
+            val next = requireNotNull(ConnectionStage.fromNative(id)).progress
+            assertTrue(next > previous && next <= 1f)
+            previous = next
+        }
+        assertEquals(1f, previous, 0f)
+        assertNull(ConnectionStage.fromNative(12))
+    }
+
     @Test fun changingResolutionSourceDoesNotDependOnDimensions() {
         for (before in ResolutionSource.values()) for (after in ResolutionSource.values()) {
             val config = PreferenceConfiguration()

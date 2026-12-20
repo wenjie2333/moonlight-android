@@ -9,7 +9,7 @@
     <string name="audio_passthrough">音频直通</string>
     <string name="audio_passthrough_summary">需 Foundation Sunshine，最高支持 5.1</string>
     <string name="audio_codec">音频格式</string>
-    <string name="audio_codec_auto">自动</string>
+    <string name="option_automatic">自动</string>
     <string name="audio_codec_opus">Opus（本地解码）</string>
     <string name="audio_buffer">直通缓冲区</string>
     <string name="audio_buffer_low">低延迟 · 8 KB</string>
@@ -307,7 +307,7 @@
     <string name="miuix_keys_edit_control">编辑选中的控件</string>
     <string name="miuix_keys_discard_title">放弃未保存的修改？</string>
     <string name="miuix_keys_discard">放弃</string>
-    <string name="miuix_keys_delete">删除</string>
+    <string name="action_delete">删除</string>
     <string name="miuix_keys_label">按键文字</string>
     <string name="miuix_keys_binding">绑定键位</string>
     <string name="miuix_keys_keyboard_main">主键盘</string>
@@ -401,7 +401,6 @@
     </string-array>
     <string name="miuix_stream_hdr_format">HDR 格式</string>
     <string name="miuix_stream_hdr_calibration">HDR 校准</string>
-    <string name="miuix_hdr_auto">自动</string>
     <string name="miuix_hdr_manual">手动</string>
     <string name="miuix_hdr_peak_nits">峰值亮度（nit）</string>
     <string name="miuix_hdr_full_nits">全屏亮度（nit）</string>
@@ -442,7 +441,6 @@
     <string name="fps_add">添加并使用</string>
     <string name="fps_save">保存并使用</string>
     <string name="fps_edit">编辑</string>
-    <string name="fps_delete">删除</string>
     <string name="settings_stream_profile">串流方案</string>
     <string name="stream_sidebar_width">侧栏宽度</string>
     <string name="stream_sidebar_side">侧栏位置</string>

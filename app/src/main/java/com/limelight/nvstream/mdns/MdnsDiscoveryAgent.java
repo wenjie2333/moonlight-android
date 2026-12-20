@@ -4,9 +4,7 @@ import com.limelight.LimeLog;
 
 import java.net.Inet4Address;
 import java.net.Inet6Address;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 
 public abstract class MdnsDiscoveryAgent {
     protected MdnsDiscoveryListener listener;
@@ -86,12 +84,6 @@ public abstract class MdnsDiscoveryAgent {
             if (v6LocalAddr != null || v6GlobalAddr != null) {
                 report(new MdnsComputer(name, v6LocalAddr, v6GlobalAddr, port));
             }
-        }
-    }
-
-    public List<MdnsComputer> getComputerSet() {
-        synchronized (computers) {
-            return new ArrayList<>(computers);
         }
     }
 

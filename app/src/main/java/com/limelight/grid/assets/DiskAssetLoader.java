@@ -53,7 +53,19 @@ public class DiskAssetLoader {
         return decode(file);
     }
 
+    public ScaledBitmap loadConnectionCover(String computerUuid, int appId) {
+        File file = getFile(computerUuid, appId);
+        if (!file.isFile() || file.length() > MAX_ASSET_SIZE) return null;
+        // Use the original cached artwork rather than enlarging the 300x400 grid thumbnail.
+        int maxSide = isLowRamDevice ? 960 : 1920;
+        return decode(file, maxSide, maxSide);
+    }
+
     private ScaledBitmap decode(File file) {
+        return decode(file, STANDARD_ASSET_WIDTH, STANDARD_ASSET_HEIGHT);
+    }
+
+    private ScaledBitmap decode(File file, int maxWidth, int maxHeight) {
         final ScaledBitmap scaledBitmap = new ScaledBitmap();
         try {
             scaledBitmap.bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), new ImageDecoder.OnHeaderDecodedListener() {
@@ -62,8 +74,8 @@ public class DiskAssetLoader {
                     scaledBitmap.originalWidth = imageInfo.getSize().getWidth();
                     scaledBitmap.originalHeight = imageInfo.getSize().getHeight();
 
-                    float scale = Math.min((float) STANDARD_ASSET_WIDTH / scaledBitmap.originalWidth,
-                            (float) STANDARD_ASSET_HEIGHT / scaledBitmap.originalHeight);
+                    float scale = Math.min((float) maxWidth / scaledBitmap.originalWidth,
+                            (float) maxHeight / scaledBitmap.originalHeight);
                     if (scale < 1f) {
                         imageDecoder.setTargetSize(Math.max(1, Math.round(scaledBitmap.originalWidth * scale)),
                                 Math.max(1, Math.round(scaledBitmap.originalHeight * scale)));

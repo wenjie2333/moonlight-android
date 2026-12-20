@@ -142,7 +142,6 @@
     <string name="miuix_enable_blur">ぼかし効果</string>
     <string name="miuix_enable_blur_summary">スクロール時に上部バーの背景をぼかします</string>
     <string name="miuix_games">ゲームとアプリ</string>
-    <string name="miuix_hdr_auto">自動</string>
     <string name="miuix_hdr_black_nits">黒レベル（ニト）</string>
     <string name="miuix_hdr_calibration_summary">輝度を Foundation Sunshine に送信</string>
     <string name="miuix_hdr_full_nits">全画面輝度（ニト）</string>
@@ -172,7 +171,7 @@
     <string name="miuix_keys_create_layout">レイアウトを作成</string>
     <string name="miuix_keys_dead_zone">スティックのデッドゾーン</string>
     <string name="miuix_keys_default">WASD テンプレート</string>
-    <string name="miuix_keys_delete">削除</string>
+    <string name="action_delete">削除</string>
     <string name="miuix_keys_delete_control">コントロールを削除</string>
     <string name="miuix_keys_delete_layer">レイヤーを削除</string>
     <string name="miuix_keys_diagonal_hint">空欄にすると両方向のキーを組み合わせます。</string>

@@ -83,7 +83,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean reportedCrash;
     private int consecutiveCrashCount;
     private String glRenderer;
-    private boolean foreground = true;
     private PerfOverlayListener perfListener;
     private volatile boolean performanceOverlayEnabled;
 
@@ -333,8 +332,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                      CrashListener crashListener, int consecutiveCrashCount,
                                      boolean meteredData, boolean requestedHdr,
                                      String glRenderer, PerfOverlayListener perfListener) {
-        //dumpDecoders();
-
         this.context = activity;
         this.activity = activity;
         this.prefs = prefs;
@@ -481,14 +478,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         else {
             return MoonBridge.COLOR_RANGE_LIMITED;
         }
-    }
-
-    public void notifyVideoForeground() {
-        foreground = true;
-    }
-
-    public void notifyVideoBackground() {
-        foreground = false;
     }
 
     public int getActiveVideoFormat() {

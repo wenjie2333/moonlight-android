@@ -1,5 +1,6 @@
 package com.limelight.nvstream.jni;
 
+import com.limelight.nvstream.ConnectionStage;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
@@ -277,8 +278,10 @@ public class MoonBridge {
     }
 
     public static void bridgeClStageComplete(int stage) {
-        if (connectionListener != null) {
-            connectionListener.stageComplete(getStageName(stage));
+        NvConnectionListener listener = connectionListener;
+        ConnectionStage completed = ConnectionStage.fromNative(stage);
+        if (listener != null && completed != null) {
+            listener.stageComplete(completed);
         }
     }
 

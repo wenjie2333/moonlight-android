@@ -19,7 +19,7 @@ import com.limelight.nvstream.wol.WakeOnLanSender;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
-import com.limelight.utils.SpinnerDialog;
+import com.limelight.ui.components.StreamConnectionScreen;
 import com.limelight.utils.UiHelper;
 
 import org.xmlpull.v1.XmlPullParserException;
@@ -37,7 +37,14 @@ public class ShortcutTrampoline extends Activity {
 
     private int wakeHostTries = 10;
     private ComputerDetails computer;
-    private SpinnerDialog blockingLoadSpinner;
+    private StreamConnectionScreen connectionScreen;
+
+    private void dismissConnectionScreen() {
+        if (connectionScreen != null) {
+            connectionScreen.dismiss();
+            connectionScreen = null;
+        }
+    }
 
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean serviceBound;
@@ -79,10 +86,7 @@ public class ShortcutTrampoline extends Activity {
                                 getResources().getString(R.string.scut_pc_not_found),
                                 true);
 
-                        if (blockingLoadSpinner != null) {
-                            blockingLoadSpinner.dismiss();
-                            blockingLoadSpinner = null;
-                        }
+                        dismissConnectionScreen();
 
                         releaseManager();
 
@@ -121,11 +125,7 @@ public class ShortcutTrampoline extends Activity {
                                     @Override
                                     public void run() {
                                         if (worker != initializer || isFinishing() || isDestroyed()) return;
-                                        // Stop showing the spinner
-                                        if (blockingLoadSpinner != null) {
-                                            blockingLoadSpinner.dismiss();
-                                            blockingLoadSpinner = null;
-                                        }
+                                        dismissConnectionScreen();
 
                                         // If the managerBinder was destroyed before this callback,
                                         // just finish the activity.
@@ -367,18 +367,15 @@ public class ShortcutTrampoline extends Activity {
         serviceBound = bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
 
-        blockingLoadSpinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.conn_establishing_title),
-                getResources().getString(R.string.applist_connect_msg), true);
+        connectionScreen = new StreamConnectionScreen(this, uuidString, app == null ? 0 : app.getAppId(),
+                getString(R.string.conn_establishing_title), getString(R.string.applist_connect_msg), this::finish);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
 
-        if (blockingLoadSpinner != null) {
-            blockingLoadSpinner.dismiss();
-            blockingLoadSpinner = null;
-        }
+        dismissConnectionScreen();
 
         Dialog.closeDialogs();
 

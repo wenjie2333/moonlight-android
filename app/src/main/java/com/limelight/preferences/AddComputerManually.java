@@ -1,18 +1,14 @@
 package com.limelight.preferences;
 
-import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
-import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.concurrent.LinkedBlockingQueue;
 
-import com.limelight.binding.PlatformBinding;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.R;
 import com.limelight.ui.miuix.AddHostUi;
@@ -26,7 +22,6 @@ import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.LocalizedActivity;
 import android.app.Service;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Bundle;
@@ -123,7 +118,7 @@ public class AddComputerManually extends LocalizedActivity {
         int portTestResult;
 
         SpinnerDialog dialog = SpinnerDialog.displayDialog(this, getResources().getString(R.string.title_add_pc),
-            getResources().getString(R.string.msg_add_pc), false);
+                getResources().getString(R.string.msg_add_pc));
 
         try {
             ComputerDetails details = new ComputerDetails();
@@ -222,7 +217,6 @@ public class AddComputerManually extends LocalizedActivity {
         super.onStop();
 
         Dialog.closeDialogs();
-        SpinnerDialog.closeDialogs(this);
     }
 
     @Override

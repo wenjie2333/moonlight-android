@@ -245,6 +245,7 @@ public class NvConnection {
             context.connListener.displayMessage("Device not paired with computer");
             return false;
         }
+        context.connListener.stageComplete(ConnectionStage.HOST_VERIFIED);
 
         if (!context.isNvidiaServerSoftware) {
             String deviceName = Settings.Global.getString(appContext.getContentResolver(), Settings.Global.DEVICE_NAME);
@@ -443,6 +444,7 @@ public class NvConnection {
             }
 
             String appName = context.streamConfig.getApp().getAppName();
+            context.connListener.stageComplete(ConnectionStage.CLIENT_READY);
             context.connListener.stageStarting(appName);
 
             try {
@@ -452,7 +454,7 @@ public class NvConnection {
                     }
                     return;
                 }
-                context.connListener.stageComplete(appName);
+                context.connListener.stageComplete(ConnectionStage.APP_READY);
             } catch (HostHttpResponseException e) {
                 e.printStackTrace();
                 if (e.getErrorCode() != RESUME_SESSION_ENDED) {
