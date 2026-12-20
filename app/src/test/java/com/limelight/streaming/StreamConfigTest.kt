@@ -13,20 +13,20 @@ class StreamConfigTest {
             val config = PreferenceConfiguration()
             config.setResolution(1920, 1080, before)
             val settings = StreamDisplaySettings(1920, 1080, 90, 20000, after)
-            settings.applyTo(config)
+            settings.applyTo(config, mobile = false)
             assertEquals(after == ResolutionSource.NATIVE, config.isNativeResolution)
             assertEquals(settings, StreamDisplaySettings(config, 20000))
         }
     }
 
-    @Test fun explicitBitrateOverridesBothNetworks() {
+    @Test fun sessionBitrateOnlyChangesTheActiveNetwork() {
         val config = PreferenceConfiguration().apply { bitrate = 40000; mobileBitrate = 5000 }
-        assertEquals(40000, StreamConfigFactory.selectBitrate(config, false, null))
-        assertEquals(5000, StreamConfigFactory.selectBitrate(config, true, null))
-        val override = StreamDisplaySettings(config, 26000)
-        for (mobile in listOf(false, true)) {
-            assertEquals(26000, StreamConfigFactory.selectBitrate(config, mobile, override))
-        }
+        StreamDisplaySettings(config, 26000).applyTo(config, mobile = false)
+        assertEquals(26000, config.bitrateForNetwork(false))
+        assertEquals(5000, config.bitrateForNetwork(true))
+        StreamDisplaySettings(config, 7000).applyTo(config, mobile = true)
+        assertEquals(26000, config.bitrateForNetwork(false))
+        assertEquals(7000, config.bitrateForNetwork(true))
     }
 
     @Test fun cappedFrameRateHandlesFractionalRefreshAndFallbacks() {

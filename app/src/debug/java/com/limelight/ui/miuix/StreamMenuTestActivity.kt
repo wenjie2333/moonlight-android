@@ -4,7 +4,6 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Bundle
-import androidx.core.os.BundleCompat
 import android.view.SurfaceHolder
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -28,7 +27,7 @@ import com.limelight.binding.input.virtual_keyboard.VirtualMouseBinding
 import com.limelight.binding.input.virtual_keyboard.keyboardCodeName
 import com.limelight.binding.video.PerformanceMetric
 import com.limelight.preferences.PreferenceConfiguration
-import com.limelight.preferences.PreferenceConfiguration.TouchscreenMode
+import com.limelight.streaming.StreamSessionSettings
 import com.limelight.ui.state.StreamAction
 import com.limelight.preferences.StreamDisplaySettings
 import com.limelight.preferences.StreamHdrMode
@@ -44,24 +43,20 @@ class StreamMenuTestActivity : LocalizedActivity() {
     private var fullKeyboard: StreamFullKeyboard? = null
     private lateinit var performanceOverlay: StreamPerformanceOverlay
     private lateinit var performanceBar: StreamPerformanceBarOptions
-    private var statisticsVisible = false
     private var virtualController: VirtualController? = null
-    private var controlsVisible = false
     private lateinit var virtualKeyboard: VirtualKeyboardOverlay
     private lateinit var openButton: ComposeView
     private lateinit var zoomGestures: StreamZoomGestureView
     private lateinit var preferences: PreferenceConfiguration
     private lateinit var streamView: StreamView
     private var usingMobileBitrate = false
-    private lateinit var simulatedDisplay: StreamDisplaySettings
+    private lateinit var sessionSettings: StreamSessionSettings
+    private val simulatedDisplay get() = StreamDisplaySettings(preferences, preferences.bitrateForNetwork(usingMobileBitrate))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        preferences = PreferenceConfiguration.readPreferences(this)
-        val displaySettings = savedInstanceState?.let {
-            BundleCompat.getSerializable(it, "displaySettings", StreamDisplaySettings::class.java)
-        }
-        displaySettings?.applyTo(preferences)
+        sessionSettings = StreamSessionSettings.restore(this, savedInstanceState)
+        preferences = sessionSettings.preferences
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -73,6 +68,7 @@ class StreamMenuTestActivity : LocalizedActivity() {
         setContentView(R.layout.activity_game)
         streamView = findViewById(R.id.surfaceView)
         zoomGestures = findViewById<StreamZoomGestureView>(R.id.streamZoomGestures).apply { bind(streamView) }
+        sessionSettings.restoreZoom(streamView, zoomGestures)
         if (!preferences.stretchVideo) {
             streamView.setDesiredAspectRatio(preferences.width.toDouble() / preferences.height)
         }
@@ -107,41 +103,33 @@ class StreamMenuTestActivity : LocalizedActivity() {
         onBackPressedDispatcher.addCallback(this) { showMenu() }
 
         usingMobileBitrate = preferences.usesMobileBitrate(this)
-        simulatedDisplay = displaySettings ?: StreamDisplaySettings(
-            preferences, if (usingMobileBitrate) preferences.mobileBitrate else preferences.bitrate,
-        )
         performanceOverlay = findViewById(R.id.performanceOverlay)
         performanceBar = StreamPerformanceBarOptions.read(this)
-        statisticsVisible = savedInstanceState?.getBoolean("statisticsVisible") ?: preferences.enablePerfOverlay
         refreshPerformanceDisplay()
-        touchscreenMode = preferences.touchscreenMode
-        absoluteMouseMode = preferences.absoluteMouseMode
         streamFrame.isMotionEventSplittingEnabled = true
         virtualKeyboard = VirtualKeyboardOverlay(this) { code, down ->
             val name = VirtualMouseBinding.fromCode(code)?.let { "Mouse${it.name}" } ?: keyboardCodeName(code)
             android.util.Log.d("MoonlightKeys", (if (down) "DOWN " else "UP ") + name)
-        }.apply { setShown(savedInstanceState?.getBoolean("virtualKeyboardVisible") ?: false) }
+        }.apply { setShown(sessionSettings.bindingsVisible) }
         streamFrame.addView(virtualKeyboard, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
         ))
-        updateControlsVisibility(savedInstanceState?.getBoolean("controlsVisible") ?: preferences.onscreenController)
+        updateControlsVisibility(preferences.onscreenController)
     }
 
     private fun updateControlsVisibility(visible: Boolean) {
-        controlsVisible = visible
+        preferences.onscreenController = visible
         if (visible && virtualController == null) {
             virtualController = VirtualController(null, virtualKeyboard.parent as FrameLayout, this).apply {
-                refreshLayout()
+                refreshLayout(preferences)
             }
             virtualKeyboard.bringToFront()
         }
         if (visible) virtualController?.show() else virtualController?.hide()
     }
 
-    private var touchscreenMode = TouchscreenMode.TRACKPAD
-    private var absoluteMouseMode = false
     private fun refreshPerformanceDisplay() {
-        performanceOverlay.configure(statisticsVisible, performanceBar)
+        performanceOverlay.configure(preferences.enablePerfOverlay, performanceBar)
         updateSimulatedPerformance()
     }
 
@@ -198,23 +186,19 @@ class StreamMenuTestActivity : LocalizedActivity() {
             activity = this,
             zoomModeEnabled = zoomGestures.isZoomModeEnabled,
             appName = "Desktop",
-            statisticsVisible = statisticsVisible,
-            controlsVisible = controlsVisible,
+            statisticsVisible = preferences.enablePerfOverlay,
+            controlsVisible = preferences.onscreenController,
             controlsMode = virtualController?.controllerMode ?: VirtualController.ControllerMode.Active,
             virtualKeyboardVisible = virtualKeyboard.isVisible,
-            touchscreenMode = touchscreenMode,
+            touchscreenMode = preferences.touchscreenMode,
             nativeTouchSupported = true,
-            absoluteMouseMode = absoluteMouseMode,
+            absoluteMouseMode = preferences.absoluteMouseMode,
             inputPreferences = preferences,
             displaySettings = simulatedDisplay,
             adaptiveBitrate = preferences.adaptiveBitrate,
             onDisplayApply = { settings ->
-                settings.applyTo(preferences)
-                simulatedDisplay = settings
-                if (!preferences.stretchVideo) {
-                    streamView.setDesiredAspectRatio(settings.width.toDouble() / settings.height)
-                }
-                updateSimulatedPerformance()
+                settings.applyTo(preferences, usingMobileBitrate)
+                recreate()
             },
             performanceBar = performanceBar,
             onPerformanceBarChange = {
@@ -227,7 +211,9 @@ class StreamMenuTestActivity : LocalizedActivity() {
             closeForAction = ::simulateAction,
             onClosed = { action ->
                 dialog = null
-                if (action == StreamAction.Zoom && !isFinishing && !isDestroyed) {
+                if (action == StreamAction.Disconnect) {
+                    finish()
+                } else if (action == StreamAction.Zoom && !isFinishing && !isDestroyed) {
                     zoomGestures.isZoomModeEnabled = !zoomGestures.isZoomModeEnabled
                     openButton.isVisible = true
                     if (zoomGestures.isZoomModeEnabled) {
@@ -256,22 +242,22 @@ class StreamMenuTestActivity : LocalizedActivity() {
     }
 
     private fun simulateAction(action: StreamAction): Boolean {
-        action.touchscreenMode?.let { touchscreenMode = it }
+        action.touchscreenMode?.let { preferences.touchscreenMode = it }
         when (action) {
             StreamAction.EditVirtualKeyboard, StreamAction.FullKeyboard, StreamAction.Zoom -> return true
             StreamAction.Statistics -> {
-                statisticsVisible = !statisticsVisible
+                preferences.enablePerfOverlay = !preferences.enablePerfOverlay
                 refreshPerformanceDisplay()
             }
             StreamAction.VirtualKeyboard -> virtualKeyboard.setShown(!virtualKeyboard.isVisible)
-            StreamAction.Controls -> updateControlsVisibility(!controlsVisible)
+            StreamAction.Controls -> updateControlsVisibility(!preferences.onscreenController)
             StreamAction.MoveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.MoveButtons
             StreamAction.ResizeControls -> virtualController?.controllerMode = VirtualController.ControllerMode.ResizeButtons
             StreamAction.SaveControls -> virtualController?.controllerMode = VirtualController.ControllerMode.Active
-            StreamAction.RelativeMouse -> absoluteMouseMode = false
-            StreamAction.AbsoluteMouse -> absoluteMouseMode = true
+            StreamAction.RelativeMouse -> preferences.absoluteMouseMode = false
+            StreamAction.AbsoluteMouse -> preferences.absoluteMouseMode = true
             StreamAction.Keyboard -> reportAction(R.string.miuix_stream_keyboard)
-            StreamAction.Disconnect -> reportAction(R.string.miuix_stream_disconnect)
+            StreamAction.Disconnect -> return true
             else -> Unit
         }
         return false
@@ -283,10 +269,8 @@ class StreamMenuTestActivity : LocalizedActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("statisticsVisible", statisticsVisible)
-        outState.putBoolean("controlsVisible", controlsVisible)
-        outState.putBoolean("virtualKeyboardVisible", virtualKeyboard.isVisible)
-        outState.putSerializable("displaySettings", simulatedDisplay)
+        sessionSettings.capture(virtualKeyboard.isVisible, streamView, zoomGestures)
+        sessionSettings.save(outState)
     }
 
     override fun onStop() {

@@ -11,6 +11,8 @@ import android.preference.PreferenceManager
 import com.limelight.binding.input.virtual_keyboard.KeyboardLayoutJson
 import com.limelight.ui.state.MENU_LEFT_KEY
 import com.limelight.ui.state.MENU_WIDTH_KEY
+import com.limelight.ui.state.StreamCombos
+import com.limelight.ui.state.resolutionDimension
 import com.limelight.ui.state.menuWidthRange
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +30,10 @@ internal object SettingsBackup {
 
     fun snapshot(context: Context): PreferencesMap {
         val data = stores(context).mapValues { it.value.all }.toMutableMap()
+        val menu = data.getValue("stream_menu")
+        if (menu.containsKey(StreamCombos.KEY) && menu[StreamCombos.KEY] !is String) {
+            data["stream_menu"] = menu - StreamCombos.KEY
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             val tags = context.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
             data["settings"] = data.getValue("settings") + ("list_languages" to tags.ifEmpty { "default" })
@@ -110,12 +116,13 @@ internal object SettingsBackup {
                 MENU_LEFT_KEY -> value is Boolean
                 MENU_WIDTH_KEY -> value is Int && value in menuWidthRange
                 "blur_amount", "blur_strength", "transparency" -> value is Int
-                "action_order" -> value is String
+                "action_order", StreamCombos.KEY -> value is String
                 else -> true
             })
             "settings" -> require(when {
                 key in listOf("list_resolution", "custom_resolution", "saved_custom_resolution") ->
-                    value is String && value.matches(Regex("[0-9]{1,5}x[0-9]{1,5}")) && value.split('x').all { it.toInt() in 1..32768 }
+                    value is String && value.matches(Regex("[0-9]{1,5}x[0-9]{1,5}")) &&
+                        value.split('x').all { resolutionDimension(it) != null }
                 key == com.limelight.preferences.CustomFrameRates.KEY -> value is Set<*> && value.all {
                     val rate = it as String
                     com.limelight.preferences.CustomFrameRates.parse(rate)?.toString() == rate
@@ -133,8 +140,29 @@ internal object SettingsBackup {
     }
 
     @Synchronized fun restore(context: Context, data: PreferencesMap) {
+        data.getValue("stream_menu")[StreamCombos.KEY]?.let { checkValue("stream_menu", StreamCombos.KEY, it) }
         val targets = stores(context)
         val before = targets.mapValues { it.value.all }
+        val layouts = data.getValue("virtual-keyboard")["layouts"] as? String ?: "[]"
+        val imported = JSONArray(layouts)
+        val ids = (0 until imported.length()).mapTo(mutableSetOf("default")) { imported.getJSONObject(it).getString("id") }
+        val drafts = listOf("settings", "stream").map {
+            context.getSharedPreferences("virtual-keyboard-drafts-$it", Context.MODE_PRIVATE)
+        }
+        val priorDrafts = drafts.associateWith { it.all }
+        val settingsDrafts = priorDrafts.getValue(drafts[0]).toMutableMap()
+        val streamDrafts = priorDrafts.getValue(drafts[1]).toMutableMap()
+        // Keep the user's work, but detach it from any restored layout with the same ID.
+        for (store in listOf(settingsDrafts, streamDrafts)) {
+            for (id in ids) {
+                val raw = store[id] as? String ?: continue
+                val original = KeyboardLayoutJson.decodeMoonlight(JSONObject(raw))
+                val copy = original.copy(id = "recovered-" + java.util.UUID.randomUUID(),
+                    name = context.getString(com.limelight.R.string.recovered_draft) + " " + original.name)
+                store.remove(id)
+                settingsDrafts[copy.id] = KeyboardLayoutJson.encode(copy).toString()
+            }
+        }
         val changed = mutableListOf<String>()
         try {
             for ((group, store) in targets) {
@@ -144,12 +172,17 @@ internal object SettingsBackup {
                     replace(store, values + ("list_languages" to "default"))
                 } else replace(store, values)
             }
+            if (settingsDrafts != priorDrafts[drafts[0]]) replace(drafts[0], settingsDrafts)
+            if (streamDrafts != priorDrafts[drafts[1]]) replace(drafts[1], streamDrafts)
             if (Build.VERSION.SDK_INT >= 33) {
                 val language = data.getValue("settings")["list_languages"] as? String ?: "default"
                 context.getSystemService(LocaleManager::class.java).applicationLocales =
                     LocaleList.forLanguageTags(if (language == "default") "" else language)
             }
         } catch (error: Exception) {
+            priorDrafts.forEach { (store, records) ->
+                runCatching { replace(store, records) }.onFailure(error::addSuppressed)
+            }
             changed.asReversed().forEach { group ->
                 runCatching { replace(targets.getValue(group), before.getValue(group)) }.onFailure(error::addSuppressed)
             }

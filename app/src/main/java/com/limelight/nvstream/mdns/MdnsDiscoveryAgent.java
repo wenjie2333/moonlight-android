@@ -11,7 +11,54 @@ import java.util.List;
 public abstract class MdnsDiscoveryAgent {
     protected MdnsDiscoveryListener listener;
 
-    protected HashSet<MdnsComputer> computers = new HashSet<>();
+    private final HashSet<MdnsComputer> computers = new HashSet<>();
+    private final java.util.Map<MdnsComputer, Object> pending = new java.util.HashMap<>();
+    private final java.util.Map<MdnsComputer, Object> retries = new java.util.HashMap<>();
+
+    protected void clearDiscovery() {
+        synchronized (computers) {
+            computers.clear();
+            pending.clear();
+            retries.clear();
+        }
+    }
+
+    protected void forgetService(String name) {
+        synchronized (computers) {
+            computers.removeIf(pc -> pc.getName().equals(name));
+            pending.keySet().removeIf(pc -> pc.getName().equals(name));
+            retries.keySet().removeIf(pc -> pc.getName().equals(name));
+        }
+    }
+
+    private void report(MdnsComputer pc) {
+        report(pc, null);
+    }
+
+    private void report(MdnsComputer pc, Object retry) {
+        Object token = new Object();
+        synchronized (computers) {
+            if (retry != null && retries.get(pc) != retry) return;
+            retries.remove(pc);
+            if (computers.contains(pc) || pending.putIfAbsent(pc, token) != null) return;
+        }
+        boolean added = false;
+        try {
+            added = listener.notifyComputerAdded(pc);
+        } finally {
+            synchronized (computers) {
+                if (pending.remove(pc, token)) {
+                    if (added) computers.add(pc);
+                    else if (retry == null && !Thread.currentThread().isInterrupted()) {
+                        // A host can announce before its HTTP service is ready. NSD may not announce again.
+                        retries.put(pc, token);
+                        java.util.concurrent.CompletableFuture.delayedExecutor(3, java.util.concurrent.TimeUnit.SECONDS)
+                                .execute(() -> report(pc, token));
+                    }
+                }
+            }
+        }
+    }
 
     public MdnsDiscoveryAgent(MdnsDiscoveryListener listener) {
         this.listener = listener;
@@ -29,13 +76,7 @@ public abstract class MdnsDiscoveryAgent {
 
         // Add a computer object for each IPv4 address reported by the PC
         for (Inet4Address v4Addr : v4Addrs) {
-            synchronized (computers) {
-                MdnsComputer computer = new MdnsComputer(name, v4Addr, v6GlobalAddr, port);
-                if (computers.add(computer)) {
-                    // This was a new entry
-                    listener.notifyComputerAdded(computer);
-                }
-            }
+            report(new MdnsComputer(name, v4Addr, v6GlobalAddr, port));
         }
 
         // If there were no IPv4 addresses, use IPv6 for registration
@@ -43,11 +84,7 @@ public abstract class MdnsDiscoveryAgent {
             Inet6Address v6LocalAddr = getLocalAddress(v6Addrs);
 
             if (v6LocalAddr != null || v6GlobalAddr != null) {
-                MdnsComputer computer = new MdnsComputer(name, v6LocalAddr, v6GlobalAddr, port);
-                if (computers.add(computer)) {
-                    // This was a new entry
-                    listener.notifyComputerAdded(computer);
-                }
+                report(new MdnsComputer(name, v6LocalAddr, v6GlobalAddr, port));
             }
         }
     }

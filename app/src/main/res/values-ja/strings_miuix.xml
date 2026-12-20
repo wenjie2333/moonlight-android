@@ -1,4 +1,23 @@
 <resources>
+    <string name="audioconf_714surround">7.1.4 サラウンド</string>
+    <string name="audio_714_summary">Foundation Sunshine と Opus が必要です</string>
+    <string name="audio_spatial">空間オーディオ</string>
+    <string name="audio_spatial_summary">対応する出力でシステムの空間オーディオを使用</string>
+    <string name="audio_spatial_min_version">Android 13 以降が必要です</string>
+    <string name="audio_spatial_unavailable">現在の出力では空間オーディオを利用できないため通常再生します</string>
+    <string name="audio_passthrough">音声パススルー</string>
+    <string name="audio_passthrough_summary">Foundation Sunshine が必要です（最大 5.1ch）</string>
+    <string name="audio_codec">音声形式</string>
+    <string name="audio_codec_auto">自動</string>
+    <string name="audio_codec_opus">Opus（端末でデコード）</string>
+    <string name="audio_buffer">パススルーバッファ</string>
+    <string name="audio_buffer_low">低遅延 · 8 KB</string>
+    <string name="audio_buffer_normal">バランス · 16 KB</string>
+    <string name="audio_buffer_high">安定 · 32 KB</string>
+    <string name="audio_iec">AC-3 互換モード</string>
+    <string name="audio_iec_summary">対応アンプに IEC 61937 形式で送信</string>
+    <string name="audio_fx_bypassed">パススルー中は無効です</string>
+    <string name="audio_fallback">この配信では %1$s・%2$s で再生します</string>
     <string name="settings_input_controls">入力と操作</string>
     <string name="miuix_search_settings">設定を検索</string>
     <string name="miuix_no_matches">一致する項目はありません</string>
@@ -20,4 +39,5 @@
     <string name="combo_remove">%1$s を削除</string>
     <string name="combo_duplicate">登録済みです</string>
     <string name="miuix_stream_combo_keys">ショートカット</string>
+    <string name="recovered_draft">（復元前の下書き）</string>
 </resources>

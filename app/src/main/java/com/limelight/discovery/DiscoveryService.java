@@ -17,7 +17,7 @@ import android.os.IBinder;
 public class DiscoveryService extends Service {
 
     private MdnsDiscoveryAgent discoveryAgent;
-    private MdnsDiscoveryListener boundListener;
+    private volatile MdnsDiscoveryListener boundListener;
 
     public class DiscoveryBinder extends Binder {
         public void setListener(MdnsDiscoveryListener listener) {
@@ -41,16 +41,16 @@ public class DiscoveryService extends Service {
     public void onCreate() {
         MdnsDiscoveryListener listener = new MdnsDiscoveryListener() {
             @Override
-            public void notifyComputerAdded(MdnsComputer computer) {
-                if (boundListener != null) {
-                    boundListener.notifyComputerAdded(computer);
-                }
+            public boolean notifyComputerAdded(MdnsComputer computer) {
+                MdnsDiscoveryListener current = boundListener;
+                return current != null && current.notifyComputerAdded(computer);
             }
 
             @Override
             public void notifyDiscoveryFailure(Exception e) {
-                if (boundListener != null) {
-                    boundListener.notifyDiscoveryFailure(e);
+                MdnsDiscoveryListener current = boundListener;
+                if (current != null) {
+                    current.notifyDiscoveryFailure(e);
                 }
             }
         };

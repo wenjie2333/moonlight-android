@@ -13,6 +13,19 @@ class SharedStateTest {
         StreamPerformanceBarOptions(),
     ) { it == StreamAction.Zoom }
 
+    @Test fun hidingControllerClearsTheMenuEditorSelection() {
+        for (action in listOf(StreamAction.MoveControls, StreamAction.ResizeControls)) {
+            val session = session()
+            session.dispatch(StreamAction.Controls)
+            session.dispatch(action)
+            assertNotEquals(ControllerMode.Active, session.layoutMode)
+            session.dispatch(StreamAction.Controls)
+            assertFalse(session.showControls)
+            session.dispatch(StreamAction.Controls)
+            assertEquals(ControllerMode.Active, session.layoutMode)
+        }
+    }
+
     @Test fun displayIsAppliedAfterCloseAndFirstRequestWins() {
         val session = session()
         val display = StreamDisplaySettings(1920, 1080, 60, 20000)
@@ -46,7 +59,7 @@ class SharedStateTest {
     @Test fun oldOrderMigratesAndAppendsNewActions() {
         val available = listOf(StreamAction.Keyboard, StreamAction.Display, StreamAction.Zoom)
         assertEquals(listOf(StreamAction.Display, StreamAction.Keyboard, StreamAction.Zoom),
-            orderedActions(listOf("Removed", "Bitrate", "Display", "Keyboard"), available))
+            orderedActions(listOf("Removed", "Reconnect", "Bitrate", "Display", "Keyboard"), available))
     }
 
     @Test fun rejectInvalidResolutionAndBitrateBeforeSaving() {

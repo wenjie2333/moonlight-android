@@ -2,6 +2,7 @@ package com.limelight.backup
 
 import android.content.Context
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.computers.PairingInstall
 import com.limelight.nvstream.http.ComputerDetails
 import org.json.JSONArray
 import org.json.JSONObject
@@ -83,32 +84,20 @@ internal class PairingBackup private constructor(val hosts: List<ComputerDetails
     }
 
     fun restore(context: Context, database: ComputerDatabaseManager) {
-        val files = names.map { context.getFileStreamPath(it) }
-        val previous = files.map { if (it.exists()) it.readBytes() else null }
-        try {
-            database.replaceComputers(hosts) {
-                files.forEachIndexed { i, file -> file.writeBytes(identity[i]) }
-            }
-        } catch (error: Exception) {
-            files.forEachIndexed { i, file ->
-                runCatching { previous[i]?.let(file::writeBytes) ?: file.delete() }.onFailure(error::addSuppressed)
-            }
-            throw error
-        }
+        PairingInstall.install(context, database, hosts, identity)
     }
 
     class NoHosts : Exception()
 
     companion object {
-        private val names = listOf("uniqueid", "client.crt", "client.key")
         private fun certificate(bytes: ByteArray) = CertificateFactory.getInstance("X.509")
             .generateCertificate(bytes.inputStream()) as X509Certificate
 
-        fun snapshot(context: Context): PairingBackup {
+        fun snapshot(context: Context): PairingBackup = synchronized(PairingInstall) {
             val database = ComputerDatabaseManager(context)
             val hosts = try { database.allComputers } finally { database.close() }
             if (hosts.isEmpty()) throw NoHosts()
-            return PairingBackup(hosts, names.map { context.openFileInput(it).use { stream -> stream.readBytes() } })
+            PairingBackup(hosts, PairingInstall.names.map { context.openFileInput(it).use { stream -> stream.readBytes() } })
         }
 
         fun decrypt(bytes: ByteArray, password: CharArray): PairingBackup {

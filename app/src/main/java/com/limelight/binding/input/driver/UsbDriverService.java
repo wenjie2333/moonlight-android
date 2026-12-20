@@ -19,7 +19,6 @@ import android.widget.Toast;
 
 import com.limelight.LimeLog;
 import com.limelight.R;
-import com.limelight.preferences.PreferenceConfiguration;
 
 import java.util.ArrayList;
 
@@ -29,7 +28,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             "com.limelight.USB_PERMISSION";
 
     private UsbManager usbManager;
-    private PreferenceConfiguration prefConfig;
+    private boolean bindAllUsb;
     private boolean started;
 
     private final UsbEventReceiver receiver = new UsbEventReceiver();
@@ -116,7 +115,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             }
         }
 
-        public void start() {
+        public void start(boolean bindAllUsb) {
+            UsbDriverService.this.bindAllUsb = bindAllUsb;
             UsbDriverService.this.start();
         }
 
@@ -127,7 +127,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
 
     private void handleUsbDeviceState(UsbDevice device) {
         // Are we able to operate it?
-        if (shouldClaimDevice(device, prefConfig.bindAllUsb)) {
+        if (shouldClaimDevice(device, bindAllUsb)) {
             // Do we have permission yet?
             if (!usbManager.hasPermission(device)) {
                 // Let's ask for permission
@@ -280,7 +280,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
 
         // Enumerate existing devices
         for (UsbDevice dev : usbManager.getDeviceList().values()) {
-            if (shouldClaimDevice(dev, prefConfig.bindAllUsb)) {
+            if (shouldClaimDevice(dev, bindAllUsb)) {
                 // Start the process of claiming this device
                 handleUsbDeviceState(dev);
             }
@@ -307,7 +307,6 @@ public class UsbDriverService extends Service implements UsbDriverListener {
     @Override
     public void onCreate() {
         this.usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
-        this.prefConfig = PreferenceConfiguration.readPreferences(this);
     }
 
     @Override

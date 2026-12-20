@@ -40,6 +40,20 @@ public class ShortcutTrampoline extends Activity {
     private SpinnerDialog blockingLoadSpinner;
 
     private ComputerManagerService.ComputerManagerBinder managerBinder;
+    private boolean serviceBound;
+    private volatile Thread initializer;
+
+    private void releaseManager() {
+        Thread old = initializer;
+        initializer = null;
+        if (old != null) old.interrupt();
+        if (managerBinder != null) managerBinder.stopPolling();
+        managerBinder = null;
+        if (serviceBound) {
+            serviceBound = false;
+            unbindService(serviceConnection);
+        }
+    }
 
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, IBinder binder) {
@@ -47,17 +61,17 @@ public class ShortcutTrampoline extends Activity {
                     ((ComputerManagerService.ComputerManagerBinder)binder);
 
             // Wait in a separate thread to avoid stalling the UI
-            new Thread() {
-                @Override
-                public void run() {
-                    // Wait for the binder to be ready
-                    localBinder.waitForReady();
-
-                    // Now make the binder visible
+            if (!serviceBound || isFinishing() || isDestroyed()) return;
+            initializer = new Thread(() -> {
+                Thread worker = Thread.currentThread();
+                localBinder.waitForReady();
+                if (worker != initializer || worker.isInterrupted()) return;
+                ComputerDetails found = localBinder.getComputer(uuidString);
+                if (found != null) localBinder.invalidateStateForComputer(found.uuid);
+                runOnUiThread(() -> {
+                    if (worker != initializer || !serviceBound || isFinishing() || isDestroyed()) return;
                     managerBinder = localBinder;
-
-                    // Get the computer object
-                    computer = managerBinder.getComputer(uuidString);
+                    computer = found;
 
                     if (computer == null) {
                         Dialog.displayDialog(ShortcutTrampoline.this,
@@ -70,21 +84,16 @@ public class ShortcutTrampoline extends Activity {
                             blockingLoadSpinner = null;
                         }
 
-                        if (managerBinder != null) {
-                            unbindService(serviceConnection);
-                            managerBinder = null;
-                        }
+                        releaseManager();
 
                         return;
                     }
-
-                    // Force CMS to repoll this machine
-                    managerBinder.invalidateStateForComputer(computer.uuid);
 
                     // Start polling
                     managerBinder.startPolling(new ComputerManagerListener() {
                         @Override
                         public void notifyComputerUpdated(final ComputerDetails details) {
+                            if (worker != initializer) return;
                             // Don't care about other computers
                             if (!details.uuid.equalsIgnoreCase(uuidString)) {
                                 return;
@@ -98,7 +107,7 @@ public class ShortcutTrampoline extends Activity {
 
                                     // If we sent at least one WoL packet, reset the computer state
                                     // to force ComputerManager to poll it again.
-                                    managerBinder.invalidateStateForComputer(computer.uuid);
+                                    if (worker == initializer) localBinder.invalidateStateForComputer(details.uuid);
                                     return;
                                 } catch (IOException e) {
                                     // If we got an exception, we couldn't send a single WoL packet,
@@ -111,6 +120,7 @@ public class ShortcutTrampoline extends Activity {
                                 runOnUiThread(new Runnable() {
                                     @Override
                                     public void run() {
+                                        if (worker != initializer || isFinishing() || isDestroyed()) return;
                                         // Stop showing the spinner
                                         if (blockingLoadSpinner != null) {
                                             blockingLoadSpinner.dismiss();
@@ -203,21 +213,19 @@ public class ShortcutTrampoline extends Activity {
 
                                         // We don't want any more callbacks from now on, so go ahead
                                         // and unbind from the service
-                                        if (managerBinder != null) {
-                                            managerBinder.stopPolling();
-                                            unbindService(serviceConnection);
-                                            managerBinder = null;
-                                        }
+                                        releaseManager();
                                     }
                                 });
                             }
                         }
                     });
-                }
-            }.start();
+                });
+            }, "Shortcut initialization");
+            initializer.start();
         }
 
         public void onServiceDisconnected(ComponentName className) {
+            initializer = null;
             managerBinder = null;
         }
     };
@@ -356,7 +364,7 @@ public class ShortcutTrampoline extends Activity {
         }
 
         // Bind to the computer manager service
-        bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
+        serviceBound = bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
 
         blockingLoadSpinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.conn_establishing_title),
@@ -374,11 +382,7 @@ public class ShortcutTrampoline extends Activity {
 
         Dialog.closeDialogs();
 
-        if (managerBinder != null) {
-            managerBinder.stopPolling();
-            unbindService(serviceConnection);
-            managerBinder = null;
-        }
+        releaseManager();
 
         finish();
     }

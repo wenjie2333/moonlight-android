@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import com.limelight.R
+import com.limelight.binding.audio.AudioSettings
 import com.limelight.preferences.*
 import kotlin.math.roundToInt
 
@@ -76,7 +77,16 @@ internal fun settingsSections(screen: PreferenceScreen?, revision: Int, query: S
         val sections = screen?.children()?.mapNotNull { section ->
             val group = section as? PreferenceCategory
             val matches = if (group != null) {
-                group.children().filter {
+                val audio = if (group.key == "category_audio_settings") AudioSettings.read(group.sharedPreferences) else null
+                group.children().filter { pref ->
+                    when (pref.key) {
+                        AudioSettings.FORMAT -> audio?.passthrough == true
+                        AudioSettings.BUFFER -> audio?.wantsPassthrough == true
+                        AudioSettings.IEC -> audio?.wantsPassthrough == true && audio.canUseAc3 &&
+                            (audio.format == "ac3" || group.sharedPreferences.getString("list_audio_config", "2") != "2")
+                        else -> true
+                    }
+                }.filter {
                     (it.key in profileKeys && profile.contains(query, ignoreCase = true)) ||
                         it.matches(query) || group.title.toString().contains(query, ignoreCase = true) ||
                         (it.key == INTERFACE_SETTINGS_KEY && interfaceKeywords.any { keyword ->

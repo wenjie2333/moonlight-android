@@ -115,6 +115,13 @@ public class NvConnection {
         }
     }
 
+    // Once a launch/resume may have reached the host, a replacement surface must only resume.
+    public boolean canRetryQueryAfterStop() {
+        synchronized (nativeStartupLock) {
+            return stopRequested.getCount() == 0 && !launchRequested && launchMode != LaunchMode.RESUME;
+        }
+    }
+
     private InetAddress resolveServerAddress() throws IOException {
         // Try to find an address that works for this host
         InetAddress[] addrs = InetAddress.getAllByName(context.serverAddress.address);
@@ -215,7 +222,7 @@ public class NvConnection {
         return mode == LaunchMode.RESUME || launchRequested ? RESUME_NETWORK_ERROR : QUERY_NETWORK_ERROR;
     }
 
-    private boolean startApp() throws XmlPullParserException, IOException
+    private boolean startApp(AudioRenderer audioRenderer) throws XmlPullParserException, IOException
     {
         NvHTTP h = new NvHTTP(context.serverAddress, context.httpsPort, uniqueId, context.serverCert, cryptoProvider);
 
@@ -260,6 +267,8 @@ public class NvConnection {
             }
         }
 
+        // Launch/resume and RTSP must agree on the requested channel layout.
+        context.audioPlan = audioRenderer.prepare(context.streamConfig.getAudioConfiguration(), context.foundationSunshine);
         context.serverCodecModeSupport = (int)h.getServerCodecModeSupport(serverInfo);
 
         int clientFormats = context.streamConfig.getSupportedVideoFormats();
@@ -337,7 +346,10 @@ public class NvConnection {
         if (rejectSession(launchMode, runningApp, app.getAppId())) {
             throw new HostHttpResponseException(RESUME_SESSION_ENDED, "");
         }
-        launchRequested = true;
+        synchronized (nativeStartupLock) {
+            if (stopRequested.getCount() == 0) return false;
+            launchRequested = true;
+        }
         // If there's a game running, resume it
         if (runningApp != 0) {
             try {
@@ -434,7 +446,7 @@ public class NvConnection {
             context.connListener.stageStarting(appName);
 
             try {
-                if (!startApp()) {
+                if (!startApp(audioRenderer)) {
                     if (stopRequested.getCount() != 0) {
                         context.connListener.stageFailed(appName, 0, 0);
                     }
@@ -478,7 +490,7 @@ public class NvConnection {
                         context.negotiatedWidth, context.negotiatedHeight,
                         context.streamConfig.getRefreshRate(), initialBitrate,
                         context.negotiatedPacketSize, context.negotiatedRemoteStreaming,
-                        context.streamConfig.getAudioConfiguration().toInt(),
+                        context.audioPlan.getConfiguration().toInt(), context.audioPlan.getCodec().getId(),
                         getNativeVideoFormats(),
                         context.streamConfig.getClientRefreshRateX100(),
                         context.riKey.getEncoded(), ib.array(),

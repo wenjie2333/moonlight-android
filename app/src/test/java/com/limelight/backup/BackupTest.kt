@@ -13,6 +13,23 @@ class BackupTest {
         "OSC" to mapOf("1" to "{}"), "HiddenApps" to mapOf("example" to setOf("12")),
         "virtual-keyboard" to mapOf("layouts" to "[]"))
 
+    @Test fun shortcutsRejectWrongTypesAndPreserveEmptyAndCustomLists() {
+        fun backup(value: Any) = SettingsBackup.encode(data + ("stream_menu" to mapOf("key_combos" to value)))
+        for (bad in listOf(setOf("Ctrl+Z"), false, 123)) {
+            assertThrows(IllegalArgumentException::class.java) { SettingsBackup.readImport(backup(bad)) }
+        }
+        for (valid in listOf("", "113,54;57,61")) {
+            assertEquals(valid, SettingsBackup.decode(backup(valid)).getValue("stream_menu")["key_combos"])
+        }
+    }
+
+    @Test fun importedResolutionRespectsEditorBounds() {
+        for (key in listOf("list_resolution", "saved_custom_resolution", "custom_resolution")) {
+            val bad = data + ("settings" to mapOf(key to "10000x10000"))
+            assertThrows(IllegalArgumentException::class.java) { SettingsBackup.decode(SettingsBackup.encode(bad)) }
+        }
+    }
+
     @Test fun fullSettingsIncludeMenuAndRecognizeLegacyLayouts() {
         val layout = mapOf("action_order" to "MouseMode,Keyboard", "hidden_actions" to setOf("Keyboard"),
             "transparency" to 55, "blur_amount" to 24)

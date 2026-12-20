@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include <Limelight.h>
+#include "audio_protocol.h"
+extern STREAM_CONFIGURATION StreamConfig;
 #include "hdr_sdp.h"
 
 #include <opus_multistream.h>
@@ -31,6 +33,7 @@ static jmethodID BridgeArStartMethod;
 static jmethodID BridgeArStopMethod;
 static jmethodID BridgeArCleanupMethod;
 static jmethodID BridgeArPlaySampleMethod;
+static jmethodID BridgeArPlayEncodedMethod;
 static jmethodID BridgeClStageStartingMethod;
 static jmethodID BridgeClStageCompleteMethod;
 static jmethodID BridgeClStageFailedMethod;
@@ -44,6 +47,7 @@ static jmethodID BridgeClSetMotionEventStateMethod;
 static jmethodID BridgeClSetControllerLEDMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
+static jbyteArray EncodedAudioBuffer;
 
 void DetachThread(void* context) {
     (*JVM)->DetachCurrentThread(JVM);
@@ -90,11 +94,12 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeDrStopMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrStop", "()V");
     BridgeDrCleanupMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrCleanup", "()V");
     BridgeDrSubmitDecodeUnitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrSubmitDecodeUnit", "([BIIIICJJ)I");
-    BridgeArInitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArInit", "(III)I");
+    BridgeArInitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArInit", "(IIII)I");
     BridgeArStartMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArStart", "()V");
     BridgeArStopMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArStop", "()V");
     BridgeArCleanupMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArCleanup", "()V");
     BridgeArPlaySampleMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArPlaySample", "([S)V");
+    BridgeArPlayEncodedMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArPlayEncoded", "([BI)V");
     BridgeClStageStartingMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageStarting", "(I)V");
     BridgeClStageCompleteMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageComplete", "(I)V");
     BridgeClStageFailedMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageFailed", "(II)V");
@@ -208,12 +213,25 @@ int BridgeArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusCon
     JNIEnv* env = GetThreadEnv();
     int err;
 
-    err = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeArInitMethod, audioConfiguration, opusConfig->sampleRate, opusConfig->samplesPerFrame);
+    err = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeArInitMethod, audioConfiguration,
+                                      opusConfig->sampleRate, opusConfig->samplesPerFrame, StreamConfig.audioCodec);
     if ((*env)->ExceptionCheck(env)) {
         // This is called on a Java thread, so it's safe to return
         err = -1;
     }
-    if (err == 0) {
+    if (err == 0 && StreamConfig.audioCodec != AURA_OPUS) {
+        jbyteArray buffer = (*env)->NewByteArray(env, AURA_AUDIO_PACKET_SIZE);
+        if (buffer) {
+            EncodedAudioBuffer = (*env)->NewGlobalRef(env, buffer);
+            (*env)->DeleteLocalRef(env, buffer);
+        }
+        if (!EncodedAudioBuffer) {
+            (*env)->ExceptionClear(env);
+            (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArCleanupMethod);
+            return -1;
+        }
+    }
+    else if (err == 0) {
         memcpy(&OpusConfig, opusConfig, sizeof(*opusConfig));
         Decoder = opus_multistream_decoder_create(opusConfig->sampleRate,
                                                   opusConfig->channelCount,
@@ -248,9 +266,14 @@ void BridgeArStop(void) {
 void BridgeArCleanup() {
     JNIEnv* env = GetThreadEnv();
 
-    opus_multistream_decoder_destroy(Decoder);
-
+    if (Decoder) {
+        opus_multistream_decoder_destroy(Decoder);
+        Decoder = NULL;
+    }
     (*env)->DeleteGlobalRef(env, DecodedAudioBuffer);
+    (*env)->DeleteGlobalRef(env, EncodedAudioBuffer);
+    DecodedAudioBuffer = NULL;
+    EncodedAudioBuffer = NULL;
 
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArCleanupMethod);
 }
@@ -266,6 +289,16 @@ void BridgeArDecodeAndPlaySample(char* sampleData, int sampleLength) {
     }
     JNIEnv* env = GetThreadEnv();
 
+    if (EncodedAudioBuffer) {
+        // Only libopus consumes packet-loss placeholders. Never send stale bytes to AudioTrack.
+        if (!sampleData || sampleLength <= 0 || sampleLength > AURA_AUDIO_PACKET_SIZE) return;
+        (*env)->SetByteArrayRegion(env, EncodedAudioBuffer, 0, sampleLength, (const jbyte*) sampleData);
+        (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArPlayEncodedMethod, EncodedAudioBuffer, sampleLength);
+        if ((*env)->ExceptionCheck(env)) {
+            (*JVM)->DetachCurrentThread(JVM);
+        }
+        return;
+    }
     jshort* decodedData = (*env)->GetPrimitiveArrayCritical(env, DecodedAudioBuffer, NULL);
 
     int decodeLen = opus_multistream_decode(Decoder,
@@ -469,7 +502,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
                                                            jstring rtspSessionUrl, jint serverCodecModeSupport,
                                                            jint width, jint height, jint fps,
                                                            jint bitrate, jint packetSize, jint streamingRemotely,
-                                                           jint audioConfiguration, jint supportedVideoFormats,
+                                                           jint audioConfiguration, jint audioCodec, jint supportedVideoFormats,
                                                            jint clientRefreshRateX100,
                                                            jbyteArray riAesKey, jbyteArray riAesIv,
                                                            jint videoCapabilities,
@@ -490,6 +523,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
             .packetSize = packetSize,
             .streamingRemotely = streamingRemotely,
             .audioConfiguration = audioConfiguration,
+            .audioCodec = audioCodec,
             .supportedVideoFormats = supportedVideoFormats,
             .clientRefreshRateX100 = clientRefreshRateX100,
             .encryptionFlags = ENCFLG_AUDIO,

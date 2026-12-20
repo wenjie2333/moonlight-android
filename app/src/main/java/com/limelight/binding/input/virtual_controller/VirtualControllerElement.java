@@ -326,6 +326,11 @@ public abstract class VirtualControllerElement extends View {
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) getLayoutParams();
 
+        View canvas = (View) getParent();
+        if (canvas != null && canvas.getWidth() > 0 && canvas.getHeight() > 0) {
+            configuration.put("CANVAS_WIDTH", canvas.getWidth());
+            configuration.put("CANVAS_HEIGHT", canvas.getHeight());
+        }
         configuration.put("LEFT", layoutParams.leftMargin);
         configuration.put("TOP", layoutParams.topMargin);
         configuration.put("WIDTH", layoutParams.width);
@@ -337,11 +342,35 @@ public abstract class VirtualControllerElement extends View {
     public void loadConfiguration(JSONObject configuration) throws JSONException {
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) getLayoutParams();
 
-        layoutParams.leftMargin = configuration.getInt("LEFT");
-        layoutParams.topMargin = configuration.getInt("TOP");
-        layoutParams.width = configuration.getInt("WIDTH");
-        layoutParams.height = configuration.getInt("HEIGHT");
-
-        requestLayout();
+        int left = configuration.getInt("LEFT");
+        int top = configuration.getInt("TOP");
+        int width = configuration.getInt("WIDTH");
+        int height = configuration.getInt("HEIGHT");
+        View canvas = (View) getParent();
+        if (canvas == null) return;
+        Runnable apply = () -> {
+            if (getParent() != canvas) return;
+            int w = canvas.getWidth(), h = canvas.getHeight();
+            if (w <= 0 || h <= 0) return;
+            int oldW = configuration.optInt("CANVAS_WIDTH", w);
+            int oldH = configuration.optInt("CANVAS_HEIGHT", h);
+            float sx = oldW > 0 ? (float) w / oldW : 1f;
+            float sy = oldH > 0 ? (float) h / oldH : 1f;
+            float scale = Math.min(sx, sy);
+            layoutParams.width = Math.min(w, Math.max(20, Math.round(width * scale)));
+            layoutParams.height = Math.min(h, Math.max(20, Math.round(height * scale)));
+            layoutParams.leftMargin = Math.max(0, Math.min(w - layoutParams.width, Math.round(left * sx)));
+            layoutParams.topMargin = Math.max(0, Math.min(h - layoutParams.height, Math.round(top * sy)));
+            requestLayout();
+        };
+        if (canvas.getWidth() > 0 && canvas.getHeight() > 0) apply.run();
+        else canvas.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                 int oldL, int oldT, int oldR, int oldB) {
+                if (r <= l || b <= t) return;
+                v.removeOnLayoutChangeListener(this);
+                apply.run();
+            }
+        });
     }
 }

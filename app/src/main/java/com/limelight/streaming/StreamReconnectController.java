@@ -57,14 +57,17 @@ public final class StreamReconnectController {
         nextReconnectAttempt = 0;
     }
 
-    public void applyDisplay() {
+    public boolean reconnectNow(Runnable prepare) {
+        if (pending() || !canReconnect.getAsBoolean()) return false;
         nextReconnectAttempt = 1;
+        prepare.run();
         recreate.run();
+        return true;
     }
 
     public void retain(boolean connected) {
-        if (pending() || (!connected && reconnectAttempt == 0)) return;
-        nextReconnectAttempt = connected ? 1 : reconnectAttempt;
+        if (pending()) return;
+        nextReconnectAttempt = connected ? 1 : Math.max(1, reconnectAttempt);
         reconnectAt = SystemClock.uptimeMillis();
         waitForNetworkUntil = reconnectAt + WAIT_FOR_NETWORK_MS;
     }

@@ -9,7 +9,7 @@
 | Android | 最低 Android 12（API 31），目标 API 36，编译 SDK 37.2 |
 | 原生代码 | NDK 28.2.13676358，使用 Git 子模块 |
 | 构建工具 | [Gradle 9.7.1](../../gradle/wrapper/gradle-wrapper.properties)，[AGP 9.4.0](../../build.gradle)，Compose 编译器插件 2.5.0 |
-| 界面 | Compose BOM 2026.12.00，Miuix 0.9.5-rc04 |
+| 界面 | Compose BOM 2026.12.00，Miuix 0.9.5-rc06 |
 
 从仓库根目录执行以下 PowerShell 命令。首次检出时先初始化子模块。Gradle 的 JDK 可选 Android Studio 自带的 JBR 25，SDK 路径由本机的 `local.properties` 指定。macOS 和 Linux 使用 `./gradlew`。
 

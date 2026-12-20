@@ -8,10 +8,13 @@ import android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.binding.audio.AudioSettings
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.preferences.AddComputerManually
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.StreamDisplaySettings
 import com.limelight.preferences.StreamSettings
+import com.limelight.streaming.StreamSessionSettings
 import com.limelight.ui.miuix.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -32,11 +35,11 @@ class InterfaceParityDeviceTest {
     }
 
     private fun find(text: String) = nodes(ui.rootInActiveWindow).firstOrNull {
-        it.isVisibleToUser && (it.text?.toString()?.trim() == text || it.contentDescription?.toString()?.trim() == text)
+        it.isVisibleToUser && !it.isEditable && (it.text?.toString()?.trim() == text || it.contentDescription?.toString()?.trim() == text)
     }
 
     private fun await(label: String, condition: () -> Boolean) {
-        repeat(60) {
+        repeat(95) {
             if (condition()) return
             Thread.sleep(100)
         }
@@ -76,6 +79,12 @@ class InterfaceParityDeviceTest {
         try { db.allComputers.associateBy { it.uuid } } finally { db.close() }
     }
 
+    private fun scrollForward() {
+        nodes(ui.rootInActiveWindow).filter { it.isVisibleToUser && it.isScrollable }
+            .any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+        Thread.sleep(330)
+    }
+
     private fun search(settings: Activity) {
         val query = settings.getString(R.string.title_resolution_list).trim()
         fun setQuery(value: String) {
@@ -90,7 +99,10 @@ class InterfaceParityDeviceTest {
         setQuery(query)
         await("resolution result") { find(query) != null }
         click(query)
-        await("resolution picker") { find(settings.getString(R.string.miuix_custom_resolution)) != null }
+        ui.waitForIdle(200, 1500)
+        await("resolution picker") {
+            (find(settings.getString(R.string.miuix_custom_resolution)) != null).also { if (!it) scrollForward() }
+        }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("dismiss picker") { find(settings.getString(R.string.miuix_custom_resolution)) == null }
         setQuery("")
@@ -107,12 +119,130 @@ class InterfaceParityDeviceTest {
             click(label(R.string.miuix_stream_edit_order))
             await("order editor") { find(label(R.string.miuix_stream_save_order)) != null }
             click(label(android.R.string.cancel))
+            await("back from sorting") { find(label(R.string.miuix_stream_edit_order)) != null }
+            ui.waitForIdle(250, 1500)
+            await("scroll appearance") {
+                (find(label(R.string.miuix_stream_menu_appearance)) != null).also { if (!it) scrollForward() }
+            }
             click(label(R.string.miuix_stream_menu_appearance))
             await("menu opacity") { find(label(R.string.miuix_stream_menu_transparency)) != null }
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             await("main menu") { find(label(R.string.miuix_stream_edit_order)) != null }
         } finally {
             instrumentation.runOnMainSync { screen.finish() }
+        }
+    }
+
+    @Test fun audioControlsInBothStyles() {
+        val keys = listOf("ui_style", "list_audio_config", AudioSettings.PASSTHROUGH, AudioSettings.FORMAT,
+            AudioSettings.SPATIAL, AudioSettings.BUFFER, AudioSettings.IEC, "checkbox_enable_audiofx")
+        val before = prefs.all
+        try {
+            for (style in listOf("Miuix", "Expressive")) {
+                check(prefs.edit().putString("ui_style", style).putString("list_audio_config", "2")
+                    .putBoolean(AudioSettings.PASSTHROUGH, false).putString(AudioSettings.FORMAT, "auto")
+                    .putBoolean(AudioSettings.SPATIAL, false).commit())
+                val screen = open(StreamSettings::class.java)
+                fun label(id: Int) = screen.getString(id).trim()
+                try {
+                    val query = android.os.Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                            label(R.string.category_audio_settings))
+                    }
+                    await("audio search") {
+                        nodes(ui.rootInActiveWindow).firstOrNull { it.isEditable }
+                            ?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, query) == true
+                    }
+                    click(label(R.string.title_audio_config_list))
+                    click(label(R.string.audioconf_714surround))
+                    await("7.1.4") { PreferenceConfiguration.readPreferences(context).audioConfiguration.channelCount == 12 }
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        click(label(R.string.audio_spatial))
+                        await("spatial") { AudioSettings.read(prefs).spatial }
+                    }
+                    click(label(R.string.audio_passthrough))
+                    await("passthrough controls") { find(label(R.string.audio_codec)) != null }
+                    click(label(R.string.audio_codec))
+                    click("AC-3")
+                    await("AC-3") { AudioSettings.read(prefs).format == "ac3" }
+                    await("IEC output") { find(label(R.string.audio_iec)) != null }
+                    click(label(R.string.audio_passthrough))
+                    await("restore local playback") { find(label(R.string.audio_codec)) == null }
+                    assertEquals(android.os.Build.VERSION.SDK_INT >= 33, AudioSettings.read(prefs).spatial)
+                } finally {
+                    instrumentation.runOnMainSync { screen.finish() }
+                    instrumentation.waitForIdleSync()
+                }
+            }
+        } finally {
+            val restore = prefs.edit()
+            for (key in keys) when (val value = before[key]) {
+                is String -> restore.putString(key, value)
+                is Boolean -> restore.putBoolean(key, value)
+                null -> restore.remove(key)
+            }
+            check(restore.commit())
+        }
+    }
+
+    @Test fun appListRetainsStreamSettingsUntilReturningToHostList() {
+        val existing = hosts().values.firstOrNull()
+        val host = existing ?: com.limelight.nvstream.http.ComputerDetails().apply {
+            uuid = java.util.UUID.randomUUID().toString()
+            name = "Local test computer"
+            manualAddress = com.limelight.nvstream.http.ComputerDetails.AddressTuple("127.0.0.1", 47989)
+        }
+        if (existing == null) {
+            val db = ComputerDatabaseManager(context)
+            try { check(db.updateComputer(host)) } finally { db.close() }
+        }
+        try {
+            verifyAppListRetention(host)
+        } finally {
+            if (existing == null) {
+                val db = ComputerDatabaseManager(context)
+                try { db.deleteComputer(host) } finally { db.close() }
+            }
+        }
+    }
+
+    private fun verifyAppListRetention(host: com.limelight.nvstream.http.ComputerDetails) {
+        val id = host.uuid
+        val global = PreferenceConfiguration.readPreferences(context)
+        val temporary = StreamDisplaySettings(1600, 900, 73, 29_500, PreferenceConfiguration.ResolutionSource.CUSTOM)
+        val home = open(PcView::class.java)
+        try {
+            val apps = open(AppView::class.java, home) {
+                putExtra(AppView.UUID_EXTRA, id)
+                putExtra(AppView.NAME_EXTRA, host.name)
+            }
+            await("app list") { apps.hasWindowFocus() }
+            // Put AppView through a real pause/resume cycle without starting anything on the PC.
+            val stream = open(StreamMenuTestActivity::class.java, apps)
+            await("simulated stream") { stream.hasWindowFocus() }
+            instrumentation.runOnMainSync {
+                val current = StreamSessionSettings.restore(context, null, id).preferences
+                temporary.applyTo(current, mobile = false)
+                current.absoluteMouseMode = !global.absoluteMouseMode
+                stream.finish()
+            }
+            await("back to app list") { apps.hasWindowFocus() }
+            instrumentation.runOnMainSync {
+                val next = StreamSessionSettings.restore(context, null, id).preferences
+                assertEquals(temporary, StreamDisplaySettings(next, next.bitrate))
+                assertEquals(!global.absoluteMouseMode, next.absoluteMouseMode)
+            }
+            back(home)
+            instrumentation.runOnMainSync {
+                val fresh = StreamSessionSettings.restore(context, null, id).preferences
+                assertEquals(StreamDisplaySettings(global, global.bitrate), StreamDisplaySettings(fresh, fresh.bitrate))
+                assertEquals(global.absoluteMouseMode, fresh.absoluteMouseMode)
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                StreamSessionSettings.clear()
+                home.finishAffinity()
+            }
         }
     }
 

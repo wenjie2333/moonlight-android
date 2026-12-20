@@ -1,0 +1,129 @@
+diff --git a/AudioStream.c b/AudioStream.c
+index 95c0bf8..07138aa 100644
+--- a/AudioStream.c
++++ b/AudioStream.c
+@@ -1,4 +1,5 @@
+ #include "Limelight-internal.h"
++#include "audio_protocol.h"
+ 
+ static SOCKET rtpSocket = INVALID_SOCKET;
+ 
+@@ -23,7 +24,7 @@ static uint64_t firstReceiveTime;
+ static uint8_t opusHeaderByte;
+ #endif
+ 
+-#define MAX_PACKET_SIZE 1400
++#define MAX_PACKET_SIZE AURA_AUDIO_PACKET_SIZE
+ 
+ typedef struct _QUEUE_AUDIO_PACKET_HEADER {
+     LINKED_BLOCKING_QUEUE_ENTRY lentry;
+@@ -201,7 +202,8 @@ static void decodeInputData(PQUEUED_AUDIO_PACKET packet) {
+         }
+ 
+ #ifdef LC_DEBUG
+-        if (opusHeaderByte == INVALID_OPUS_HEADER) {
++        if (StreamConfig.audioCodec != AURA_OPUS) { /* No Opus header */ }
++        else if (opusHeaderByte == INVALID_OPUS_HEADER) {
+             opusHeaderByte = decryptedOpusData[0];
+             LC_ASSERT_VT(opusHeaderByte != INVALID_OPUS_HEADER);
+         }
+@@ -219,7 +221,8 @@ static void decodeInputData(PQUEUED_AUDIO_PACKET packet) {
+     }
+     else {
+ #ifdef LC_DEBUG
+-        if (opusHeaderByte == INVALID_OPUS_HEADER) {
++        if (StreamConfig.audioCodec != AURA_OPUS) { /* No Opus header */ }
++        else if (opusHeaderByte == INVALID_OPUS_HEADER) {
+             opusHeaderByte = ((uint8_t*)(rtp + 1))[0];
+             LC_ASSERT_VT(opusHeaderByte != INVALID_OPUS_HEADER);
+         }
+diff --git a/Limelight.h b/Limelight.h
+index 2ec1258..cd32add 100644
+--- a/Limelight.h
++++ b/Limelight.h
+@@ -69,6 +69,7 @@ typedef struct _STREAM_CONFIGURATION {
+     // Specifies the channel configuration of the audio stream.
+     // See AUDIO_CONFIGURATION constants and MAKE_AUDIO_CONFIGURATION() below.
+     int audioConfiguration;
++    int audioCodec;
+ 
+     // Specifies the mask of supported video formats.
+     // See VIDEO_FORMAT constants below.
+@@ -218,7 +219,7 @@ typedef struct _DECODE_UNIT {
+     (CHANNEL_MASK_FROM_AUDIO_CONFIGURATION(x) << 16 | CHANNEL_COUNT_FROM_AUDIO_CONFIGURATION(x))
+ 
+ // The maximum number of channels supported
+-#define AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT 8
++#define AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT 12
+ 
+ // Passed in StreamConfiguration.supportedVideoFormats to specify supported codecs
+ // and to DecoderRendererSetup() to specify selected codec.
+diff --git a/RtspConnection.c b/RtspConnection.c
+index 6557f20..31eedf3 100644
+--- a/RtspConnection.c
++++ b/RtspConnection.c
+@@ -1,5 +1,5 @@
+ #include "Limelight-internal.h"
+-#include "Rtsp.h"
++#include "audio_protocol.h"
+ 
+ #define RTSP_CONNECT_TIMEOUT_SEC 10
+ #define RTSP_RECEIVE_TIMEOUT_SEC 15
+@@ -1156,7 +1156,7 @@ int performRtspHandshake(PSERVER_INFORMATION serverInfo) {
+         EncryptionFeaturesEnabled = 0;
+ 
+         // Parse the Opus surround parameters out of the RTSP DESCRIBE response.
+-        ret = parseOpusConfigurations(&response);
++        ret = auraConfigureAudio(response.payload) ? 0 : parseOpusConfigurations(&response);
+         if (ret != 0) {
+             goto Exit;
+         }
+@@ -1334,7 +1334,7 @@ int performRtspHandshake(PSERVER_INFORMATION serverInfo) {
+         RTSP_MESSAGE response;
+         int error = -1;
+ 
+-        if (!sendVideoAnnounce(&response, &error)) {
++        if (!auraAnnounce(&response, &error, sendVideoAnnounce)) {
+             Limelog("RTSP ANNOUNCE request failed: %d\n", error);
+             ret = error;
+             goto Exit;
+diff --git a/SdpGenerator.c b/SdpGenerator.c
+index 975817c..e731cfc 100644
+--- a/SdpGenerator.c
++++ b/SdpGenerator.c
+@@ -1,4 +1,5 @@
+ #include "Limelight-internal.h"
++#include "audio_protocol.h"
+ #include <inttypes.h>
+ 
+ #define MAX_OPTION_NAME_LEN 128
+@@ -253,6 +254,8 @@ static int addGen5Options(PSDP_OPTION* head) {
+     return err;
+ }
+ 
++#include "audio_attributes.h"
++
+ static PSDP_OPTION getAttributesList(char*urlSafeAddr) {
+     PSDP_OPTION optionHead;
+     char payloadStr[92];
+@@ -519,6 +522,7 @@ static PSDP_OPTION getAttributesList(char*urlSafeAddr) {
+             }
+         }
+ 
++        err |= auraAudioAttributes(&optionHead);
+         snprintf(payloadStr, sizeof(payloadStr), "%d", AudioPacketDuration);
+         err |= addAttributeString(&optionHead, "x-nv-aqos.packetDuration", payloadStr);
+     }
+diff --git a/RtpAudioQueue.c b/RtpAudioQueue.c
+--- a/RtpAudioQueue.c
++++ b/RtpAudioQueue.c
+@@ -544,7 +544,8 @@ static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
+     // At this point, we know we've got a second FEC block queued up waiting on the first one to complete.
+     // If we've never seen OOS data from this host, we'll assume the first one is lost and skip forward.
+     // If we have seen OOS data, we'll wait for a little while longer to see if OOS packets arrive before giving up.
+-    if (!queue->receivedOosData || PltGetMicroseconds() - queue->blockHead->queueTimeUs > (uint64_t)(AudioPacketDuration * RTPA_DATA_SHARDS) + (RTPQ_OOS_WAIT_TIME_MS * 1000)) {
++    const uint64_t waitUs = ((uint64_t)AudioPacketDuration * RTPA_DATA_SHARDS + RTPQ_OOS_WAIT_TIME_MS) * 1000;
++    if (!queue->receivedOosData || PltGetMicroseconds() - queue->blockHead->queueTimeUs > waitUs) {
+         LC_ASSERT(!isBefore16(queue->nextRtpSequenceNumber, queue->blockHead->fecHeader.baseSequenceNumber));
+ 
+         queue->stats.packetCountFecFailed++;

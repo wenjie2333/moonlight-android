@@ -90,7 +90,7 @@
     <string name="summary_checkbox_disable_warnings"> 串流中禁用连接错误提示 </string>
     <string name="category_audio_settings"> 音频设置 </string>
     <string name="title_audio_config_list"> 环绕声设置 </string>
-    <string name="summary_audio_config_list"> 为家庭影院系统启用5.1或7.1环绕声 </string>
+    <string name="summary_audio_config_list">立体声、5.1、7.1 或 7.1.4 环绕声</string>
     <string name="category_input_settings">输入设置</string>
     <string name="title_checkbox_multi_controller"> 自动检测手柄 </string>
     <string name="summary_checkbox_multi_controller"> 禁用此项所有手柄将视为一个手柄 </string>

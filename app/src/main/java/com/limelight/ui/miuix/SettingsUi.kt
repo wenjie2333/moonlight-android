@@ -16,6 +16,7 @@ import com.limelight.ui.components.AppSwitch
 import com.limelight.ui.components.DialogButtons
 
 import com.limelight.ui.state.*
+import com.limelight.binding.audio.AudioSettings
 
 import android.content.Intent
 import android.preference.ListPreference
@@ -94,6 +95,17 @@ class SettingsUi(activity: ComponentActivity) {
 }
 
 @Composable
+private fun SettingsValueTheme(content: @Composable () -> Unit) {
+    if (LocalExpressive.current) return content()
+    val colors = MiuixTheme.colorScheme
+    // Keep dropdown and slider values readable on dynamic cards without changing disabled colors.
+    val palette = if (MiuixTheme.isDynamicColor) {
+        colors.copy(onSurfaceVariantActions = colors.onSurfaceContainerVariant)
+    } else colors
+    MiuixTheme(colors = palette, content = content)
+}
+
+@Composable
 private fun SettingsPage(
     screen: PreferenceScreen?,
     inputQuery: String?,
@@ -104,7 +116,7 @@ private fun SettingsPage(
     openCapabilityReport: () -> Unit,
     openBackup: () -> Unit,
     openAbout: () -> Unit,
-) {
+) = SettingsValueTheme {
     val search = rememberTextFieldState(inputQuery.orEmpty())
     val query = search.text.toString().trim()
     var picker by remember(screen) { mutableStateOf<Preference?>(null) }
@@ -156,6 +168,7 @@ private fun SettingsPage(
                                     endActions = {
                                         PreferenceValue(
                                             stringResource(if (hdrLuminance == null) R.string.miuix_hdr_auto else R.string.miuix_hdr_manual),
+                                            enabled = hdrMode != StreamHdrMode.SDR,
                                         )
                                     },
                                     onClick = { calibratingHdr = true },
@@ -236,13 +249,24 @@ private fun SettingsRow(
     // The platform preference objects are mutable and their values are not Compose state.
     val checked = remember(preference, revision) { (preference as? TwoStatePreference)?.isChecked }
     when (preference) {
-        is TwoStatePreference -> AppSwitch(
-            title = title,
-            summary = summary,
-            checked = checked == true,
-            enabled = preference.isEnabled,
-            onCheckedChange = preference::updateChecked,
-        )
+        is TwoStatePreference -> {
+            val disabledReason = remember(preference, revision) {
+                val spatial = preference.key == AudioSettings.SPATIAL
+                when {
+                    spatial && android.os.Build.VERSION.SDK_INT < 33 -> R.string.audio_spatial_min_version
+                    (spatial || preference.key == "checkbox_enable_audiofx") &&
+                        AudioSettings.read(preference.sharedPreferences).wantsPassthrough -> R.string.audio_fx_bypassed
+                    else -> null
+                }
+            }
+            AppSwitch(
+                title = title,
+                summary = disabledReason?.let { stringResource(it) } ?: summary,
+                checked = checked == true && disabledReason == null,
+                enabled = preference.isEnabled && disabledReason == null,
+                onCheckedChange = preference::updateChecked,
+            )
+        }
         is ListPreference -> ListChoice(preference, revision, onCustomChoice)
         is SeekBarPreference, is ConfirmDeleteOscPreference -> AppSetting(
             title = title,
@@ -284,6 +308,8 @@ private fun ListChoice(
     }
     AppChoice(
         title = preference.title.toString(),
+        summary = if (preference.key == "list_audio_config" && preference.value == "714")
+            stringResource(R.string.audio_714_summary) else null,
         items = entries.map { (label, value) ->
             if (maxFps != null && value != null) CustomFrameRates.label(label, value.toInt(), maxFps) else label
         },

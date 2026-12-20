@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="audioconf_714surround">7.1.4 環場音效</string>
+    <string name="audio_714_summary">需 Foundation Sunshine，使用 Opus 解碼</string>
+    <string name="audio_spatial">空間音訊</string>
+    <string name="audio_spatial_summary">使用系統空間音訊，建議選擇多聲道</string>
+    <string name="audio_spatial_min_version">需要 Android 13 或更新版本</string>
+    <string name="audio_spatial_unavailable">目前輸出未啟用或不支援空間音訊，已使用一般播放</string>
+    <string name="audio_passthrough">音訊直通</string>
+    <string name="audio_passthrough_summary">需 Foundation Sunshine，最高支援 5.1</string>
+    <string name="audio_codec">音訊格式</string>
+    <string name="audio_codec_auto">自動</string>
+    <string name="audio_codec_opus">Opus（本機解碼）</string>
+    <string name="audio_buffer">直通緩衝區</string>
+    <string name="audio_buffer_low">低延遲 · 8 KB</string>
+    <string name="audio_buffer_normal">均衡 · 16 KB</string>
+    <string name="audio_buffer_high">穩定 · 32 KB</string>
+    <string name="audio_iec">AC-3 相容模式</string>
+    <string name="audio_iec_summary">透過 IEC 61937 封裝傳送至相容擴大機</string>
+    <string name="audio_fx_bypassed">音訊直通時不生效</string>
+    <string name="audio_fallback">本次串流音訊已調整為 %1$s · %2$s</string>
     <string name="settings_input_controls">輸入與控制</string>
     <string name="miuix_search_settings">搜尋設定</string>
     <string name="miuix_no_matches">沒有符合的結果</string>
@@ -176,4 +195,5 @@
     <string name="combo_hint">長按拖曳排序</string>
     <string name="combo_remove">移除 %1$s</string>
     <string name="combo_duplicate">組合鍵已存在</string>
+    <string name="recovered_draft">（還原前的草稿）</string>
 </resources>

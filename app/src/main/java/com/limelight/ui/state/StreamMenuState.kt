@@ -58,7 +58,7 @@ internal class StreamMenuSession(
         private set
     var showControls by mutableStateOf(controls)
         private set
-    var layoutMode by mutableStateOf(mode)
+    var layoutMode by mutableStateOf(if (controls) mode else ControllerMode.Active)
         private set
     var showVirtualKeyboard by mutableStateOf(keyboard)
         private set
@@ -102,7 +102,10 @@ internal class StreamMenuSession(
         when (selected) {
             StreamAction.Statistics -> showStatistics = !showStatistics
             StreamAction.VirtualKeyboard -> showVirtualKeyboard = !showVirtualKeyboard
-            StreamAction.Controls -> showControls = !showControls
+            StreamAction.Controls -> {
+                showControls = !showControls
+                if (!showControls) layoutMode = ControllerMode.Active
+            }
             StreamAction.MoveControls -> layoutMode = ControllerMode.MoveButtons
             StreamAction.ResizeControls -> layoutMode = ControllerMode.ResizeButtons
             StreamAction.SaveControls -> layoutMode = ControllerMode.Active
@@ -120,11 +123,22 @@ internal fun orderedActions(saved: List<String>, available: List<StreamAction>):
 
 internal class StreamMenuPreferences(private val context: Context, private val input: PreferenceConfiguration?) {
     private val preferences = context.getSharedPreferences("stream_menu", Context.MODE_PRIVATE)
-    var combos by mutableStateOf(StreamCombos.decode(preferences.getString("key_combos", null)))
+    private fun readCombos(): List<List<Int>> {
+        val raw = try {
+            preferences.getString(StreamCombos.KEY, null)
+        } catch (_: ClassCastException) {
+            // A previous import could store a non-string. Keep the rest of the menu intact.
+            preferences.edit { remove(StreamCombos.KEY) }
+            null
+        }
+        return StreamCombos.decode(raw)
+    }
+
+    var combos by mutableStateOf(readCombos())
         private set
 
     fun saveCombos(updated: List<List<Int>>) {
-        preferences.edit { putString("key_combos", updated.joinToString(";") { it.joinToString(",") }) }
+        preferences.edit { putString(StreamCombos.KEY, updated.joinToString(";") { it.joinToString(",") }) }
         combos = updated
     }
 

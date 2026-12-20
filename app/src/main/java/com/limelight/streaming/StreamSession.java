@@ -57,6 +57,10 @@ public final class StreamSession implements SurfaceHolder.Callback {
         return connected;
     }
 
+    public boolean isConnecting() {
+        return attemptedConnection && !connected && !streamStopped;
+    }
+
     public boolean isStopped() {
         return streamStopped;
     }
@@ -92,7 +96,7 @@ public final class StreamSession implements SurfaceHolder.Callback {
             throw new IllegalStateException("Surface changed before creation!");
         }
 
-        if (replacing.getAsBoolean() || !allowStart.getAsBoolean()) {
+        if (streamStopped || replacing.getAsBoolean() || !allowStart.getAsBoolean()) {
             return;
         }
         if (!attemptedConnection) {
@@ -102,7 +106,8 @@ public final class StreamSession implements SurfaceHolder.Callback {
             UiHelper.notifyStreamConnecting(activity);
 
             decoderRenderer.setRenderTarget(holder.getSurface());
-            audioRenderer = new AndroidAudioRenderer(activity, prefConfig.enableAudioFx);
+            audioRenderer = new AndroidAudioRenderer(activity, prefConfig.enableAudioFx, prefConfig.audioSettings,
+                    activity.useSafeAudio(), activity::recoverAudio, activity::displayTransientMessage);
             conn.start(audioRenderer, decoderRenderer, activity);
         } else if (keepConnected.getAsBoolean()) {
             if (decoderRenderer.switchRenderTarget(holder.getSurface())) {
@@ -130,7 +135,7 @@ public final class StreamSession implements SurfaceHolder.Callback {
             throw new IllegalStateException("Surface destroyed before creation!");
         }
         surfaceCreated = false;
-        if (replacing.getAsBoolean()) {
+        if (streamStopped || replacing.getAsBoolean()) {
             return;
         }
 

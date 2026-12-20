@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,11 +82,12 @@ private fun AboutPage(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val context = LocalContext.current
+                    val resources = LocalResources.current
+                    val theme = LocalContext.current.theme
                     val iconSize = 80.dp
                     val pixels = with(LocalDensity.current) { iconSize.roundToPx() }
-                    val launcherIcon = remember(context, LocalConfiguration.current, pixels) {
-                        requireNotNull(context.getDrawable(R.mipmap.ic_launcher))
+                    val launcherIcon = remember(resources, theme, LocalConfiguration.current, pixels) {
+                        resources.getDrawable(R.mipmap.ic_launcher, theme)
                             .toBitmap(pixels, pixels).asImageBitmap()
                     }
                     Image(launcherIcon, null, Modifier.padding(vertical = 20.dp).size(iconSize))

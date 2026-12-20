@@ -10,6 +10,7 @@ public class MoonBridge {
     public static final AudioConfiguration AUDIO_CONFIGURATION_STEREO = new AudioConfiguration(2, 0x3);
     public static final AudioConfiguration AUDIO_CONFIGURATION_51_SURROUND = new AudioConfiguration(6, 0x3F);
     public static final AudioConfiguration AUDIO_CONFIGURATION_71_SURROUND = new AudioConfiguration(8, 0x63F);
+    public static final AudioConfiguration AUDIO_CONFIGURATION_714_SURROUND = new AudioConfiguration(12, 0xF63F);
 
     public static final int VIDEO_FORMAT_H264 = 0x0001;
     public static final int VIDEO_FORMAT_H265 = 0x0100;
@@ -139,7 +140,8 @@ public class MoonBridge {
         return slices << 24;
     }
 
-    public static class AudioConfiguration {
+    public static class AudioConfiguration implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
         public final int channelCount;
         public final int channelMask;
 
@@ -229,9 +231,9 @@ public class MoonBridge {
         }
     }
 
-    public static int bridgeArInit(int audioConfiguration, int sampleRate, int samplesPerFrame) {
+    public static int bridgeArInit(int audioConfiguration, int sampleRate, int samplesPerFrame, int codec) {
         if (audioRenderer != null) {
-            return audioRenderer.setup(new AudioConfiguration(audioConfiguration), sampleRate, samplesPerFrame);
+            return audioRenderer.setup(new AudioConfiguration(audioConfiguration), sampleRate, samplesPerFrame, codec);
         }
         else {
             return -1;
@@ -253,6 +255,12 @@ public class MoonBridge {
     public static void bridgeArCleanup() {
         if (audioRenderer != null) {
             audioRenderer.cleanup();
+        }
+    }
+
+    public static void bridgeArPlayEncoded(byte[] data, int length) {
+        if (audioRenderer != null) {
+            audioRenderer.playEncodedAudio(data, length);
         }
     }
 
@@ -344,7 +352,7 @@ public class MoonBridge {
                                               String rtspSessionUrl, int serverCodecModeSupport,
                                               int width, int height, int fps,
                                               int bitrate, int packetSize, int streamingRemotely,
-                                              int audioConfiguration, int supportedVideoFormats,
+                                              int audioConfiguration, int audioCodec, int supportedVideoFormats,
                                               int clientRefreshRateX100,
                                               byte[] riAesKey, byte[] riAesIv,
                                               int videoCapabilities,

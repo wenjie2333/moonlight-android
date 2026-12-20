@@ -91,7 +91,7 @@
     <string name="summary_checkbox_disable_warnings">停用串流中連線錯誤訊息</string>
     <string name="category_audio_settings">音訊設定</string>
     <string name="title_audio_config_list">環場音效組態</string>
-    <string name="summary_audio_config_list">為家庭電影院系統啟用 5.1 或 7.1 環場音效</string>
+    <string name="summary_audio_config_list">立體聲、5.1、7.1 或 7.1.4 環場音效</string>
     <string name="category_input_settings">輸入設定</string>
     <string name="title_checkbox_multi_controller">自動偵測手把</string>
     <string name="summary_checkbox_multi_controller">取消此項所有手把將視為一個手把</string>

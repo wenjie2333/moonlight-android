@@ -36,15 +36,17 @@ import android.widget.Toast;
 public class AddComputerManually extends LocalizedActivity {
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final LinkedBlockingQueue<String> computersToAdd = new LinkedBlockingQueue<>();
-    private Thread addThread;
+    private volatile Thread addThread;
+    private boolean serviceBound;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, final IBinder binder) {
+            if (!serviceBound || isFinishing() || isDestroyed()) return;
             managerBinder = ((ComputerManagerService.ComputerManagerBinder)binder);
-            startAddThread();
+            startAddThread(managerBinder);
         }
 
         public void onServiceDisconnected(ComponentName className) {
-            joinAddThread();
+            cancelAddThread();
             managerBinder = null;
         }
     };
@@ -114,7 +116,7 @@ public class AddComputerManually extends LocalizedActivity {
         return null;
     }
 
-    private void doAddPc(String rawUserInput) throws InterruptedException {
+    private void doAddPc(String rawUserInput, ComputerManagerService.ComputerManagerBinder binder) throws InterruptedException {
         boolean wrongSiteLocal = false;
         boolean invalidInput = false;
         boolean success;
@@ -138,7 +140,7 @@ public class AddComputerManually extends LocalizedActivity {
                 }
 
                 details.manualAddress = new ComputerDetails.AddressTuple(host, port);
-                success = managerBinder.addComputerBlocking(details);
+                success = binder.addComputerBlocking(details);
                 if (!success){
                     wrongSiteLocal = isWrongSubnetSiteLocalAddress(host);
                 }
@@ -159,6 +161,10 @@ public class AddComputerManually extends LocalizedActivity {
             invalidInput = true;
         }
 
+        if (addThread != Thread.currentThread()) {
+            dialog.dismiss();
+            return;
+        }
         // Keep the SpinnerDialog open while testing connectivity
         if (!success && !wrongSiteLocal && !invalidInput) {
             // Run the test before dismissing the spinner because it can take a few seconds.
@@ -170,47 +176,31 @@ public class AddComputerManually extends LocalizedActivity {
         }
 
         dialog.dismiss();
-
-        if (invalidInput) {
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), getResources().getString(R.string.addpc_unknown_host), false);
-        }
-        else if (wrongSiteLocal) {
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), getResources().getString(R.string.addpc_wrong_sitelocal), false);
-        }
-        else if (!success) {
-            String dialogText;
-            if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0)  {
-                dialogText = getResources().getString(R.string.nettest_text_blocked);
+        Thread worker = Thread.currentThread();
+        if (worker != addThread) return;
+        final int result = invalidInput ? R.string.addpc_unknown_host :
+                wrongSiteLocal ? R.string.addpc_wrong_sitelocal :
+                success ? 0 : (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0 ?
+                R.string.nettest_text_blocked : R.string.addpc_fail);
+        runOnUiThread(() -> {
+            if (worker != addThread || isFinishing() || isDestroyed()) return;
+            if (result == 0) {
+                Toast.makeText(this, R.string.addpc_success, Toast.LENGTH_LONG).show();
+                finish();
+            } else {
+                Dialog.displayDialog(this, getString(R.string.conn_error_title), getString(result), false);
             }
-            else {
-                dialogText = getResources().getString(R.string.addpc_fail);
-            }
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), dialogText, false);
-        }
-        else {
-            AddComputerManually.this.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                Toast.makeText(AddComputerManually.this, getResources().getString(R.string.addpc_success), Toast.LENGTH_LONG).show();
-
-                if (!isFinishing()) {
-                    // Close the activity
-                    AddComputerManually.this.finish();
-                }
-                }
-            });
-        }
-
+        });
     }
 
-    private void startAddThread() {
+    private void startAddThread(ComputerManagerService.ComputerManagerBinder binder) {
         addThread = new Thread() {
             @Override
             public void run() {
-                while (!isInterrupted()) {
+                while (addThread == this && !isInterrupted()) {
                     try {
                         String computer = computersToAdd.take();
-                        doAddPc(computer);
+                        doAddPc(computer, binder);
                     } catch (InterruptedException e) {
                         return;
                     }
@@ -221,23 +211,10 @@ public class AddComputerManually extends LocalizedActivity {
         addThread.start();
     }
 
-    private void joinAddThread() {
-        if (addThread != null) {
-            addThread.interrupt();
-
-            try {
-                addThread.join();
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-
-                // InterruptedException clears the thread's interrupt status. Since we can't
-                // handle that here, we will re-interrupt the thread to set the interrupt
-                // status back to true.
-                Thread.currentThread().interrupt();
-            }
-
-            addThread = null;
-        }
+    private void cancelAddThread() {
+        Thread old = addThread;
+        addThread = null;
+        if (old != null) old.interrupt();
     }
 
     @Override
@@ -252,8 +229,9 @@ public class AddComputerManually extends LocalizedActivity {
     protected void onDestroy() {
         super.onDestroy();
 
-        if (managerBinder != null) {
-            joinAddThread();
+        cancelAddThread();
+        if (serviceBound) {
+            serviceBound = false;
             unbindService(serviceConnection);
         }
     }
@@ -266,7 +244,7 @@ public class AddComputerManually extends LocalizedActivity {
         AddHostUi.attach(this, computersToAdd::add);
 
         // Bind to the ComputerManager service
-        bindService(new Intent(AddComputerManually.this,
+        serviceBound = bindService(new Intent(AddComputerManually.this,
                     ComputerManagerService.class), serviceConnection, Service.BIND_AUTO_CREATE);
     }
 }

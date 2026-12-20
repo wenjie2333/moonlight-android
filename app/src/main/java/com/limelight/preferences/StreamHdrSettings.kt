@@ -45,7 +45,7 @@ data class HdrLuminance private constructor(
     val peak: Float,
     val fullScreen: Float,
     val blackLevel: Float,
-) {
+) : java.io.Serializable {
     companion object {
         const val PEAK_KEY = "hdr_peak_nits"
         const val FULL_SCREEN_KEY = "hdr_full_screen_nits"

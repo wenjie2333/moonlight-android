@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="miuix_cap_android">Android</string>
+    <string name="miuix_perf_kbps">%1$.0f Kbps</string>
+    <string name="miuix_perf_mbps">%1$.2f Mbps</string>
+    <string name="miuix_perf_dimensions">%1$d × %2$d</string>
+    <string name="miuix_cap_4k">4K UHD %1$s</string>
+    <string name="miuix_cap_display_mode">%1$d × %2$d  %3$.1f Hz</string>
+    <string name="miuix_cap_size_rates">%1$d × %2$d  %3$s FPS</string>
+    <string name="miuix_perf_hz">%1$.1f Hz</string>
+    <string name="miuix_cap_dpi">%1$d dpi</string>
+    <string name="miuix_cap_kib">%1$.1f KiB</string>
+    <string name="miuix_stream_speed_kilobytes">KB/s</string>
+    <string name="miuix_stream_speed_megabytes">MB/s</string>
+    <string name="miuix_perf_fps">%1$.1f FPS</string>
+    <string name="miuix_perf_integer_ms">%1$d ms</string>
+    <string name="miuix_cap_range">%1$d–%2$d  %3$s</string>
+    <string name="miuix_perf_duration_value">%1$02d:%2$02d:%3$02d</string>
+    <string name="miuix_perf_ms">%1$.2f ms</string>
+    <string name="miuix_perf_percent">%1$d%%</string>
+    <string name="miuix_stream_bitrate_range">0.5–%1$d Mbps</string>
+    <string name="miuix_perf_integer_fps">%1$d FPS</string>
+    <string name="miuix_perf_count">%1$d</string>
+</resources>

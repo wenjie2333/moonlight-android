@@ -82,6 +82,33 @@
             android:entryValues="@array/audio_config_values"
             android:defaultValue="2" />
         <CheckBoxPreference
+            android:key="checkbox_enable_spatializer"
+            android:title="@string/audio_spatial"
+            android:summary="@string/audio_spatial_summary"
+            android:defaultValue="false" />
+        <CheckBoxPreference
+            android:key="checkbox_enable_audio_passthrough"
+            android:title="@string/audio_passthrough"
+            android:summary="@string/audio_passthrough_summary"
+            android:defaultValue="false" />
+        <ListPreference
+            android:key="list_audio_codec"
+            android:title="@string/audio_codec"
+            android:entries="@array/audio_codec_names"
+            android:entryValues="@array/audio_codec_values"
+            android:defaultValue="auto" />
+        <ListPreference
+            android:key="list_audio_passthrough_buffer"
+            android:title="@string/audio_buffer"
+            android:entries="@array/audio_buffer_names"
+            android:entryValues="@array/audio_buffer_values"
+            android:defaultValue="normal" />
+        <CheckBoxPreference
+            android:key="checkbox_ac3_iec61937"
+            android:title="@string/audio_iec"
+            android:summary="@string/audio_iec_summary"
+            android:defaultValue="false" />
+        <CheckBoxPreference
             android:key="checkbox_enable_audiofx"
             android:title="@string/title_checkbox_enable_audiofx"
             android:summary="@string/summary_checkbox_enable_audiofx"

@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="audioconf_714surround">7.1.4 环绕声</string>
+    <string name="audio_714_summary">需 Foundation Sunshine，使用 Opus 解码</string>
+    <string name="audio_spatial">空间音频</string>
+    <string name="audio_spatial_summary">使用系统空间音频，建议选择多声道</string>
+    <string name="audio_spatial_min_version">需要 Android 13 或更高版本</string>
+    <string name="audio_spatial_unavailable">当前输出未启用或不支持空间音频，已正常播放</string>
+    <string name="audio_passthrough">音频直通</string>
+    <string name="audio_passthrough_summary">需 Foundation Sunshine，最高支持 5.1</string>
+    <string name="audio_codec">音频格式</string>
+    <string name="audio_codec_auto">自动</string>
+    <string name="audio_codec_opus">Opus（本地解码）</string>
+    <string name="audio_buffer">直通缓冲区</string>
+    <string name="audio_buffer_low">低延迟 · 8 KB</string>
+    <string name="audio_buffer_normal">均衡 · 16 KB</string>
+    <string name="audio_buffer_high">稳定 · 32 KB</string>
+    <string name="audio_iec">AC-3 兼容模式</string>
+    <string name="audio_iec_summary">通过 IEC 61937 封装发送至兼容功放</string>
+    <string name="audio_fx_bypassed">音频直通时不生效</string>
+    <string name="audio_fallback">本次串流音频已调整为 %1$s · %2$s</string>
     <string name="settings_input_controls">输入与控制</string>
     <string name="settings_input_controls_summary">触屏、鼠标、虚拟按键和手柄</string>
     <string name="miuix_about">关于</string>
@@ -434,4 +453,5 @@
     <string name="combo_hint">长按拖动排序</string>
     <string name="combo_remove">移除 %1$s</string>
     <string name="combo_duplicate">组合键已存在</string>
+    <string name="recovered_draft">（恢复前的草稿）</string>
 </resources>

@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.binding.crypto.AndroidCryptoProvider
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.computers.PairingInstall
 import com.limelight.nvstream.http.ComputerDetails
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,6 +22,48 @@ class PairingDeviceTest {
         override fun deleteDatabase(name: String) = SQLiteDatabase.deleteDatabase(getDatabasePath(name))
         override fun openOrCreateDatabase(name: String, mode: Int, factory: SQLiteDatabase.CursorFactory?) =
             SQLiteDatabase.openOrCreateDatabase(getDatabasePath(name), factory)
+    }
+
+    @Test fun interruptedRestoreReplaysOnlyTheCommittedIdentity() {
+        val root = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, UUID.randomUUID().toString())
+        try {
+            for (committed in listOf(false, true)) for (step in 0..3) {
+                val context = TestFiles(File(root, "restore-$committed-$step"))
+                val db = ComputerDatabaseManager(context)
+                val host = ComputerDetails().apply { uuid = "before"; name = "demo" }
+                try {
+                    check(db.updateComputer(host))
+                    val token = UUID.randomUUID().toString()
+                    context.getFileStreamPath("pairing-restore.pending").writeText(token)
+                    PairingInstall.names.forEachIndexed { i, name ->
+                        context.getFileStreamPath(name).writeText("original-$i")
+                        if (committed || i < step) context.getFileStreamPath("$name.incoming").writeText("new-$i")
+                    }
+                    if (committed) {
+                        host.uuid = "after"
+                        db.replacePairing(listOf(host), token)
+                        PairingInstall.names.take(step).forEach { name ->
+                            check(context.getFileStreamPath("$name.incoming").renameTo(context.getFileStreamPath(name)))
+                        }
+                    }
+                } finally { db.close() }
+
+                PairingInstall.ensureReady(context)
+                val reopened = ComputerDatabaseManager(context)
+                try {
+                    val restored = reopened.allComputers.single()
+                    assertEquals(if (committed) "after" else "before", restored.uuid)
+                    PairingInstall.names.forEachIndexed { i, name ->
+                        assertEquals(if (committed) "new-$i" else "original-$i", context.getFileStreamPath(name).readText())
+                        assertFalse(context.getFileStreamPath("$name.incoming").exists())
+                    }
+                    assertFalse(context.getFileStreamPath("pairing-restore.pending").exists())
+                    reopened.deleteComputer(restored)
+                    assertFalse(reopened.updateExistingComputer(restored))
+                    assertTrue(reopened.allComputers.isEmpty())
+                } finally { reopened.close() }
+            }
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun encryptedPairingRestoresIdentityAndHostsTogether() {

@@ -62,6 +62,13 @@
     <string name="title_checkbox_disable_warnings">警告を無効化</string>
     <string name="summary_checkbox_disable_warnings">ストリーミング中に画面に警告メッセージを表示しない</string>
     <string name="category_audio_settings">音声</string>
+    <string name="title_audio_config_list">サラウンド設定</string>
+    <string name="summary_audio_config_list">ステレオ、5.1、7.1、7.1.4 サラウンド</string>
+    <string name="audioconf_stereo">ステレオ</string>
+    <string name="audioconf_51surround">5.1 サラウンド</string>
+    <string name="audioconf_71surround">7.1 サラウンド</string>
+    <string name="title_checkbox_enable_audiofx">システムのイコライザーを有効にする</string>
+    <string name="summary_checkbox_enable_audiofx">音声効果により遅延が増える場合があります</string>
     <string name="title_checkbox_multi_controller">複数のゲームコントローラ</string>
     <string name="summary_checkbox_multi_controller">チェックを外すと、全てのゲームコントローラが単一の物として認識されます</string>
     <string name="title_seekbar_deadzone">アナログゲームコントローラのデッドゾーン</string>

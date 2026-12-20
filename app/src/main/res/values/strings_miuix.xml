@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="audioconf_714surround">7.1.4 Surround Sound</string>
+    <string name="audio_714_summary">Requires Foundation Sunshine and Opus</string>
+    <string name="audio_spatial">Spatial audio</string>
+    <string name="audio_spatial_summary">Use Android spatial audio on supported outputs</string>
+    <string name="audio_spatial_min_version">Requires Android 13 or later</string>
+    <string name="audio_spatial_unavailable">Spatial audio unavailable for this output. Playing normally.</string>
+    <string name="audio_passthrough">Audio passthrough</string>
+    <string name="audio_passthrough_summary">Requires Foundation Sunshine, up to 5.1</string>
+    <string name="audio_codec">Audio format</string>
+    <string name="audio_codec_auto">Automatic</string>
+    <string name="audio_codec_opus">Opus (local decoding)</string>
+    <string name="audio_buffer">Passthrough buffer</string>
+    <string name="audio_buffer_low">Low latency · 8 KB</string>
+    <string name="audio_buffer_normal">Balanced · 16 KB</string>
+    <string name="audio_buffer_high">Stable · 32 KB</string>
+    <string name="audio_iec">AC-3 compatibility mode</string>
+    <string name="audio_iec_summary">Use IEC 61937 for compatible receivers</string>
+    <string name="audio_fx_bypassed">Bypassed during passthrough</string>
+    <string name="audio_fallback">Audio adjusted for this stream to %1$s · %2$s</string>
     <string name="settings_input_controls">Input and controls</string>
     <string name="settings_input_controls_summary">Touch, mouse, virtual buttons and gamepads</string>
     <string name="miuix_about">About</string>
@@ -458,4 +477,5 @@
     <string name="combo_hint">Hold and drag to reorder</string>
     <string name="combo_remove">Remove %1$s</string>
     <string name="combo_duplicate">Shortcut already exists</string>
+    <string name="recovered_draft">(Recovered draft)</string>
 </resources>

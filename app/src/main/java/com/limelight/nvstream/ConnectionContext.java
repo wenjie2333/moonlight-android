@@ -1,6 +1,7 @@
 package com.limelight.nvstream;
 
 import com.limelight.nvstream.http.ComputerDetails;
+import com.limelight.binding.audio.AudioPlan;
 
 import java.security.cert.X509Certificate;
 
@@ -22,6 +23,7 @@ public class ConnectionContext {
     public String serverGfeVersion;
     public int serverCodecModeSupport;
     public boolean foundationSunshine;
+    public AudioPlan audioPlan;
 
     // This is the sessionUrl0 tag from /resume and /launch
     public String rtspSessionUrl;

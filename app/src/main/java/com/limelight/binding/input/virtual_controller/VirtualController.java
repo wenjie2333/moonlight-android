@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 
 import com.limelight.LimeLog;
 import com.limelight.binding.input.ControllerHandler;
+import com.limelight.preferences.PreferenceConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -66,6 +67,8 @@ public class VirtualController {
     }
 
     public void hide() {
+        // Hiding exits layout editing without committing changes to the saved profile.
+        setControllerMode(ControllerMode.Active);
         for (VirtualControllerElement element : elements) {
             element.setVisibility(View.INVISIBLE);
         }
@@ -112,11 +115,11 @@ public class VirtualController {
         }
     }
 
-    public void refreshLayout() {
+    public void refreshLayout(PreferenceConfiguration preferences) {
         removeElements();
 
         // Start with the default layout
-        VirtualControllerConfigurationLoader.createDefaultLayout(this, context);
+        VirtualControllerConfigurationLoader.createDefaultLayout(this, context, preferences);
 
         // Apply user preferences onto the default layout
         VirtualControllerConfigurationLoader.loadFromPreferences(this, context);

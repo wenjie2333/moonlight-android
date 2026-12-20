@@ -52,8 +52,9 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
     private lateinit var store: KeyboardLayoutStore
     private val draftStore by lazy { KeyboardDraftStore(this, "settings") }
     private var savedLayouts by mutableStateOf(emptyList<KeyboardLayout>())
+    private val recovered = mutableStateMapOf<String, KeyboardLayout>()
     private val layouts: List<KeyboardLayout>
-        get() = savedLayouts + drafts.values.filter { draft -> savedLayouts.none { it.id == draft.id } }
+        get() = (savedLayouts + recovered.values + drafts.values).distinctBy { it.id }
     private val drafts = mutableStateMapOf<String, KeyboardLayout>()
     private var layoutId by mutableStateOf("")
     private val editor = KeyboardEditorSession(readLayout = { layout }, writeLayout = ::changeLayout)
@@ -88,7 +89,11 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
         super.onCreate(savedInstanceState)
         store = KeyboardLayoutStore(this)
         savedLayouts = store.layouts()
-        drafts.putAll(draftStore.readAll())
+        // Detached copies are available in the picker, but are not edits made in this session.
+        for ((id, entry) in draftStore.readAll()) {
+            if (id.startsWith("recovered-") && savedLayouts.none { it.id == id }) recovered[id] = entry
+            else drafts[id] = entry
+        }
         val selectedId = savedInstanceState?.getString("layout") ?: drafts.keys.firstOrNull()
         selectLayout(layouts.firstOrNull { it.id == selectedId } ?: store.active())
         layout.layers.firstOrNull { it.id == savedInstanceState?.getString("layer") }?.let { layer ->
@@ -175,7 +180,10 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
     }
 
     private fun changeLayout(next: KeyboardLayout) {
-        if (next == savedLayouts.firstOrNull { it.id == next.id }) {
+        if (next == recovered[next.id]) {
+            drafts.remove(next.id)
+            draftStore.write(next)
+        } else if (next == savedLayouts.firstOrNull { it.id == next.id }) {
             drafts.remove(next.id)
             draftStore.remove(next.id)
         } else {
@@ -256,7 +264,9 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
             if (confirmExit) AppDialog(show = true, title = stringResource(R.string.miuix_keys_discard_title),
                 onDismissRequest = { confirmExit = false }) {
                 DialogButtons(stringResource(R.string.miuix_keys_discard), {
-                    drafts.keys.forEach(draftStore::remove)
+                    drafts.keys.forEach { id ->
+                        recovered[id]?.let(draftStore::write) ?: draftStore.remove(id)
+                    }
                     drafts.clear()
                     selectLayout(store.active())
                     finish()
@@ -275,6 +285,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
                     draftStore.remove(removedId)
                     KeyboardDraftStore(this@KeyboardLayoutEditorActivity, "stream").remove(removedId)
                     savedLayouts = store.layouts()
+                    recovered.remove(removedId)
                     drafts.remove(removedId)
                     selectLayout(store.active())
                     confirmRemoval = false
@@ -289,6 +300,7 @@ class KeyboardLayoutEditorActivity : LocalizedActivity() {
             return
         }
         draftStore.remove(layoutId)
+        recovered.remove(layoutId)
         savedLayouts = store.layouts()
         drafts.remove(layoutId)
         report(R.string.miuix_keys_saved)

@@ -48,11 +48,37 @@
         <item>@string/audioconf_stereo</item>
         <item>@string/audioconf_51surround</item>
         <item>@string/audioconf_71surround</item>
+        <item>@string/audioconf_714surround</item>
     </string-array>
     <string-array name="audio_config_values" translatable="false">
         <item>2</item>
         <item>51</item>
         <item>71</item>
+        <item>714</item>
+    </string-array>
+    <string-array name="audio_codec_names">
+        <item>@string/audio_codec_auto</item>
+        <item>PCM 16-bit</item>
+        <item>AC-3</item>
+        <item>E-AC-3</item>
+        <item>@string/audio_codec_opus</item>
+    </string-array>
+    <string-array name="audio_codec_values" translatable="false">
+        <item>auto</item>
+        <item>pcm</item>
+        <item>ac3</item>
+        <item>eac3</item>
+        <item>opus</item>
+    </string-array>
+    <string-array name="audio_buffer_names">
+        <item>@string/audio_buffer_low</item>
+        <item>@string/audio_buffer_normal</item>
+        <item>@string/audio_buffer_high</item>
+    </string-array>
+    <string-array name="audio_buffer_values" translatable="false">
+        <item>low</item>
+        <item>normal</item>
+        <item>high</item>
     </string-array>
 
     <!-- Don't forget to update locales_config.xml when you modify this! -->

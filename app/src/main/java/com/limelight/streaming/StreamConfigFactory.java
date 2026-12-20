@@ -10,7 +10,6 @@ import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.HdrLuminance;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.preferences.StreamDisplaySettings;
 import com.limelight.preferences.StreamHdrMode;
 
 public final class StreamConfigFactory {
@@ -53,16 +52,12 @@ public final class StreamConfigFactory {
     }
 
     private int attachedGamepads(Context context) {
-        int gamepadMask = ControllerHandler.getAttachedControllerMask(context);
+        int gamepadMask = ControllerHandler.getAttachedControllerMask(context, prefConfig);
         if (!prefConfig.multiController) {
             // Always set gamepad 1 present for when multi-controller is
             // disabled for games that don't properly support detection
             // of gamepads removed and replugged at runtime.
             gamepadMask = 1;
-        }
-        if (prefConfig.onscreenController) {
-            // If we're using OSC, always set at least gamepad 1.
-            gamepadMask |= 1;
         }
         return gamepadMask;
     }
@@ -92,20 +87,14 @@ public final class StreamConfigFactory {
         return chosenFrameRate;
     }
 
-    static int selectBitrate(PreferenceConfiguration config, boolean mobile, StreamDisplaySettings override) {
-        if (override != null) return override.getBitrateKbps();
-        return mobile ? config.mobileBitrate : config.bitrate;
-    }
-
-    public StreamConfiguration create(NvApp app, float displayRefreshRate, boolean usingMobileBitrate,
-                                      StreamDisplaySettings displayOverride) {
+    public StreamConfiguration create(NvApp app, float displayRefreshRate, boolean usingMobileBitrate) {
         int chosenFrameRate = selectFrameRate(prefConfig, displayRefreshRate);
         return new StreamConfiguration.Builder()
                 .setResolution(prefConfig.width, prefConfig.height)
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
-                .setBitrate(selectBitrate(prefConfig, usingMobileBitrate, displayOverride))
+                .setBitrate(prefConfig.bitrateForNetwork(usingMobileBitrate))
                 .setAdaptiveBitrate(prefConfig.adaptiveBitrate)
                 .setHdr(hdrMode,
                         prefConfig.hdrLuminance != null

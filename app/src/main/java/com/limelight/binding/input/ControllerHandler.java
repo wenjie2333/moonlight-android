@@ -208,7 +208,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         // its initial InputEvent, we will move these from this set onto the
         // currentControllers set which will allow them to properly unplug
         // if they are removed.
-        initialControllers = getAttachedControllerMask(activityContext);
+        initialControllers = getPhysicalControllerMask(activityContext, prefConfig);
 
         // Register ourselves for input device notifications
         inputManager.registerInputDeviceListener(this, null);
@@ -341,7 +341,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
     }
 
-    public static short getAttachedControllerMask(Context context) {
+    public static short getAttachedControllerMask(Context context, PreferenceConfiguration prefConfig) {
+        return (short) (getPhysicalControllerMask(context, prefConfig) | (prefConfig.onscreenController ? 1 : 0));
+    }
+
+    private static short getPhysicalControllerMask(Context context, PreferenceConfiguration prefConfig) {
         int count = 0;
         short mask = 0;
 
@@ -360,7 +364,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
 
         // Count all USB devices that match our drivers
-        if (PreferenceConfiguration.readPreferences(context).usbDriver) {
+        if (prefConfig.usbDriver) {
             UsbManager usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
             if (usbManager != null) {
                 for (UsbDevice dev : usbManager.getDeviceList().values()) {
@@ -373,11 +377,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     }
                 }
             }
-        }
-
-        if (PreferenceConfiguration.readPreferences(context).onscreenController) {
-            LimeLog.info("Counting OSC gamepad");
-            mask |= 1;
         }
 
         LimeLog.info("Enumerated "+count+" gamepads");
@@ -983,18 +982,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return context;
     }
 
-    private byte maxByMagnitude(byte a, byte b) {
-        int absA = Math.abs(a);
-        int absB = Math.abs(b);
-        if (absA > absB) {
-            return a;
-        }
-        else {
-            return b;
-        }
+    private static byte strongerTrigger(byte a, byte b) {
+        return Byte.toUnsignedInt(a) > Byte.toUnsignedInt(b) ? a : b;
     }
 
-    private short maxByMagnitude(short a, short b) {
+    private static short maxByMagnitude(short a, short b) {
         int absA = Math.abs(a);
         int absB = Math.abs(b);
         if (absA > absB) {
@@ -1136,15 +1128,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
-    public synchronized void enableOnScreenController() {
-        if (onScreenControllerEnabled) {
-            return;
-        }
-        onScreenControllerEnabled = true;
-
-        // Register player 1 with the host if no controller already occupies that slot.
-        if (((currentControllers | initialControllers) & 1) == 0) {
-            conn.sendControllerInput((short) 0, getActiveControllerMask(), 0, (byte) 0, (byte) 0,
+    public synchronized void setOnScreenControllerEnabled(boolean enabled) {
+        if (onScreenControllerEnabled == enabled || stopped) return;
+        short previous = getActiveControllerMask();
+        onScreenControllerEnabled = enabled;
+        if (!enabled) defaultContext.clearStreamInput();
+        short next = getActiveControllerMask();
+        if (previous != next) {
+            conn.sendControllerInput((short) 0, next, 0, (byte) 0, (byte) 0,
                     (short) 0, (short) 0, (short) 0, (short) 0);
         }
     }
@@ -1161,6 +1152,9 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         defaultContext.clearStreamInput();
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             inputDeviceContexts.valueAt(i).clearStreamInput();
+        }
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            usbDeviceContexts.valueAt(i).clearStreamInput();
         }
         short controllerMask = getActiveControllerMask();
         for (short number = 0; number < Short.SIZE; number++) {
@@ -1196,12 +1190,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     context.controllerNumber == controllerNumber &&
                     context.mouseEmulationActive == originalContext.mouseEmulationActive) {
                 inputMap |= context.inputMap;
-                leftTrigger |= maxByMagnitude(leftTrigger, context.leftTrigger);
-                rightTrigger |= maxByMagnitude(rightTrigger, context.rightTrigger);
-                leftStickX |= maxByMagnitude(leftStickX, context.leftStickX);
-                leftStickY |= maxByMagnitude(leftStickY, context.leftStickY);
-                rightStickX |= maxByMagnitude(rightStickX, context.rightStickX);
-                rightStickY |= maxByMagnitude(rightStickY, context.rightStickY);
+                leftTrigger = strongerTrigger(leftTrigger, context.leftTrigger);
+                rightTrigger = strongerTrigger(rightTrigger, context.rightTrigger);
+                leftStickX = maxByMagnitude(leftStickX, context.leftStickX);
+                leftStickY = maxByMagnitude(leftStickY, context.leftStickY);
+                rightStickX = maxByMagnitude(rightStickX, context.rightStickX);
+                rightStickY = maxByMagnitude(rightStickY, context.rightStickY);
             }
         }
         for (int i = 0; i < usbDeviceContexts.size(); i++) {
@@ -1210,22 +1204,22 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     context.controllerNumber == controllerNumber &&
                     context.mouseEmulationActive == originalContext.mouseEmulationActive) {
                 inputMap |= context.inputMap;
-                leftTrigger |= maxByMagnitude(leftTrigger, context.leftTrigger);
-                rightTrigger |= maxByMagnitude(rightTrigger, context.rightTrigger);
-                leftStickX |= maxByMagnitude(leftStickX, context.leftStickX);
-                leftStickY |= maxByMagnitude(leftStickY, context.leftStickY);
-                rightStickX |= maxByMagnitude(rightStickX, context.rightStickX);
-                rightStickY |= maxByMagnitude(rightStickY, context.rightStickY);
+                leftTrigger = strongerTrigger(leftTrigger, context.leftTrigger);
+                rightTrigger = strongerTrigger(rightTrigger, context.rightTrigger);
+                leftStickX = maxByMagnitude(leftStickX, context.leftStickX);
+                leftStickY = maxByMagnitude(leftStickY, context.leftStickY);
+                rightStickX = maxByMagnitude(rightStickX, context.rightStickX);
+                rightStickY = maxByMagnitude(rightStickY, context.rightStickY);
             }
         }
         if (defaultContext.controllerNumber == controllerNumber) {
             inputMap |= defaultContext.inputMap;
-            leftTrigger |= maxByMagnitude(leftTrigger, defaultContext.leftTrigger);
-            rightTrigger |= maxByMagnitude(rightTrigger, defaultContext.rightTrigger);
-            leftStickX |= maxByMagnitude(leftStickX, defaultContext.leftStickX);
-            leftStickY |= maxByMagnitude(leftStickY, defaultContext.leftStickY);
-            rightStickX |= maxByMagnitude(rightStickX, defaultContext.rightStickX);
-            rightStickY |= maxByMagnitude(rightStickY, defaultContext.rightStickY);
+            leftTrigger = strongerTrigger(leftTrigger, defaultContext.leftTrigger);
+            rightTrigger = strongerTrigger(rightTrigger, defaultContext.rightTrigger);
+            leftStickX = maxByMagnitude(leftStickX, defaultContext.leftStickX);
+            leftStickY = maxByMagnitude(leftStickY, defaultContext.leftStickY);
+            rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStickX);
+            rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStickY);
         }
 
         if (originalContext.mouseEmulationActive) {
@@ -2732,10 +2726,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return true;
     }
 
-    public void reportOscState(int buttonFlags,
+    public synchronized void reportOscState(int buttonFlags,
                                short leftStickX, short leftStickY,
                                short rightStickX, short rightStickY,
                                byte leftTrigger, byte rightTrigger) {
+        if (!onScreenControllerEnabled || stopped || streamInputSuspended) return;
         defaultContext.leftStickX = leftStickX;
         defaultContext.leftStickY = leftStickY;
 
@@ -2751,10 +2746,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     @Override
-    public void reportControllerState(int controllerId, int buttonFlags,
+    public synchronized void reportControllerState(int controllerId, int buttonFlags,
                                       float leftStickX, float leftStickY,
                                       float rightStickX, float rightStickY,
                                       float leftTrigger, float rightTrigger) {
+        if (stopped || streamInputSuspended) return;
         GenericControllerContext context = usbDeviceContexts.get(controllerId);
         if (context == null) {
             return;
@@ -2790,7 +2786,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     @Override
-    public void deviceRemoved(AbstractController controller) {
+    public synchronized void deviceRemoved(AbstractController controller) {
         UsbDeviceContext context = usbDeviceContexts.get(controller.getControllerId());
         if (context != null) {
             LimeLog.info("Removed controller: "+controller.getControllerId());
@@ -2801,7 +2797,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     @Override
-    public void deviceAdded(AbstractController controller) {
+    public synchronized void deviceAdded(AbstractController controller) {
         if (stopped) {
             return;
         }

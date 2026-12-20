@@ -8,26 +8,16 @@ LOCAL_PATH := $(MY_LOCAL_PATH)
 include $(CLEAR_VARS)
 LOCAL_MODULE    := moonlight-core
 
-LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
-                   moonlight-common-c/src/ByteBuffer.c \
-                   moonlight-common-c/src/Connection.c \
-                   moonlight-common-c/src/ConnectionTester.c \
-                   moonlight-common-c/src/ControlStream.c \
-                   moonlight-common-c/src/FakeCallbacks.c \
-                   moonlight-common-c/src/InputStream.c \
-                   moonlight-common-c/src/LinkedBlockingQueue.c \
-                   moonlight-common-c/src/Misc.c \
-                   moonlight-common-c/src/Platform.c \
-                   moonlight-common-c/src/PlatformCrypto.c \
-                   moonlight-common-c/src/PlatformSockets.c \
-                   moonlight-common-c/src/RtpAudioQueue.c \
-                   moonlight-common-c/src/RtpVideoQueue.c \
-                   moonlight-common-c/src/RtspConnection.c \
-                   moonlight-common-c/src/RtspParser.c \
-                   moonlight-common-c/src/SdpGenerator.c \
-                   moonlight-common-c/src/SimpleStun.c \
+# Patched copies prepared by gradle/aura-core.gradle. All units must see the
+# same STREAM_CONFIGURATION and OPUS_MULTISTREAM_CONFIGURATION layouts.
+AURA_CORE := ../../../../build/generated/aura-core
+LOCAL_SRC_FILES := $(addprefix $(AURA_CORE)/, AudioStream.c ByteBuffer.c Connection.c \
+                   ConnectionTester.c ControlStream.c FakeCallbacks.c InputStream.c \
+                   LinkedBlockingQueue.c Misc.c Platform.c PlatformCrypto.c PlatformSockets.c \
+                   RtpAudioQueue.c RtpVideoQueue.c RtspConnection.c RtspParser.c \
+                   SdpGenerator.c SimpleStun.c VideoStream.c) \
                    VideoDepacketizer.c \
-                   moonlight-common-c/src/VideoStream.c \
+                   audio_protocol.c \
                    moonlight-common-c/nanors/deps/obl/oblas_common.c \
                    moonlight-common-c/nanors/deps/obl/oblas_lite.c \
                    moonlight-common-c/nanors/rs.c \
@@ -51,7 +41,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/moonlight-common-c/enet/include \
                     $(LOCAL_PATH)/moonlight-common-c/nanors/deps/obl \
                     $(LOCAL_PATH)/moonlight-common-c/nanors \
-                    $(LOCAL_PATH)/moonlight-common-c/src \
+                    $(LOCAL_PATH)/$(AURA_CORE) $(LOCAL_PATH)
 
 LOCAL_CFLAGS := -DHAS_SOCKLEN_T=1 -DLC_ANDROID -DHAVE_CLOCK_GETTIME=1
 

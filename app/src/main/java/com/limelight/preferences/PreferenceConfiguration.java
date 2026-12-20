@@ -1,6 +1,7 @@
 package com.limelight.preferences;
 
 import com.limelight.R;
+import com.limelight.binding.audio.AudioSettings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -14,7 +15,8 @@ import android.view.Display;
 
 import com.limelight.nvstream.jni.MoonBridge;
 
-public class PreferenceConfiguration {
+public class PreferenceConfiguration implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     public enum FormatOption {
         AUTO,
         FORCE_AV1,
@@ -224,6 +226,7 @@ public class PreferenceConfiguration {
     public int trackpadSensitivityY = DEFAULT_TRACKPAD_SENSITIVITY;
     public int virtualWheelDistance = DEFAULT_VIRTUAL_WHEEL_DISTANCE;
     public MoonBridge.AudioConfiguration audioConfiguration;
+    public AudioSettings audioSettings = new AudioSettings();
     public int framePacing;
     public volatile boolean absoluteMouseMode;
     public boolean enableAudioFx;
@@ -232,6 +235,10 @@ public class PreferenceConfiguration {
     public boolean gamepadMotionSensors;
     public boolean gamepadTouchpadAsMouse;
     public boolean gamepadMotionSensorsFallbackToDevice;
+
+    public int bitrateForNetwork(boolean mobile) {
+        return mobile ? mobileBitrate : bitrate;
+    }
 
     public boolean usesMobileBitrate(Context context) {
         if (!separateMobileBitrate) {
@@ -679,7 +686,11 @@ public class PreferenceConfiguration {
         config.adaptiveBitrate = prefs.getBoolean(ADAPTIVE_BITRATE_PREF_STRING, false);
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
-        if (audioConfig.equals("71")) {
+        config.audioSettings = AudioSettings.read(prefs);
+        if (audioConfig.equals("714")) {
+            config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_714_SURROUND;
+        }
+        else if (audioConfig.equals("71")) {
             config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_71_SURROUND;
         }
         else if (audioConfig.equals("51")) {

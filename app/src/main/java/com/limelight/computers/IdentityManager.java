@@ -18,9 +18,12 @@ public class IdentityManager {
     private String uniqueId;
 
     public IdentityManager(Context c) {
-        uniqueId = loadUniqueId(c);
-        if (uniqueId == null) {
-            uniqueId = generateNewUniqueId(c);
+        synchronized (PairingInstall.INSTANCE) {
+            PairingInstall.INSTANCE.ensureReady(c);
+            uniqueId = loadUniqueId(c);
+            if (uniqueId == null) {
+                uniqueId = generateNewUniqueId(c);
+            }
         }
 
         LimeLog.info("UID is now: "+uniqueId);

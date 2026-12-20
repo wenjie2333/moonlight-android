@@ -1,6 +1,7 @@
 package com.limelight.binding.crypto;
 
 import java.io.ByteArrayInputStream;
+import com.limelight.computers.PairingInstall;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -51,11 +52,13 @@ public class AndroidCryptoProvider implements LimelightCryptoProvider {
     private PrivateKey key;
     private byte[] pemCertBytes;
 
-    private static final Object globalCryptoLock = new Object();
+    private static final Object globalCryptoLock = PairingInstall.INSTANCE;
+    private final Context context;
 
     private static final Provider bcProvider = new BouncyCastleProvider();
 
     public AndroidCryptoProvider(Context c) {
+        context = c;
         String dataPath = c.getFilesDir().getAbsolutePath();
 
         certFile = new File(dataPath + File.separator + "client.crt");
@@ -80,6 +83,7 @@ public class AndroidCryptoProvider implements LimelightCryptoProvider {
     }
 
     private boolean loadCertKeyPair() {
+        PairingInstall.INSTANCE.ensureReady(context);
         byte[] certBytes = loadFileToBytes(certFile);
         byte[] keyBytes = loadFileToBytes(keyFile);
 

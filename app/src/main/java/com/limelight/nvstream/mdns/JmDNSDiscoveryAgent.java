@@ -225,6 +225,10 @@ public class JmDNSDiscoveryAgent extends MdnsDiscoveryAgent implements ServiceLi
     }
     
     public void stopDiscovery() {
+        clearDiscovery();
+        synchronized (pendingResolution) {
+            pendingResolution.clear();
+        }
         // Release the multicast lock to stop receiving mDNS traffic
         multicastLock.release();
 
@@ -259,6 +263,7 @@ public class JmDNSDiscoveryAgent extends MdnsDiscoveryAgent implements ServiceLi
 
     @Override
     public void serviceRemoved(ServiceEvent event) {
+        forgetService(event.getInfo().getName());
         LimeLog.info("mDNS: Machine disappeared: "+event.getInfo().getName());
     }
 

@@ -7,6 +7,7 @@ import com.limelight.binding.input.virtual_controller.VirtualController;
 import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader;
 import com.limelight.binding.input.virtual_keyboard.KeyboardInputSource;
 import com.limelight.binding.input.virtual_keyboard.VirtualKeyboardOverlay;
+import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.miuix.StreamFullKeyboard;
 import com.limelight.ui.miuix.StreamKeyboardEditor;
 import com.limelight.ui.state.StreamAction;
@@ -23,17 +24,20 @@ public final class VirtualInputController {
     private boolean virtualKeyboardVisible;
     private StreamFullKeyboard streamFullKeyboard;
     private volatile StreamKeyboardEditor streamKeyboardEditor;
-    private boolean onScreenControlsVisible;
+    private PreferenceConfiguration preferences;
 
     public VirtualInputController(Activity activity, VirtualKeyboardOverlay.KeySender bindings) {
         this.activity = activity;
         this.bindings = bindings;
     }
 
-    public void attach(FrameLayout frame, ControllerHandler controllerHandler, boolean visible) {
+    public void attach(FrameLayout frame, ControllerHandler controllerHandler,
+                       PreferenceConfiguration preferences, boolean bindingsVisible) {
         this.frame = frame;
         this.controllerHandler = controllerHandler;
-        setOnScreenControlsVisible(visible);
+        this.preferences = preferences;
+        setOnScreenControlsVisible(preferences.onscreenController);
+        setVirtualKeyboardVisible(bindingsVisible);
     }
 
     public boolean isEditing() {
@@ -69,10 +73,10 @@ public final class VirtualInputController {
     }
 
     boolean controlsVisible() {
-        return onScreenControlsVisible;
+        return preferences.onscreenController;
     }
 
-    boolean bindingsVisible() {
+    public boolean bindingsVisible() {
         return virtualKeyboardVisible;
     }
 
@@ -81,6 +85,7 @@ public final class VirtualInputController {
     }
 
     public boolean isConfiguringControls() {
+        if (virtualController == null || !controlsVisible()) return false;
         VirtualController.ControllerMode mode = controlsMode();
         return mode == VirtualController.ControllerMode.MoveButtons || mode == VirtualController.ControllerMode.ResizeButtons;
     }
@@ -91,7 +96,7 @@ public final class VirtualInputController {
                 setVirtualKeyboardVisible(!virtualKeyboardVisible);
                 break;
             case Controls:
-                setOnScreenControlsVisible(!onScreenControlsVisible);
+                setOnScreenControlsVisible(!controlsVisible());
                 break;
             case MoveControls:
                 virtualController.setControllerMode(VirtualController.ControllerMode.MoveButtons);
@@ -148,21 +153,21 @@ public final class VirtualInputController {
     }
 
     private void setOnScreenControlsVisible(boolean visible) {
-        onScreenControlsVisible = visible;
+        preferences.onscreenController = visible;
         if (visible && virtualController == null) {
             virtualController = new VirtualController(controllerHandler, frame, activity);
             refreshOnScreenControlsLayout();
-            controllerHandler.enableOnScreenController();
         } else if (virtualController != null) {
             if (visible) virtualController.show();
             else virtualController.hide();
         }
+        if (controllerHandler != null) controllerHandler.setOnScreenControllerEnabled(visible);
     }
 
     public void refreshOnScreenControlsLayout() {
         if (virtualController == null) return;
-        virtualController.refreshLayout();
-        if (!onScreenControlsVisible) virtualController.hide();
+        virtualController.refreshLayout(preferences);
+        if (!controlsVisible()) virtualController.hide();
         if (virtualKeyboard != null) virtualKeyboard.bringToFront();
     }
 

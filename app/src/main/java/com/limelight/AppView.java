@@ -9,6 +9,7 @@ import java.util.List;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.grid.AppGridAdapter;
+import com.limelight.streaming.StreamSessionSettings;
 import com.limelight.ui.miuix.GamesUi;
 import com.limelight.ui.miuix.MenuAction;
 import com.limelight.ui.miuix.MiuixPopups;
@@ -254,6 +255,7 @@ public class AppView extends LocalizedActivity {
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
+        StreamSessionSettings.restoreAppList(savedInstanceState, uuidString);
 
         SharedPreferences hiddenAppsPrefs = getSharedPreferences(HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE);
         for (String hiddenAppIdStr : hiddenAppsPrefs.getStringSet(uuidString, new HashSet<String>())) {
@@ -285,6 +287,12 @@ public class AppView extends LocalizedActivity {
                 .apply();
 
         appGridAdapter.updateHiddenApps(hiddenAppIds, hideImmediately);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        StreamSessionSettings.saveAppList(state, uuidString);
     }
 
     @Override

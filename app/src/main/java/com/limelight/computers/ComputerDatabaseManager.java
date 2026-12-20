@@ -23,7 +23,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public class ComputerDatabaseManager {
-    private static final String COMPUTER_DB_NAME = "computers4.db";
+    static final String COMPUTER_DB_NAME = "computers4.db";
     private static final String COMPUTER_TABLE_NAME = "Computers";
     private static final String COMPUTER_UUID_COLUMN_NAME = "UUID";
     private static final String COMPUTER_NAME_COLUMN_NAME = "ComputerName";
@@ -44,15 +44,15 @@ public class ComputerDatabaseManager {
     private SQLiteDatabase computerDb;
 
     public ComputerDatabaseManager(Context c) {
+        // A failed open must never discard the decision for an interrupted pairing restore.
+        computerDb = c.openOrCreateDatabase(COMPUTER_DB_NAME, 0, null);
         try {
-            // Create or open an existing DB
-            computerDb = c.openOrCreateDatabase(COMPUTER_DB_NAME, 0, null);
-        } catch (SQLiteException e) {
-            // Delete the DB and try again
-            c.deleteDatabase(COMPUTER_DB_NAME);
-            computerDb = c.openOrCreateDatabase(COMPUTER_DB_NAME, 0, null);
+            PairingInstall.INSTANCE.recover(c, computerDb);
+            initializeDb(c);
+        } catch (Throwable error) {
+            computerDb.close();
+            throw error;
         }
-        initializeDb(c);
     }
 
     public void close() {
@@ -79,6 +79,10 @@ public class ComputerDatabaseManager {
         for (ComputerDetails computer : oldComputers) {
             updateComputer(computer);
         }
+    }
+
+    public void replacePairing(List<ComputerDetails> hosts, String transactionId) {
+        replaceComputers(hosts, () -> PairingInstall.recordCommit(computerDb, transactionId));
     }
 
     public void replaceComputers(List<ComputerDetails> hosts, Runnable installIdentity) {
@@ -122,6 +126,14 @@ public class ComputerDatabaseManager {
     }
 
     public boolean updateComputer(ComputerDetails details) {
+        return saveComputer(details, true);
+    }
+
+    public boolean updateExistingComputer(ComputerDetails details) {
+        return saveComputer(details, false);
+    }
+
+    private boolean saveComputer(ComputerDetails details, boolean insert) {
         ContentValues values = new ContentValues();
         values.put(COMPUTER_UUID_COLUMN_NAME, details.uuid);
         values.put(COMPUTER_NAME_COLUMN_NAME, details.name);
@@ -148,6 +160,10 @@ public class ComputerDatabaseManager {
         } catch (CertificateEncodingException e) {
             values.put(SERVER_CERT_COLUMN_NAME, (byte[])null);
             e.printStackTrace();
+        }
+        if (!insert) {
+            return computerDb.update(COMPUTER_TABLE_NAME, values,
+                    COMPUTER_UUID_COLUMN_NAME + "=?", new String[]{details.uuid}) == 1;
         }
         return -1 != computerDb.insertWithOnConflict(COMPUTER_TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE);
     }

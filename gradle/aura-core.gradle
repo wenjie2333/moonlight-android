@@ -1,0 +1,29 @@
+// Generate one consistent set of common-c sources and headers for both ABIs.
+// Keep the upstream submodule pristine. Fail instead of silently missing a hook
+// if a future submodule update changes one of the integration points.
+def upstream = fileTree('src/main/jni/moonlight-core/moonlight-common-c/src') {
+    include '*.c', '*.h'
+}
+def generated = layout.buildDirectory.dir('generated/aura-core')
+def patch = rootProject.file('gradle/aura-core.patch')
+def prepareAudio = tasks.register('prepareAuraCore', Exec) {
+    inputs.files(upstream).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(patch, rootProject.file('gradle/aura-core.gradle'))
+    outputs.dir(generated)
+    workingDir rootProject.projectDir
+    def destination = generated.get().asFile
+    def relative = rootProject.relativePath(destination).replace('\\', '/')
+    commandLine 'git', 'apply', "--directory=${relative}", patch.absolutePath
+    doFirst {
+        destination.mkdirs()
+        upstream.each { source ->
+            new File(destination, source.name).setText(source.getText('UTF-8').replace('\r\n', '\n'), 'UTF-8')
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name.startsWith('configureNdkBuild') || name.startsWith('buildNdkBuild') || name == 'preBuild') {
+        dependsOn(prepareAudio)
+    }
+}

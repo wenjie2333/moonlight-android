@@ -20,6 +20,7 @@ import com.limelight.nvstream.wol.WakeOnLanSender;
 import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.StreamSettings;
+import com.limelight.streaming.StreamSessionSettings;
 import com.limelight.ui.miuix.LibraryUi;
 import com.limelight.ui.miuix.MenuAction;
 import com.limelight.ui.miuix.MiuixPopups;
@@ -219,6 +220,7 @@ public class PcView extends LocalizedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        StreamSessionSettings.clear();
 
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);

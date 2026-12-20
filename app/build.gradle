@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply from: rootProject.file('gradle/aura-core.gradle')
 
 android {
     ndkVersion "28.2.13676358"
@@ -103,7 +104,7 @@ dependencies {
     testImplementation 'org.mockito:mockito-core:5.18.0'
     testImplementation 'org.json:json:20240303'
 
-    def miuixVersion = '0.9.5-rc04'
+    def miuixVersion = '0.9.5-rc06'
     implementation platform('androidx.compose:compose-bom:2026.12.00')
     implementation 'androidx.activity:activity-compose:1.13.0'
     implementation 'androidx.compose.foundation:foundation'

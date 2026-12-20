@@ -58,9 +58,10 @@ public class ComputerManagerService extends Service {
 
     private IdentityManager idManager;
     private final LinkedList<PollingTuple> pollingTuples = new LinkedList<>();
-    private ComputerManagerListener listener = null;
+    private volatile ComputerManagerListener listener = null;
     private final AtomicInteger activePolls = new AtomicInteger(0);
-    private boolean pollingActive = false;
+    private volatile boolean pollingActive = false;
+    private final java.util.Set<String> manuallyRemoved = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Lock defaultNetworkLock = new ReentrantLock();
 
     private ConnectivityManager.NetworkCallback networkCallback;
@@ -86,33 +87,31 @@ public class ComputerManagerService extends Service {
     };
 
     // Returns true if the details object was modified
-    private boolean runPoll(ComputerDetails details, boolean newPc, int offlineCount) throws InterruptedException {
+    private boolean runPoll(ComputerDetails details, boolean newPc, int offlineCount, boolean discovery) throws InterruptedException {
         if (!getLocalDatabaseReference()) {
             return false;
         }
 
+        activePolls.incrementAndGet();
+        try {
+            return pollAndPublish(details, newPc, offlineCount, discovery);
+        } finally {
+            activePolls.decrementAndGet();
+            releaseLocalDatabaseReference();
+        }
+    }
+
+    private boolean pollAndPublish(ComputerDetails details, boolean newPc, int offlineCount, boolean discovery)
+            throws InterruptedException {
         final int pollTriesBeforeOffline = details.state == ComputerDetails.State.UNKNOWN ?
                 INITIAL_POLL_TRIES : OFFLINE_POLL_TRIES;
 
-        activePolls.incrementAndGet();
-
-        // Poll the machine
-        try {
-            if (!pollComputer(details)) {
-                if (!newPc && offlineCount < pollTriesBeforeOffline) {
-                    // Return without calling the listener
-                    releaseLocalDatabaseReference();
-                    return false;
-                }
-
-                details.state = ComputerDetails.State.OFFLINE;
-            }
-        } catch (InterruptedException e) {
-            releaseLocalDatabaseReference();
-            throw e;
-        } finally {
-            activePolls.decrementAndGet();
+        if (!pollComputer(details)) {
+            if (!newPc && offlineCount < pollTriesBeforeOffline) return false;
+            details.state = ComputerDetails.State.OFFLINE;
         }
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        if (discovery && (details.uuid == null || !pollingActive || manuallyRemoved.contains(details.uuid))) return false;
 
         // If it's online, update our persistent state
         if (details.state == ComputerDetails.State.ONLINE) {
@@ -122,7 +121,6 @@ public class ComputerManagerService extends Service {
             // removed after this was issued
             if (!newPc && existingComputer == null) {
                 // It's gone
-                releaseLocalDatabaseReference();
                 return false;
             }
 
@@ -132,7 +130,9 @@ public class ComputerManagerService extends Service {
             // write to the DB without doing this first, we can overwrite our existing data.
             if (existingComputer != null) {
                 existingComputer.update(details);
-                dbManager.updateComputer(existingComputer);
+                if (!dbManager.updateExistingComputer(existingComputer)) {
+                    return false;
+                }
             }
             else {
                 try {
@@ -147,16 +147,21 @@ public class ComputerManagerService extends Service {
                     }
                 } catch (UnknownHostException ignored) {}
 
-                dbManager.updateComputer(details);
+                synchronized (manuallyRemoved) {
+                    if (discovery && (!pollingActive || manuallyRemoved.contains(details.uuid))) return false;
+                    if (!dbManager.updateComputer(details)) return false;
+                }
             }
         }
 
+        if (newPc && !discovery && details.state == ComputerDetails.State.ONLINE) manuallyRemoved.remove(details.uuid);
         // Don't call the listener if this is a failed lookup of a new PC
-        if ((!newPc || details.state == ComputerDetails.State.ONLINE) && listener != null) {
-            listener.notifyComputerUpdated(details);
+        ComputerManagerListener current = listener;
+        if ((!newPc || details.state == ComputerDetails.State.ONLINE) && current != null &&
+                !manuallyRemoved.contains(details.uuid)) {
+            current.notifyComputerUpdated(details);
         }
 
-        releaseLocalDatabaseReference();
         return true;
     }
 
@@ -171,7 +176,7 @@ public class ComputerManagerService extends Service {
                         // Only allow one request to the machine at a time
                         synchronized (tuple.networkLock) {
                             // Check if this poll has modified the details
-                            if (!runPoll(tuple.computer, false, offlineCount)) {
+                            if (!runPoll(tuple.computer, false, offlineCount, false)) {
                                 LimeLog.warning(tuple.computer.name + " is offline (try " + offlineCount + ")");
                                 offlineCount++;
                             } else {
@@ -283,6 +288,7 @@ public class ComputerManagerService extends Service {
                     backup.restore(ComputerManagerService.this, dbManager);
                     idManager = new IdentityManager(ComputerManagerService.this);
                     pollingTuples.clear();
+                    manuallyRemoved.clear();
                     for (ComputerDetails host : dbManager.getAllComputers()) addTuple(host);
                 }
             }
@@ -399,7 +405,8 @@ public class ComputerManagerService extends Service {
     private MdnsDiscoveryListener createDiscoveryListener() {
         return new MdnsDiscoveryListener() {
             @Override
-            public void notifyComputerAdded(MdnsComputer computer) {
+            public boolean notifyComputerAdded(MdnsComputer computer) {
+                if (!pollingActive) return false;
                 ComputerDetails details = new ComputerDetails();
 
                 // Populate the computer template with mDNS info
@@ -419,9 +426,7 @@ public class ComputerManagerService extends Service {
 
                 try {
                     // Kick off a blocking serverinfo poll on this machine
-                    if (!addComputerBlocking(details)) {
-                        LimeLog.warning("Auto-discovered PC failed to respond: "+details);
-                    }
+                    return addComputerBlocking(details, true);
                 } catch (InterruptedException e) {
                     e.printStackTrace();
 
@@ -429,6 +434,7 @@ public class ComputerManagerService extends Service {
                     // handle that here, we will re-interrupt the thread to set the interrupt
                     // status back to true.
                     Thread.currentThread().interrupt();
+                    return false;
                 }
             }
 
@@ -442,6 +448,7 @@ public class ComputerManagerService extends Service {
 
     private void addTuple(ComputerDetails details) {
         synchronized (pollingTuples) {
+            if (manuallyRemoved.contains(details.uuid)) return;
             for (PollingTuple tuple : pollingTuples) {
                 // Check if this is the same computer
                 if (tuple.computer.uuid.equals(details.uuid)) {
@@ -472,11 +479,16 @@ public class ComputerManagerService extends Service {
     }
 
     public boolean addComputerBlocking(ComputerDetails fakeDetails) throws InterruptedException {
+        return addComputerBlocking(fakeDetails, false);
+    }
+
+    private boolean addComputerBlocking(ComputerDetails fakeDetails, boolean discovery) throws InterruptedException {
         // Block while we try to fill the details
 
         // We cannot use runPoll() here because it will attempt to persist the state of the machine
         // in the database, which would be bad because we don't have our pinned cert loaded yet.
         if (pollComputer(fakeDetails)) {
+            if (discovery && (!pollingActive || manuallyRemoved.contains(fakeDetails.uuid))) return false;
             // See if we have record of this PC to pull its pinned cert
             synchronized (pollingTuples) {
                 for (PollingTuple tuple : pollingTuples) {
@@ -489,7 +501,7 @@ public class ComputerManagerService extends Service {
 
             // Poll again, possibly with the pinned cert, to get accurate pairing information.
             // This will insert the host into the database too.
-            runPoll(fakeDetails, true, 0);
+            if (!runPoll(fakeDetails, true, 0, discovery)) return false;
         }
 
         // If the machine is reachable, it was successful
@@ -510,8 +522,10 @@ public class ComputerManagerService extends Service {
             return;
         }
 
-        // Remove it from the database
-        dbManager.deleteComputer(computer);
+        synchronized (manuallyRemoved) {
+            manuallyRemoved.add(computer.uuid);
+            dbManager.deleteComputer(computer);
+        }
 
         synchronized (pollingTuples) {
             // Remove the computer from the computer list
@@ -750,8 +764,9 @@ public class ComputerManagerService extends Service {
                 synchronized (pollingTuples) {
                     for (PollingTuple tuple : pollingTuples) {
                         tuple.computer.state = ComputerDetails.State.UNKNOWN;
-                        if (listener != null) {
-                            listener.notifyComputerUpdated(tuple.computer);
+                        ComputerManagerListener current = listener;
+                        if (current != null) {
+                            current.notifyComputerUpdated(tuple.computer);
                         }
                     }
                 }
@@ -763,8 +778,9 @@ public class ComputerManagerService extends Service {
                 synchronized (pollingTuples) {
                     for (PollingTuple tuple : pollingTuples) {
                         tuple.computer.state = ComputerDetails.State.OFFLINE;
-                        if (listener != null) {
-                            listener.notifyComputerUpdated(tuple.computer);
+                        ComputerManagerListener current = listener;
+                        if (current != null) {
+                            current.notifyComputerUpdated(tuple.computer);
                         }
                     }
                 }
@@ -853,8 +869,9 @@ public class ComputerManagerService extends Service {
                         // Can't poll if it's not online or paired
                         if (computer.state != ComputerDetails.State.ONLINE ||
                                 computer.pairState != PairingManager.PairState.PAIRED) {
-                            if (listener != null) {
-                                listener.notifyComputerUpdated(computer);
+                            ComputerManagerListener current = listener;
+                            if (current != null) {
+                                current.notifyComputerUpdated(computer);
                             }
                             continue;
                         }
@@ -914,8 +931,9 @@ public class ComputerManagerService extends Service {
 
                                 // Notify that the app list has been updated
                                 // and ensure that the thread is still active
-                                if (listener != null && thread != null) {
-                                    listener.notifyComputerUpdated(computer);
+                                ComputerManagerListener current = listener;
+                                if (current != null && thread != null) {
+                                    current.notifyComputerUpdated(computer);
                                 }
                             }
                             else if (appList.isEmpty()) {

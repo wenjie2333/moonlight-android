@@ -33,6 +33,7 @@ import com.limelight.streaming.StreamStatisticsReporter;
 import com.limelight.streaming.StreamConnectionErrorHandler;
 import com.limelight.streaming.StreamNotificationController;
 import com.limelight.streaming.StreamSession;
+import com.limelight.streaming.StreamSessionSettings;
 import com.limelight.streaming.StreamTouchDispatcher;
 import com.limelight.streaming.StreamInputCaptureController;
 import com.limelight.streaming.StreamReconnectController;
@@ -103,9 +104,9 @@ public class Game extends LocalizedActivity implements
     private static final String STATE_RETRY_QUERY = "RetryQuery";
     private boolean retryQuery;
     private static final String STATE_RECONNECT_ATTEMPT = "ReconnectAttempt";
+    private static final String STATE_SAFE_AUDIO = "SafeAudio";
+    private boolean safeAudio;
     private static final String STATE_STREAM_INTENT = "StreamIntent";
-    private static final String STATE_DISPLAY_SETTINGS = "StreamDisplaySettings";
-    private static final String STATE_DISPLAY_MOBILE_BITRATE = "StreamDisplayMobileBitrate";
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
@@ -127,9 +128,8 @@ public class Game extends LocalizedActivity implements
     private final StreamNetworkMonitor networkMonitor = new StreamNetworkMonitor(this);
     private boolean replacingStream;
     private boolean recreatingStream;
-    private StreamDisplaySettings displayOverride;
+    private StreamSessionSettings sessionSettings;
     private int streamBitrateKbps;
-    private boolean displayMobileBitrate;
     private boolean disconnectRequested;
     private final StreamReconnectController retry = new StreamReconnectController(this,
             () -> resumed && !recreatingStream && !disconnectRequested && !isFinishing() && !isDestroyed(),
@@ -168,7 +168,7 @@ public class Game extends LocalizedActivity implements
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
             UsbDriverService.UsbDriverBinder binder = (UsbDriverService.UsbDriverBinder) iBinder;
             binder.setListener(controllerHandler);
-            binder.start();
+            binder.start(prefConfig.bindAllUsb);
         }
 
         @Override
@@ -193,8 +193,7 @@ public class Game extends LocalizedActivity implements
         if (savedInstanceState != null) {
             retryQuery = savedInstanceState.getBoolean(STATE_RETRY_QUERY);
             retry.restore(savedInstanceState.getInt(STATE_RECONNECT_ATTEMPT));
-            displayOverride = BundleCompat.getSerializable(savedInstanceState, STATE_DISPLAY_SETTINGS, StreamDisplaySettings.class);
-            displayMobileBitrate = savedInstanceState.getBoolean(STATE_DISPLAY_MOBILE_BITRATE);
+            safeAudio = savedInstanceState.getBoolean(STATE_SAFE_AUDIO);
             Intent streamIntent = BundleCompat.getParcelable(savedInstanceState, STATE_STREAM_INTENT, Intent.class);
             if (streamIntent != null) {
                 setIntent(streamIntent);
@@ -220,11 +219,8 @@ public class Game extends LocalizedActivity implements
                     getString(R.string.conn_establishing_msg), this::cancelConnection);
         }
 
-        // Read the stream preferences
-        prefConfig = PreferenceConfiguration.readPreferences(this);
-        if (displayOverride != null) {
-            displayOverride.applyTo(prefConfig);
-        }
+        sessionSettings = StreamSessionSettings.restore(this, savedInstanceState, getIntent().getStringExtra(EXTRA_PC_UUID));
+        prefConfig = sessionSettings.getPreferences();
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         streamDisplay = new StreamDisplayController(this, prefConfig);
@@ -238,6 +234,7 @@ public class Game extends LocalizedActivity implements
         }
         streamZoomGestures = findViewById(R.id.streamZoomGestures);
         streamZoomGestures.bind(streamView);
+        sessionSettings.restoreZoom(streamView, streamZoomGestures);
         menu = new StreamMenuController(this, streamView, streamZoomGestures,
                 () -> session.isConnected() && !isFinishing() && !virtualInput.isEditing());
         streamView.setOnGenericMotionListener(this);
@@ -335,8 +332,7 @@ public class Game extends LocalizedActivity implements
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
 
         usingMobileBitrate = prefConfig.usesMobileBitrate(this);
-        StreamConfiguration config = configFactory.create(app, displayRefreshRate, usingMobileBitrate,
-                displayMobileBitrate == usingMobileBitrate ? displayOverride : null);
+        StreamConfiguration config = configFactory.create(app, displayRefreshRate, usingMobileBitrate);
         streamBitrateKbps = config.getBitrate();
 
         // Initialize the connection
@@ -370,7 +366,8 @@ public class Game extends LocalizedActivity implements
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
 
-        virtualInput.attach((FrameLayout) streamView.getParent(), controllerHandler, prefConfig.onscreenController);
+        virtualInput.attach((FrameLayout) streamView.getParent(), controllerHandler, prefConfig,
+                sessionSettings.getBindingsVisible());
 
         if (prefConfig.usbDriver) {
             // Start the USB driver
@@ -472,9 +469,9 @@ public class Game extends LocalizedActivity implements
         super.onSaveInstanceState(state);
         state.putParcelable(STATE_STREAM_INTENT, getIntent());
         if (!replacingStream && !disconnectRequested && !displayedFailureDialog) {
-            state.putSerializable(STATE_DISPLAY_SETTINGS, displayOverride);
-            state.putBoolean(STATE_DISPLAY_MOBILE_BITRATE, displayMobileBitrate);
+            sessionSettings.save(state);
             state.putBoolean(STATE_RETRY_QUERY, retryQuery);
+            state.putBoolean(STATE_SAFE_AUDIO, safeAudio);
             state.putInt(STATE_RECONNECT_ATTEMPT, retry.savedAttempt(session.isConnected() &&
                     prefConfig.backgroundStreamBehavior != BackgroundStreamBehavior.DISCONNECT));
         }
@@ -497,6 +494,7 @@ public class Game extends LocalizedActivity implements
     @Override
     protected void onPause() {
         resumed = false;
+        sessionSettings.capture(virtualInput.bindingsVisible(), streamView, streamZoomGestures);
         releaseCapturedInput();
         retry.pause();
         virtualInput.releaseFullKeyboardKeys();
@@ -672,12 +670,11 @@ public class Game extends LocalizedActivity implements
     }
 
     private void applyStreamDisplaySettings(StreamDisplaySettings settings) {
-        if (!session.isConnected() || ignoreConnectionFailure()) {
-            return;
+        if (!session.isConnected() || ignoreConnectionFailure()) return;
+        // The Activity can be paused while the sidebar is sliding out.
+        if (!retry.reconnectNow(() -> settings.applyTo(prefConfig, usingMobileBitrate))) {
+            restoreStreamInputAfterMenu();
         }
-        displayMobileBitrate = usingMobileBitrate;
-        displayOverride = settings;
-        retry.applyDisplay();
     }
 
     private boolean canRestoreStreamInput() {
@@ -879,8 +876,14 @@ public class Game extends LocalizedActivity implements
 
     private void retainStreamForReturn() {
         if (prefConfig.backgroundStreamBehavior == BackgroundStreamBehavior.DISCONNECT ||
-                replacingStream || disconnectRequested || displayedFailureDialog || isFinishing()) return;
+                ignoreConnectionFailure() || retry.pending()) return;
+        if (!session.isConnected() && !session.isConnecting()) return;
         retry.retain(session.isConnected());
+        if (session.isConnecting()) {
+            // Stop first so that the worker cannot start a launch between checking and retrying.
+            stopConnection();
+            retryQuery = conn.canRetryQueryAfterStop();
+        }
     }
 
     private void showReconnectSpinner(int attempt) {
@@ -917,6 +920,28 @@ public class Game extends LocalizedActivity implements
         finish();
     }
 
+    public boolean useSafeAudio() {
+        return safeAudio;
+    }
+
+    public void recoverAudio() {
+        runOnUiThread(() -> {
+            if (ignoreConnectionFailure() || recreatingStream || retry.pending()) return;
+            if (safeAudio) {
+                stageFailed("audio stream establishment", 0, -2);
+                stopConnection();
+                return;
+            }
+            // Codec changes require a fresh ANNOUNCE. Keep this override local to this Game.
+            safeAudio = true;
+            retryQuery = false;
+            retry.retain(true);
+            dismissConnectionSpinner();
+            stopConnection();
+            scheduleReconnect();
+        });
+    }
+
     private boolean retryConnection() {
         if (!prefConfig.autoReconnect ||
                 (!resumed && prefConfig.backgroundStreamBehavior == BackgroundStreamBehavior.DISCONNECT)) {
@@ -944,6 +969,11 @@ public class Game extends LocalizedActivity implements
     public void stageFailed(final String stage, final int portFlags, final int errorCode) {
         runOnUiThread(() -> {
             if (ignoreConnectionFailure()) {
+                return;
+            }
+            if (errorCode == com.limelight.binding.audio.AndroidAudioRenderer.OUTPUT_UNAVAILABLE
+                    && "audio stream establishment".equals(stage) && !safeAudio) {
+                recoverAudio();
                 return;
             }
             retryQuery = errorCode == NvConnection.QUERY_NETWORK_ERROR;
