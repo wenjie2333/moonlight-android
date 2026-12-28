@@ -48,9 +48,15 @@ internal class StreamConnectionScreen(
 ) {
     var message by mutableStateOf(initialMessage)
     private var completed by mutableStateOf(ConnectionStage.WAITING)
+    private var progressOverride by mutableStateOf<Float?>(null)
 
     fun advance(stage: ConnectionStage) {
+        progressOverride = null
         if (stage > completed) completed = stage
+    }
+
+    fun setProgress(progress: Float) {
+        progressOverride = progress.coerceIn(0f, 1f)
     }
 
     private val dialog = MiuixPopups.show(activity, prepareWindow = { window ->
@@ -67,7 +73,8 @@ internal class StreamConnectionScreen(
             }
         }
     }) {
-        ConnectionContent(rememberConnectionArt(hostId, appId), title, message, completed.progress)
+        ConnectionContent(rememberConnectionArt(hostId, appId), title, message,
+            progressOverride ?: completed.progress)
     }.apply {
         setOnCancelListener { onCancel.run() }
     }
@@ -84,14 +91,16 @@ private fun rememberConnectionArt(hostId: String?, appId: Int): ImageBitmap? {
         withContext(Dispatchers.IO) {
             val loader = DiskAssetLoader(context)
             // A card can be tapped before the library finishes writing its first cover.
-            if (thumbnail == null) {
-                val file = loader.getFile(hostId, appId)
-                for (wait in listOf(100L, 250L, 500L)) {
-                    if (file.exists()) break
-                    delay(wait)
+            val file = loader.getFile(hostId, appId)
+            for (wait in listOf(0L, 100L, 250L, 500L, 1000L, 2000L)) {
+                if (wait != 0L) delay(wait)
+                if (file.isFile) {
+                    loader.loadConnectionCover(hostId, appId)?.bitmap?.let {
+                        value = it.asImageBitmap()
+                        return@withContext
+                    }
                 }
             }
-            loader.loadConnectionCover(hostId, appId)?.bitmap?.let { value = it.asImageBitmap() }
         }
     }
     return art

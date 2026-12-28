@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.limelight.computers.ComputerDatabaseManager;
 import com.limelight.computers.ComputerManagerListener;
@@ -38,6 +40,9 @@ public class ShortcutTrampoline extends Activity {
     private int wakeHostTries = 10;
     private ComputerDetails computer;
     private StreamConnectionScreen connectionScreen;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean completed;
+    private static final long INITIALIZATION_TIMEOUT_MS = 45_000L;
 
     private void dismissConnectionScreen() {
         if (connectionScreen != null) {
@@ -62,6 +67,14 @@ public class ShortcutTrampoline extends Activity {
         }
     }
 
+    private void failInitialization(int message) {
+        if (completed || isFinishing() || isDestroyed()) return;
+        completed = true;
+        dismissConnectionScreen();
+        releaseManager();
+        Dialog.displayDialog(this, getString(R.string.conn_error_title), getString(message), true);
+    }
+
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, IBinder binder) {
             final ComputerManagerService.ComputerManagerBinder localBinder =
@@ -81,17 +94,11 @@ public class ShortcutTrampoline extends Activity {
                     computer = found;
 
                     if (computer == null) {
-                        Dialog.displayDialog(ShortcutTrampoline.this,
-                                getResources().getString(R.string.conn_error_title),
-                                getResources().getString(R.string.scut_pc_not_found),
-                                true);
-
-                        dismissConnectionScreen();
-
-                        releaseManager();
-
+                        failInitialization(R.string.scut_pc_not_found);
                         return;
                     }
+
+                    if (connectionScreen != null) connectionScreen.setProgress(0.2f);
 
                     // Start polling
                     managerBinder.startPolling(new ComputerManagerListener() {
@@ -105,6 +112,12 @@ public class ShortcutTrampoline extends Activity {
 
                             // Try to wake the target PC if it's offline (up to some retry limit)
                             if (details.state == ComputerDetails.State.OFFLINE && details.macAddress != null && --wakeHostTries >= 0) {
+                                runOnUiThread(() -> {
+                                    if (connectionScreen != null) {
+                                        connectionScreen.setMessage(getString(R.string.wol_waking_msg));
+                                        connectionScreen.setProgress((10 - wakeHostTries) / 10f);
+                                    }
+                                });
                                 try {
                                     // Make a best effort attempt to wake the target PC
                                     WakeOnLanSender.sendWolPacket(computer);
@@ -199,16 +212,10 @@ public class ShortcutTrampoline extends Activity {
                                         }
                                         else if (details.state == ComputerDetails.State.OFFLINE) {
                                             // Computer offline - display an error dialog
-                                            Dialog.displayDialog(ShortcutTrampoline.this,
-                                                    getResources().getString(R.string.conn_error_title),
-                                                    getResources().getString(R.string.error_pc_offline),
-                                                    true);
+                                            failInitialization(R.string.error_pc_offline);
                                         } else if (details.pairState != PairingManager.PairState.PAIRED) {
                                             // Computer not paired - display an error dialog
-                                            Dialog.displayDialog(ShortcutTrampoline.this,
-                                                    getResources().getString(R.string.conn_error_title),
-                                                    getResources().getString(R.string.scut_not_paired),
-                                                    true);
+                                            failInitialization(R.string.scut_not_paired);
                                         }
 
                                         // We don't want any more callbacks from now on, so go ahead
@@ -227,6 +234,9 @@ public class ShortcutTrampoline extends Activity {
         public void onServiceDisconnected(ComponentName className) {
             initializer = null;
             managerBinder = null;
+            if (!isFinishing() && !isDestroyed()) {
+                runOnUiThread(() -> failInitialization(R.string.scut_pc_not_found));
+            }
         }
     };
 
@@ -366,9 +376,15 @@ public class ShortcutTrampoline extends Activity {
         // Bind to the computer manager service
         serviceBound = bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
+        if (!serviceBound) {
+            failInitialization(R.string.scut_pc_not_found);
+            return;
+        }
 
         connectionScreen = new StreamConnectionScreen(this, uuidString, app == null ? 0 : app.getAppId(),
                 getString(R.string.conn_establishing_title), getString(R.string.applist_connect_msg), this::finish);
+        mainHandler.postDelayed(() -> failInitialization(R.string.scut_pc_not_found),
+                INITIALIZATION_TIMEOUT_MS);
     }
 
     @Override
@@ -376,11 +392,21 @@ public class ShortcutTrampoline extends Activity {
         super.onStop();
 
         dismissConnectionScreen();
+        mainHandler.removeCallbacksAndMessages(null);
 
         Dialog.closeDialogs();
 
         releaseManager();
 
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        completed = true;
+        dismissConnectionScreen();
+        releaseManager();
+        super.onDestroy();
     }
 }

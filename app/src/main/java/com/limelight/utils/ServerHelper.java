@@ -24,6 +24,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 import java.security.cert.CertificateEncodingException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class ServerHelper {
     public static final String CONNECTION_TEST_SERVER = "android.conntest.moonlight-stream.org";
@@ -85,15 +87,22 @@ public class ServerHelper {
         parent.startActivity(createStartIntent(parent, app, computer, managerBinder));
     }
 
-    public static void doNetworkTest(final ComponentActivity parent) {
-        new Thread(new Runnable() {
+    public static Runnable doNetworkTest(final ComponentActivity parent) {
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final AtomicReference<SpinnerDialog> spinnerRef = new AtomicReference<>();
+        Thread worker = new Thread(new Runnable() {
             @Override
             public void run() {
                 SpinnerDialog spinnerDialog = SpinnerDialog.displayDialog(parent,
                         parent.getResources().getString(R.string.nettest_title_waiting),
                         parent.getResources().getString(R.string.nettest_text_waiting));
+                spinnerRef.set(spinnerDialog);
 
                 int ret = MoonBridge.testClientConnectivity(CONNECTION_TEST_SERVER, 443, MoonBridge.ML_PORT_FLAG_ALL);
+                if (cancelled.get()) {
+                    spinnerDialog.dismiss();
+                    return;
+                }
                 spinnerDialog.dismiss();
 
                 String dialogSummary;
@@ -108,12 +117,21 @@ public class ServerHelper {
                     dialogSummary += MoonBridge.stringifyPortFlags(ret, "\n");
                 }
 
-                Dialog.displayDialog(parent,
-                        parent.getResources().getString(R.string.nettest_title_done),
-                        dialogSummary,
-                        false);
+                if (!cancelled.get() && !parent.isFinishing() && !parent.isDestroyed()) {
+                    Dialog.displayDialog(parent,
+                            parent.getResources().getString(R.string.nettest_title_done),
+                            dialogSummary,
+                            false);
+                }
             }
-        }).start();
+        }, "Network connectivity test");
+        worker.start();
+        return () -> {
+            cancelled.set(true);
+            worker.interrupt();
+            SpinnerDialog spinner = spinnerRef.get();
+            if (spinner != null) spinner.dismiss();
+        };
     }
 
     public static void doQuit(final Activity parent,

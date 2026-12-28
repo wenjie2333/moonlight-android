@@ -58,6 +58,7 @@ public class PcView extends LocalizedActivity {
     private boolean serviceBound, runningPolling, inForeground, completeOnCreateCalled, pairing;
     private volatile int pollGeneration;
     private Thread initializer;
+    private Runnable networkTestCancel;
 
     private void cancelInitialization() {
         if (initializer != null) {
@@ -207,6 +208,10 @@ public class PcView extends LocalizedActivity {
 
     @Override
     public void onDestroy() {
+        if (networkTestCancel != null) {
+            networkTestCancel.run();
+            networkTestCancel = null;
+        }
         cancelInitialization();
         stopComputerUpdates();
         if (serviceBound) {
@@ -242,6 +247,10 @@ public class PcView extends LocalizedActivity {
         super.onStop();
 
         Dialog.closeDialogs();
+        if (networkTestCancel != null) {
+            networkTestCancel.run();
+            networkTestCancel = null;
+        }
     }
 
     private void openHost(ComputerDetails computer) {
@@ -508,11 +517,13 @@ public class PcView extends LocalizedActivity {
                 return true;
 
             case VIEW_DETAILS_ID:
-                Dialog.displayDialog(PcView.this, getResources().getString(R.string.title_details), computer.toString(), false);
+                Dialog.displayDialog(PcView.this, getResources().getString(R.string.title_details),
+                        formatComputerDetails(computer), false);
                 return true;
 
             case TEST_NETWORK_ID:
-                ServerHelper.doNetworkTest(PcView.this);
+                if (networkTestCancel != null) networkTestCancel.run();
+                networkTestCancel = ServerHelper.doNetworkTest(PcView.this);
                 return true;
 
             case GAMESTREAM_EOL_ID:
@@ -522,6 +533,56 @@ public class PcView extends LocalizedActivity {
             default:
                 return false;
         }
+    }
+
+    private String formatComputerDetails(ComputerDetails computer) {
+        StringBuilder details = new StringBuilder();
+        appendSection(details, R.string.details_section_host);
+        appendDetail(details, R.string.details_name, computer.name);
+        appendDetail(details, R.string.details_status, getComputerStateLabel(computer.state));
+        appendDetail(details, R.string.details_pair_state, getPairStateLabel(computer.pairState));
+        appendDetail(details, R.string.details_server_type,
+                computer.nvidiaServer ? getString(R.string.details_server_nvidia)
+                        : getString(R.string.details_server_compatible));
+        appendDetail(details, R.string.details_certificate,
+                computer.serverCert != null ? getString(R.string.details_certificate_available)
+                        : getString(R.string.details_certificate_missing));
+        appendDetail(details, R.string.details_running_app,
+                computer.runningGameId != 0 ? String.valueOf(computer.runningGameId) : null);
+        appendDetail(details, R.string.details_client_id, computer.clientUniqueId);
+        appendDetail(details, R.string.details_uuid, computer.uuid);
+        appendSection(details, R.string.details_section_connection);
+        appendDetail(details, R.string.details_active_address, computer.activeAddress);
+        appendDetail(details, R.string.details_local_address, computer.localAddress);
+        appendDetail(details, R.string.details_remote_address, computer.remoteAddress);
+        appendDetail(details, R.string.details_ipv6_address, computer.ipv6Address);
+        appendDetail(details, R.string.details_manual_address, computer.manualAddress);
+        appendDetail(details, R.string.details_mac_address, computer.macAddress);
+        appendDetail(details, R.string.details_https_port, computer.httpsPort > 0 ? String.valueOf(computer.httpsPort) : null);
+        appendDetail(details, R.string.details_external_port, computer.externalPort > 0 ? String.valueOf(computer.externalPort) : null);
+        return details.toString().trim();
+    }
+
+    private void appendSection(StringBuilder builder, int title) {
+        if (builder.length() > 0) builder.append('\n');
+        builder.append(getString(title)).append('\n');
+    }
+
+    private void appendDetail(StringBuilder builder, int label, Object value) {
+        if (value == null || String.valueOf(value).isBlank()) return;
+        builder.append(getString(label)).append("：").append(value).append('\n');
+    }
+
+    private String getComputerStateLabel(ComputerDetails.State state) {
+        if (state == ComputerDetails.State.ONLINE) return getString(R.string.pcview_menu_header_online);
+        if (state == ComputerDetails.State.OFFLINE) return getString(R.string.pcview_menu_header_offline);
+        return getString(R.string.pcview_menu_header_unknown);
+    }
+
+    private String getPairStateLabel(PairState state) {
+        if (state == PairState.PAIRED) return getString(R.string.details_paired);
+        if (state == PairState.NOT_PAIRED) return getString(R.string.details_not_paired);
+        return getString(R.string.details_pair_unknown);
     }
     
     private void removeComputer(ComputerDetails details) {
@@ -553,6 +614,7 @@ public class PcView extends LocalizedActivity {
     }
     
     private void updateComputer(ComputerDetails details) {
+        if (managerBinder != null) details.clientUniqueId = managerBinder.getUniqueId();
         ComputerObject existingEntry = null;
 
         for (int i = 0; i < pcGridAdapter.getCount(); i++) {

@@ -5,7 +5,10 @@ import com.limelight.ui.miuix.BackupActivity
 import com.limelight.ui.miuix.CapabilityReportActivity
 import com.limelight.ui.miuix.AboutActivity
 import android.app.Activity
+import android.graphics.BitmapFactory
+import java.io.StringReader
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,14 +19,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.limelight.AppView
 import com.limelight.Game
@@ -34,6 +44,14 @@ import com.limelight.preferences.AddComputerManually
 import com.limelight.ui.miuix.LocalInterfaceOptions
 import com.limelight.ui.miuix.MenuAction
 import com.limelight.ui.state.HostEntry
+import com.limelight.grid.assets.DiskAssetLoader
+import com.limelight.grid.assets.MemoryAssetLoader
+import com.limelight.binding.PlatformBinding
+import com.limelight.nvstream.http.NvApp
+import com.limelight.nvstream.http.NvHTTP
+import com.limelight.utils.ServerHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -52,9 +70,69 @@ internal fun LibraryTheme(activity: Activity, content: @Composable () -> Unit) {
 
 @Composable
 internal fun ExpressiveHost(host: HostEntry, status: String) {
-    ExpressiveRow(host.name, status, onClick = host::open) {
-        IconButton(onClick = host::more) {
-            Icon(rememberSymbolPainter(MiuixIcons.Symbol.More), stringResource(R.string.miuix_more), Modifier.size(24.dp))
+    val shape = MaterialTheme.shapes.large
+    Card(
+        onClick = host::open,
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HostArtwork(host.details, Modifier.width(148.dp).aspectRatio(16f / 9f))
+            Column(
+                Modifier.weight(1f).padding(start = 16.dp, end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(host.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+                Text(status, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = host::more) {
+                Icon(rememberSymbolPainter(MiuixIcons.Symbol.More), stringResource(R.string.miuix_more), Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HostArtwork(host: com.limelight.nvstream.http.ComputerDetails, modifier: Modifier = Modifier) {
+    val uuid = host.uuid
+    val context = LocalContext.current.applicationContext
+    val desktopId by produceState<Int?>(null, host.rawAppList) {
+        withContext(Dispatchers.Default) {
+            try {
+                val apps = host.rawAppList?.let { NvHTTP.getAppListByReader(StringReader(it)) }
+                value = apps?.firstOrNull { it.getAppName().equals("Desktop", ignoreCase = true) }?.getAppId()
+            } catch (_: Exception) { }
+        }
+    }
+    val cached = remember(uuid, desktopId) {
+        desktopId?.let { MemoryAssetLoader.peekCover(uuid, it)?.bitmap?.asImageBitmap() }
+    }
+    val artwork by produceState(cached, uuid, desktopId, host.rawAppList) {
+        if (value != null) return@produceState
+        withContext(Dispatchers.IO) {
+            val appId = desktopId ?: return@withContext
+            DiskAssetLoader(context).loadConnectionCover(uuid, appId)?.bitmap?.let { value = it.asImageBitmap() }
+            if (value == null && host.activeAddress != null && !host.clientUniqueId.isNullOrBlank()) {
+                try {
+                    val http = NvHTTP(ServerHelper.getCurrentAddressFromComputer(host), host.httpsPort,
+                        host.clientUniqueId, host.serverCert, PlatformBinding.getCryptoProvider(context))
+                    http.getBoxArt(NvApp("Desktop", appId, false)).use { stream ->
+                        BitmapFactory.decodeStream(stream)?.let { value = it.asImageBitmap() }
+                    }
+                } catch (_: Exception) { }
+            }
+        }
+    }
+    artwork?.let {
+        Box(modifier) {
+            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
     }
 }

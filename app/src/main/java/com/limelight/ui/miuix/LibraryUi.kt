@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.Icon as MaterialIcon
 import com.limelight.ui.expressive.ExpressiveHost
+import com.limelight.ui.expressive.HostArtwork
 import com.limelight.ui.expressive.ExpressiveTopBarAction
 import com.limelight.ui.expressive.LocalExpressive
 import com.limelight.ui.components.AppCard
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -126,9 +128,11 @@ object LibraryUi {
                 items(hosts, key = { it.uuid }) { host ->
                     val status = stringResource(host.status)
                     if (LocalExpressive.current) ExpressiveHost(host, status) else AppCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { host.open() }.padding(end = 10.dp)) {
+                            HostArtwork(host.details, Modifier.width(148.dp).aspectRatio(16f / 9f))
                             Column(
-                                Modifier.weight(1f).clickable { host.open() }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(host.name, maxLines = 1, overflow = TextOverflow.Ellipsis)

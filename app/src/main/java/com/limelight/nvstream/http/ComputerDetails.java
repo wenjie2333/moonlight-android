@@ -75,6 +75,7 @@ public class ComputerDetails {
     public PairingManager.PairState pairState;
     public int runningGameId;
     public String rawAppList;
+    public String clientUniqueId;
     public boolean nvidiaServer;
 
     public ComputerDetails() {
@@ -146,6 +147,7 @@ public class ComputerDetails {
         this.runningGameId = details.runningGameId;
         this.nvidiaServer = details.nvidiaServer;
         this.rawAppList = details.rawAppList;
+        this.clientUniqueId = details.clientUniqueId;
     }
 
     @Override

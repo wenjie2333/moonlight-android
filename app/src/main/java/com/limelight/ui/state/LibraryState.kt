@@ -17,6 +17,7 @@ internal class HostEntry(
     private val openHost: Consumer<ComputerDetails>,
     private val moreActions: Consumer<ComputerDetails>,
 ) {
+    val details = ComputerDetails(host)
     val uuid = host.uuid
     val name = host.name.orEmpty()
     val status = when (host.state) {
